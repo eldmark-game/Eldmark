@@ -11,8 +11,8 @@ extends RefCounted
 ## 0x53 INVENTORY_SYNC_REQUEST  C→S  1 B     asks for an INVENTORY_FULL
 ## 0x54 WALLET_UPDATE           S→C  19 B    the balance of one currency
 ## 0x55 PROGRESS_UPDATE         S→C  25 B    level, XP, realm and attribute points
-## 0x60 BUILD_REQUEST          C→S  6/11 B  spend (5 × u8) or reset the attribute points
-## 0x61 BUILD_STATE            S→C  23 B    the answer and the build: split and sheet
+## 0x60 BUILD_REQUEST          C→S  6/8/11/12/14 B  spend or reset the attribute points, set the bar or the talents
+## 0x61 BUILD_STATE            S→C  37 B    the answer and the build: split, sheet, bars and talent masks
 ## [/codeblock]
 ## As in [NetMessages], each class has [code]encode()[/code] and [code]static decode(bytes)[/code],
 ## which returns null if the message is malformed (exact size according to the counters, ranges and
@@ -608,21 +608,28 @@ class ProgressUpdate:
 ## body: for [constant Op.SPEND_ATTRIBUTES], five [code]u8[/code] with the points spent in each attribute, in the
 ## order of [constant AttributeRules.IDS]; for [constant Op.SET_ABILITIES] (protocol 11, CMB-45), [code]u16
 ## family[/code] (the ID of the weapon family, [method CombatCatalog.family_id]) and three [code]u16[/code] with
-## the pool index (1-15) of the ability in each bar slot. Whether the split or the picks are valid is the
-## server's (INV-14, INV-17), not the wire's.
+## the pool index (1-15) of the ability in each bar slot; for [constant Op.SET_TALENTS] (protocol 12, PRG-19),
+## [code]u16 family[/code] and [code]u32 mask[/code] (the chosen nodes, bit [code]i[/code] = node [code]i[/code] of the
+## tree in wire order); for [constant Op.RESET_TALENTS] (protocol 12, PRG-19), [code]u16 family[/code]. Whether the
+## split, the picks or the talents are valid is the server's (INV-14, INV-17), not the wire's.
 class BuildRequest:
-	enum Op { SPEND_ATTRIBUTES = 1, RESET_ATTRIBUTES = 2, SET_ABILITIES = 5 }
+	enum Op { SPEND_ATTRIBUTES = 1, RESET_ATTRIBUTES = 2, SET_TALENTS = 3, RESET_TALENTS = 4, SET_ABILITIES = 5 }
 
 	const HEADER_SIZE: int = 6
 	const SPEND_SIZE: int = 11
+	const TALENTS_SIZE: int = 12
+	const RESET_TALENTS_SIZE: int = 8
 	const ABILITIES_SIZE: int = 14
 
 	var op: int = Op.RESET_ATTRIBUTES
 	var request_id: int = 0
 	var spent: PackedInt32Array = PackedInt32Array([0, 0, 0, 0, 0])
-	## SET_ABILITIES: the weapon family and the pool index of each bar slot.
+	## SET_ABILITIES, SET_TALENTS and RESET_TALENTS: the weapon family.
 	var family: int = 0
+	## SET_ABILITIES: the pool index of each bar slot.
 	var picks: PackedInt32Array = PackedInt32Array([0, 0, 0])
+	## SET_TALENTS: the node mask (bit i = node i of the family's tree, in wire order).
+	var mask: int = 0
 
 
 	## Spend [param spent] (five values, one per attribute).
@@ -654,6 +661,25 @@ class BuildRequest:
 		return message
 
 
+	## Set the talents of the weapon family [param family_id] to [param mask] (bit i = node i of the tree in wire order).
+	static func set_talents(request_id: int, family_id: int, mask: int) -> BuildRequest:
+		var message := BuildRequest.new()
+		message.op = Op.SET_TALENTS
+		message.request_id = request_id
+		message.family = family_id
+		message.mask = mask
+		return message
+
+
+	## Take every talent point of the weapon family [param family_id] back.
+	static func reset_talents(request_id: int, family_id: int) -> BuildRequest:
+		var message := BuildRequest.new()
+		message.op = Op.RESET_TALENTS
+		message.request_id = request_id
+		message.family = family_id
+		return message
+
+
 	## Empty if [member request_id] is 0 or does not fit in u32.
 	func encode() -> PackedByteArray:
 		if request_id <= 0 or request_id > 0xFFFFFFFF:
@@ -661,6 +687,10 @@ class BuildRequest:
 		var bytes := PackedByteArray()
 		if op == Op.SPEND_ATTRIBUTES:
 			bytes.resize(SPEND_SIZE)
+		elif op == Op.SET_TALENTS:
+			bytes.resize(TALENTS_SIZE)
+		elif op == Op.RESET_TALENTS:
+			bytes.resize(RESET_TALENTS_SIZE)
 		elif op == Op.SET_ABILITIES:
 			bytes.resize(ABILITIES_SIZE)
 		else:
@@ -671,6 +701,11 @@ class BuildRequest:
 		if op == Op.SPEND_ATTRIBUTES:
 			for index: int in AttributeRules.COUNT:
 				bytes[HEADER_SIZE + index] = spent[index]
+		elif op == Op.SET_TALENTS:
+			bytes.encode_u16(HEADER_SIZE, family & 0xFFFF)
+			bytes.encode_u32(HEADER_SIZE + 2, mask & 0xFFFFFFFF)
+		elif op == Op.RESET_TALENTS:
+			bytes.encode_u16(HEADER_SIZE, family & 0xFFFF)
 		elif op == Op.SET_ABILITIES:
 			bytes.encode_u16(HEADER_SIZE, family & 0xFFFF)
 			for index: int in CombatState.ABILITY_SLOTS:
@@ -678,8 +713,8 @@ class BuildRequest:
 		return bytes
 
 
-	## null if it is not a BUILD_REQUEST of 6 B (reset), 11 B (spend) or 14 B (abilities) with a request id other
-	## than 0.
+	## null if it is not a BUILD_REQUEST of 6 B (reset attributes), 8 B (reset talents), 11 B (spend), 12 B (talents)
+	## or 14 B (abilities) with a request id other than 0, or if the op is unknown.
 	static func decode(bytes: PackedByteArray) -> BuildRequest:
 		if bytes.size() < HEADER_SIZE or bytes[0] != NetProtocol.MSG_BUILD_REQUEST:
 			return null
@@ -690,11 +725,22 @@ class BuildRequest:
 			return null
 		if message.op == Op.RESET_ATTRIBUTES:
 			return message if bytes.size() == HEADER_SIZE else null
+		if message.op == Op.RESET_TALENTS:
+			if bytes.size() != RESET_TALENTS_SIZE:
+				return null
+			message.family = bytes.decode_u16(HEADER_SIZE)
+			return message
 		if message.op == Op.SPEND_ATTRIBUTES:
 			if bytes.size() != SPEND_SIZE:
 				return null
 			for index: int in AttributeRules.COUNT:
 				message.spent[index] = bytes[HEADER_SIZE + index]
+			return message
+		if message.op == Op.SET_TALENTS:
+			if bytes.size() != TALENTS_SIZE:
+				return null
+			message.family = bytes.decode_u16(HEADER_SIZE)
+			message.mask = bytes.decode_u32(HEADER_SIZE + 2)
 			return message
 		if message.op != Op.SET_ABILITIES or bytes.size() != ABILITIES_SIZE:
 			return null
@@ -704,16 +750,17 @@ class BuildRequest:
 		return message
 
 
-## BUILD_STATE (S→C, 29 B, protocol 11; docs/advancement.md §14): [code]u8 type, u32 request_id[/code] (0 = not an
+## BUILD_STATE (S→C, 37 B, protocol 12; docs/advancement.md §14): [code]u8 type, u32 request_id[/code] (0 = not an
 ## answer), [code]u8 code, u8 level, u8 flags[/code] (bit 0: normalized zone), five [code]u8[/code] with the points
 ## spent, [code]u32 max_health, u16 damage_factor_milli, u16 physical_taken_milli, u16 elemental_taken_milli[/code]
-## (the sheet; thousandths, 1000 = the reference) and, since protocol 11 (CMB-45), three [code]u8[/code] with the
+## (the sheet; thousandths, 1000 = the reference), since protocol 11 (CMB-45) three [code]u8[/code] with the
 ## pool index of each bar slot of the weapon in slot 1 and three more for the one in slot 2 (0 = an empty slot or
-## a weapon without a pool).
+## a weapon without a pool) and, since protocol 12 (PRG-19), [code]u32 talents_1, u32 talents_2[/code] with the
+## node mask (bit i = node i of the tree in wire order) of the weapon family in each slot (0 = none or no tree).
 class BuildState:
 	enum Result { OK = 0, INVALID = 1, IN_COMBAT = 2, LOCKED = 3, RATE = 4, BUSY = 5 }
 
-	const SIZE: int = 29
+	const SIZE: int = 37
 	const FLAG_NORMALIZED: int = 1
 
 	var request_id: int = 0
@@ -728,6 +775,9 @@ class BuildState:
 	## Pool index of each bar slot of the weapon in slot 1 and in slot 2 (0 = none).
 	var picks_1: PackedInt32Array = PackedInt32Array([0, 0, 0])
 	var picks_2: PackedInt32Array = PackedInt32Array([0, 0, 0])
+	## Node mask of the weapon family in slot 1 and in slot 2 (0 = none or no tree).
+	var talents_1: int = 0
+	var talents_2: int = 0
 
 
 	## Empty if a field is out of what [method decode] accepts.
@@ -750,10 +800,12 @@ class BuildState:
 		for index: int in CombatState.ABILITY_SLOTS:
 			bytes[23 + index] = picks_1[index]
 			bytes[26 + index] = picks_2[index]
+		bytes.encode_u32(29, talents_1)
+		bytes.encode_u32(33, talents_2)
 		return bytes
 
 
-	## null if it is not 29 B of type 0x61, the code is not a [enum Result], the level is not between 1 and
+	## null if it is not 37 B of type 0x61, the code is not a [enum Result], the level is not between 1 and
 	## [constant MAX_LEVEL] or a value does not fit in its field.
 	static func decode(bytes: PackedByteArray) -> BuildState:
 		if bytes.size() != SIZE or bytes[0] != NetProtocol.MSG_BUILD_STATE:
@@ -772,6 +824,8 @@ class BuildState:
 		for index: int in CombatState.ABILITY_SLOTS:
 			state.picks_1[index] = bytes[23 + index]
 			state.picks_2[index] = bytes[26 + index]
+		state.talents_1 = bytes.decode_u32(29)
+		state.talents_2 = bytes.decode_u32(33)
 		if not state._fields_valid():
 			return null
 		return state
@@ -784,6 +838,8 @@ class BuildState:
 			return false
 		if physical_taken_milli < 0 or physical_taken_milli > 0xFFFF or elemental_taken_milli < 0 \
 				or elemental_taken_milli > 0xFFFF:
+			return false
+		if talents_1 < 0 or talents_1 > 0xFFFFFFFF or talents_2 < 0 or talents_2 > 0xFFFFFFFF:
 			return false
 		for value: int in spent:
 			if value < 0 or value > 0xFF:

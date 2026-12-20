@@ -32,7 +32,9 @@ extends RefCounted
 ## [br]- 10: MASTERY_UPDATE (0x62, PRG-18): the level and the XP of a weapon family.
 ## [br]- 11: the picked abilities (CMB-45): `CombatState` v6 (the picks, the ultimate's cooldown, mana and load
 ## class: +13 B) and LOADOUT v2 (the picks and the id of the ultimate).
-const PROTOCOL_VERSION: int = 11
+## [br]- 12: talent trees (PRG-19): BUILD_REQUEST ops SET_TALENTS (12 B) and RESET_TALENTS (8 B) and BUILD_STATE
+## grows to 37 B with the two talent masks.
+const PROTOCOL_VERSION: int = 12
 ## First 4 bytes of authentication messages (the bytes "ELDM").
 const MAGIC: int = 0x4D444C45
 const DEFAULT_PORT: int = 24600

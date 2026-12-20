@@ -8,8 +8,9 @@ extends RefCounted
 ## "reason": 6, "ref_kind": 2, "ref_id": "3021413298"}[/code], with [code]ref_id[/code] as a decimal string (an id
 ## from 0 to 2^53 − 1). Server only: no clock.
 
-## What the entry refers to ([member ref_kind]).
-enum RefKind { NONE = 0, CHARACTER = 1, NPC = 2, FORTRESS = 3, OP = 4 }
+## What the entry refers to ([member ref_kind]). 5 and 6 are not used: 7, 8 and 9 are the three respecs
+## (docs/advancement.md §8.5).
+enum RefKind { NONE = 0, CHARACTER = 1, NPC = 2, FORTRESS = 3, OP = 4, ATTRIBUTES = 7, TALENTS = 8, SPECIALIZATION = 9 }
 
 ## Keys of [method to_dictionary], in alphabetical order.
 const DICTIONARY_KEYS: Array[String] = ["balance_after", "currency", "delta", "reason", "ref_id", "ref_kind"]
@@ -23,7 +24,9 @@ var balance_after: int = 0
 ## Reason ([EconomyReason]).
 var reason: int = 0
 ## [enum RefKind]: 0 none; 1 character (PvP victim: their [code]character_id[/code]); 2 NPC and 3 fortress (the
-## u32 fingerprint of their text id, [method HandoffTicket.zone_key_of]); 4 operation (the reverted one).
+## u32 fingerprint of their text id, [method HandoffTicket.zone_key_of]); 4 operation (the reverted one); 7, 8 and 9
+## a respec (RESPEC) of the attributes, of a family's talent tree (the u32 fingerprint of the family's id) and of the
+## specialization.
 var ref_kind: int = RefKind.NONE
 var ref_id: int = 0
 
@@ -53,9 +56,15 @@ func to_dictionary() -> Dictionary:
 	}
 
 
+## true if [param kind] is one of [enum RefKind] (what S3 of §13.3 admits: 0–4 and the three respecs 7, 8 and 9).
+static func is_valid_ref_kind(kind: int) -> bool:
+	return kind in [RefKind.NONE, RefKind.CHARACTER, RefKind.NPC, RefKind.FORTRESS, RefKind.OP, RefKind.ATTRIBUTES,
+			RefKind.TALENTS, RefKind.SPECIALIZATION]
+
+
 ## Reads an entry from [method to_dictionary]; null if it does not fit: a key that is missing or unknown, a currency
 ## that does not exist, a [code]delta[/code] of 0 or larger than the cap, a balance outside 0 … cap, a reason whose sign
-## does not match ([method EconomyReason.sign_matches]), a [code]ref_kind[/code] outside 0–4 or a
+## does not match ([method EconomyReason.sign_matches]), a [code]ref_kind[/code] that is not one of [enum RefKind] or a
 ## [code]ref_id[/code] that is not a string id (from 0 to 2^53 − 1). Integers accept the form
 ## [code]820.0[/code].
 static func from_dictionary(data: Dictionary) -> LedgerEntry:
@@ -69,7 +78,8 @@ static func from_dictionary(data: Dictionary) -> LedgerEntry:
 	if not ProgressJson.is_int(data["delta"], -Currency.CAP, Currency.CAP) \
 			or not ProgressJson.is_int(data["balance_after"], 0, Currency.CAP) \
 			or not ProgressJson.is_int(data["reason"], 1, 0xFF) \
-			or not ProgressJson.is_int(data["ref_kind"], RefKind.NONE, RefKind.OP) \
+			or not ProgressJson.is_int(data["ref_kind"], RefKind.NONE, RefKind.SPECIALIZATION) \
+			or not is_valid_ref_kind(int(data["ref_kind"])) \
 			or not ProgressJson.is_id(data["ref_id"], 0):
 		return null
 	var entry_delta: int = int(data["delta"])

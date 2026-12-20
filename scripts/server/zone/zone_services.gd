@@ -88,3 +88,17 @@ func _may_open(entity: NetEntity, npc: Interactable, kind: int) -> bool:
 		return false
 	var combatant: Combatant = _z._combat.get_combatant(entity.net_id)
 	return combatant == null or not combatant.is_in_combat(_z._tick)
+
+
+## true if the player [param net_id] is within [param distance] metres on the ground of an NPC whose role is
+## [param role] ([enum NpcRole.Role]), whether or not it talks to it; false without a body. RESET_TALENTS asks it for
+## the Master of the Orders (PRG-19, docs/advancement.md §7.1), who is not in a conversation for it.
+func is_near_role(net_id: int, role: int, distance: float) -> bool:
+	var entity: NetEntity = _z._registry.get_entity(net_id)
+	if entity == null:
+		return false
+	var feet: Vector3 = entity.get_position()
+	for npc: Interactable in _z._zone_interactions.get_registry().near(feet, distance):
+		if role_of(npc) == role:
+			return true
+	return false

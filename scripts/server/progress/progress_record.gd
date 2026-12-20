@@ -21,16 +21,18 @@ extends RefCounted
 const FORMAT: int = 2
 ## The previous [code]progress_format[/code], which is read: it has no [member attributes] or [member masteries].
 const LEGACY_FORMAT: int = 1
-## Key of [member masteries], one of the two of format 2 that a claim may leave out.
+## Key of [member masteries], one of the three of format 2 that a claim may leave out.
 const MASTERY_KEY: String = "masteries"
-## Key of [member loadouts], the other one.
+## Key of [member loadouts], another one.
 const LOADOUT_KEY: String = "loadouts"
+## Key of [member talents], the other one.
+const TALENT_KEY: String = "talents"
 ## Keys of the save shape ([method to_dictionary]), in alphabetical order.
 const SAVE_KEYS: Array[String] = ["active_weapon_slot", "attributes", "bag_slots", "health", "items", "level", "loadouts",
-		"location", "masteries", "played_seconds", "progress_format", "realm_points", "starter_granted", "timers",
-		"wallets", "xp_total"]
-## Those of [constant LEGACY_FORMAT]: the same without [code]attributes[/code], [code]masteries[/code] and
-## [code]loadouts[/code].
+		"location", "masteries", "played_seconds", "progress_format", "realm_points", "starter_granted", "talents",
+		"timers", "wallets", "xp_total"]
+## Those of [constant LEGACY_FORMAT]: the same without [code]attributes[/code], [code]masteries[/code],
+## [code]loadouts[/code] and [code]talents[/code].
 const LEGACY_SAVE_KEYS: Array[String] = ["active_weapon_slot", "bag_slots", "health", "items", "level", "location",
 		"played_seconds", "progress_format", "realm_points", "starter_granted", "timers", "wallets", "xp_total"]
 ## Those that only go in the claim (§3.4).
@@ -66,6 +68,10 @@ var masteries: Dictionary[StringName, int] = {}
 ## Abilities chosen for the bar of each weapon family (CMB-45, INV-17): family → their ids (at most three, distinct).
 ## Whether they are in the family's pool is checked when they are applied (and by the platform, S10).
 var loadouts: Dictionary[StringName, PackedStringArray] = {}
+## Chosen talent nodes of each weapon family (PRG-19): family → node ids in wire order (at most
+## [constant TalentRules.MAX_POINTS], distinct). Whether they are nodes of the family's tree and a valid set is checked
+## when they are applied (and by the platform, S10).
+var talents: Dictionary[StringName, PackedStringArray] = {}
 ## They rise with gameplay merits and only fall when those are reverted (I9).
 var realm_points: int = 0
 ## The loaded time plus the time played since registration.
@@ -143,6 +149,7 @@ func to_dictionary() -> Dictionary:
 		"attributes": attributes_dictionary(),
 		"masteries": masteries_list(),
 		"loadouts": loadouts_list(),
+		"talents": talents_list(),
 	}
 
 
@@ -185,6 +192,23 @@ func loadouts_list() -> Array:
 	return result
 
 
+## The chosen talent nodes as they go in the JSON: [code][{"family": "sword_shield", "nodes": ["ss_b0_bash_stun", …]},
+## …][/code], by family name. A family with no talents is not listed.
+func talents_list() -> Array:
+	var families: Array[String] = []
+	for family: StringName in talents:
+		if not talents[family].is_empty():
+			families.append(String(family))
+	families.sort()
+	var result: Array = []
+	for family: String in families:
+		var nodes: Array = []
+		for id: String in talents[StringName(family)]:
+			nodes.append(id)
+		result.append({"family": family, "nodes": nodes})
+	return result
+
+
 ## The claim shape (§3.4): [method to_dictionary] with the read-only fields and, if there is a position,
 ## [code]location.saved_at_unix = saved_at_unix[/code]. The one used by tests and by [FakeZonePlatform].
 func to_claim_dictionary(saved_at_unix: int) -> Dictionary:
@@ -216,14 +240,15 @@ static func from_dictionary(data: Dictionary, db: ItemDatabase) -> ProgressRecor
 	var keys: Array[String] = LEGACY_SAVE_KEYS if legacy else SAVE_KEYS
 	var required: Array[String] = []
 	for key: String in keys:
-		if key != MASTERY_KEY and key != LOADOUT_KEY:
+		if key != MASTERY_KEY and key != LOADOUT_KEY and key != TALENT_KEY:
 			required.append(key)
 	var has_masteries: bool = data.has(MASTERY_KEY)
 	var has_loadouts: bool = data.has(LOADOUT_KEY)
-	if legacy and (has_masteries or has_loadouts):
+	var has_talents: bool = data.has(TALENT_KEY)
+	if legacy and (has_masteries or has_loadouts or has_talents):
 		return null
 	if data.size() != required.size() + CLAIM_ONLY_KEYS.size() + (1 if has_masteries else 0) \
-			+ (1 if has_loadouts else 0):
+			+ (1 if has_loadouts else 0) + (1 if has_talents else 0):
 		return null
 	for key: String in required + CLAIM_ONLY_KEYS:
 		if not data.has(key):
@@ -256,6 +281,8 @@ static func from_dictionary(data: Dictionary, db: ItemDatabase) -> ProgressRecor
 		return null
 	if has_loadouts and not _read_loadouts(data[LOADOUT_KEY], record):
 		return null
+	if has_talents and not _read_talents(data[TALENT_KEY], record):
+		return null
 	record.realm_points = int(data["realm_points"])
 	record.played_seconds = int(data["played_seconds"])
 	record.bag_slots = int(data["bag_slots"])
@@ -286,7 +313,7 @@ func equals(other: ProgressRecord) -> bool:
 			and active_weapon_slot == other.active_weapon_slot and health == other.health \
 			and location == other.location and wallets == other.wallets and timers == other.timers \
 			and attributes == other.attributes and masteries == other.masteries and loadouts == other.loadouts \
-			and inventory.equals(other.inventory)
+			and talents == other.talents and inventory.equals(other.inventory)
 
 
 ## An independent copy (the inventory too).
@@ -299,6 +326,7 @@ func duplicate_record() -> ProgressRecord:
 	copy.attributes = attributes.duplicate()
 	copy.masteries = masteries.duplicate()
 	copy.loadouts = loadouts.duplicate()
+	copy.talents = talents.duplicate()
 	copy.realm_points = realm_points
 	copy.played_seconds = played_seconds
 	copy.bag_slots = bag_slots
@@ -403,6 +431,35 @@ static func _read_loadouts(value: Variant, record: ProgressRecord) -> bool:
 				return false
 			abilities.append(String(id))
 		record.loadouts[family] = abilities
+	return true
+
+
+# The chosen talent nodes of each weapon family (PRG-19): a list of objects with exactly a family id and its nodes (at
+# most [constant TalentRules.MAX_POINTS] distinct ids); false if it is not one (an unknown key, a missing one, an id
+# that is not a text id, too many, a repeated node or a repeated family).
+static func _read_talents(value: Variant, record: ProgressRecord) -> bool:
+	if typeof(value) != TYPE_ARRAY:
+		return false
+	for entry: Variant in value:
+		if typeof(entry) != TYPE_DICTIONARY:
+			return false
+		var talent: Dictionary = entry
+		if talent.size() != 2 or not talent.has("family") or not talent.has("nodes"):
+			return false
+		if not _is_text_id(talent["family"], false) or typeof(talent["nodes"]) != TYPE_ARRAY:
+			return false
+		var family := StringName(talent["family"])
+		if record.talents.has(family):
+			return false
+		var list: Array = talent["nodes"]
+		if list.size() > TalentRules.MAX_POINTS:
+			return false
+		var nodes := PackedStringArray()
+		for id: Variant in list:
+			if not _is_text_id(id, false) or nodes.has(String(id)):
+				return false
+			nodes.append(String(id))
+		record.talents[family] = nodes
 	return true
 
 

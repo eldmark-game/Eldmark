@@ -101,6 +101,10 @@ var downed: DownedSystem = DownedSystem.new()
 ## each server-side statistic and which triggers fire. Whoever builds the character fills it
 ## ([method PassiveSystem.set_passives]).
 var passives: PassiveSystem = PassiveSystem.new()
+## The zone's talent modifiers (PRG-19, docs/advancement.md section 7.1): what each combatant's [TalentSet]s
+## add or change in the hits and abilities it makes. Whoever builds the character fills it
+## ([method ModifierSystem.set_sets]).
+var modifiers: ModifierSystem = ModifierSystem.new()
 ## Combat log file ([code]--combat-log[/code]); null = none.
 var combat_log: FileAccess = null
 ## Server measurements (null = not measuring): the combat step measures hit resolution separately
@@ -206,6 +210,7 @@ func remove(net_id: int, tick: int) -> void:
 	_combatants.erase(net_id)
 	_sorted_dirty = true
 	passives.clear(net_id)
+	modifiers.clear(net_id)
 	downed.forget(net_id)
 	projectiles.forget_owner(net_id, tick)
 	leaving.effects.clear()
@@ -221,6 +226,7 @@ func clear() -> void:
 	projectiles.clear()
 	downed.clear()
 	passives.clear_all()
+	modifiers.clear_all()
 	_combatants.clear()
 	_sorted.clear()
 	_sorted_dirty = false
@@ -278,6 +284,8 @@ func process_tick(s: int, space: PhysicsDirectSpaceState3D) -> void:
 	var committing: Array[Combatant] = []
 	for combatant: Combatant in list:
 		combatant.freeze(s)
+		if modifiers.has(combatant.get_id()) and combatant.frozen.wall_half_extents != Vector3.ZERO:
+			_apply_wall_modifiers(combatant)
 		_count_swing(combatant)
 		# Passives (CMB-55): a dodge that starts on this tick is an event, and whoever has passives is watched
 		# for SELF_STILL.
@@ -681,6 +689,20 @@ func _apply_impact(hit: CombatResolver.Hit, s: int) -> void:
 	var blocked: bool = hit.outcome == CombatResolver.Outcome.BLOCKED
 	var victim_character: PlayerCharacter = victim.get_character()
 	var weapon: WeaponTicks = CombatCatalog.weapon(victim.frozen.weapon_id)
+	# Talent modifiers of the hit (PRG-19): empty without talents, and then nothing below changes.
+	var hit_modifiers: Array = _hit_modifiers(hit)
+	var damage_add: int = 0
+	var damage_scale: float = 1.0
+	var armor_penetration_add: float = 0.0
+	var status_duration_add_s: float = 0.0
+	var status_magnitude_add: float = 0.0
+	for value: Variant in hit_modifiers:
+		var modifier: ActionModifier = value
+		damage_add += modifier.damage_add
+		damage_scale *= modifier.damage_scale
+		armor_penetration_add += modifier.armor_penetration
+		status_duration_add_s += modifier.status_duration_add_s
+		status_magnitude_add += modifier.status_magnitude_add
 	var mitigation: float = 0.0
 	var stamina_per_damage: float = 0.0
 	if blocked:
@@ -689,6 +711,9 @@ func _apply_impact(hit: CombatResolver.Hit, s: int) -> void:
 		stamina_per_damage = rules.ability_block_stamina_per_damage if hit.wide_block or weapon == null \
 				else weapon.block_stamina_per_damage
 		stamina_per_damage *= passives.block_stamina_scale(victim, s)
+		if hit.wide_block or hit.wall:
+			for value: Variant in _wall_modifiers(victim):
+				stamina_per_damage *= (value as ActionModifier).block_stamina_scale
 	var source: int = _source_of(hit)
 	var is_projectile: bool = hit.projectile != null
 	var full_draw: bool = _is_full_draw(hit)
@@ -697,16 +722,16 @@ func _apply_impact(hit: CombatResolver.Hit, s: int) -> void:
 			* status.damage_taken_scale(victim) \
 			* passives.damage_scale(attacker, victim, source, attack.damage_type, s, hit.critical, is_projectile, \
 			full_draw) \
-			* passives.damage_taken_scale(victim, attacker, s)
+			* passives.damage_taken_scale(victim, attacker, s) * damage_scale
 	var crit: float = rules.crit_multiplier
 	if hit.critical:
 		crit *= passives.backstab_scale(attacker, s)
 	var armor: int = victim.armor_for(attack.damage_type, rules)
-	var penetration: float = passives.armor_penetration(attacker, victim, source, attack.damage_type, s, is_projectile, \
-			full_draw)
+	var penetration: float = clampf(passives.armor_penetration(attacker, victim, source, attack.damage_type, s,
+			is_projectile, full_draw) + armor_penetration_add, 0.0, 1.0)
 	if penetration > 0.0:
 		armor = roundi(float(armor) * (1.0 - penetration))
-	var result: DamageFormula.Result = DamageFormula.compute(attack.base_damage,
+	var result: DamageFormula.Result = DamageFormula.compute(attack.base_damage + damage_add,
 			_charge_of(hit), attack.charge_min_ticks, attack.charge_max_ticks,
 			attack.charge_damage_scale, hit.critical, blocked, mitigation, stamina_per_damage,
 			victim_character.combat.stamina, armor,
@@ -780,11 +805,27 @@ func _apply_impact(hit: CombatResolver.Hit, s: int) -> void:
 		return
 	if changed:
 		commit_state(victim_character)
-	# The hit's effect on the target, only on an impact.
-	if hit.outcome == CombatResolver.Outcome.IMPACT and attack.on_hit_status_id != 0:
-		status.apply(victim, attack.on_hit_status_id, attacker.get_id(), s, 0, attack.on_hit_status_applications)
-	if hit.outcome == CombatResolver.Outcome.IMPACT and not attack.on_hit_statuses.is_empty():
-		status.apply_all(victim, attack.on_hit_statuses, attacker.get_id(), s)
+	# The hit's effect on the target, only on an impact: the hit's own on-hit statuses (with what the modifiers add to
+	# their duration and magnitude) and, after them, the target statuses of the modifiers (PRG-19).
+	if hit.outcome == CombatResolver.Outcome.IMPACT:
+		var duration_add_ticks: int = CombatCatalog.seconds_to_ticks(status_duration_add_s)
+		var magnitude_add: float = status_magnitude_add
+		if attack.on_hit_status_id != 0:
+			_apply_status_with_adds(victim, attack.on_hit_status_id, attacker.get_id(), s, 0,
+					attack.on_hit_status_applications, 0.0, duration_add_ticks, magnitude_add)
+		for application: StatusApplicationTicks in attack.on_hit_statuses:
+			_apply_status_with_adds(victim, application.status_id, attacker.get_id(), s, application.duration_ticks,
+					application.stacks, application.magnitude, duration_add_ticks, magnitude_add)
+		for value: Variant in hit_modifiers:
+			var modifier: ActionModifier = value
+			if modifier.target_status == null:
+				continue
+			var added_status_id: int = CombatCatalog.status_id(modifier.target_status.id)
+			if added_status_id == 0:
+				continue
+			status.apply(victim, added_status_id, attacker.get_id(), s,
+					CombatCatalog.seconds_to_ticks(modifier.target_status_duration_s),
+					modifier.target_status_stacks, 0.0)
 
 
 ## Multiplier of an NPC's blows (MUN-50, docs/npcs.md D5): the output scale of its level and rank
@@ -853,18 +894,28 @@ static func _author_is_player(hit: CombatResolver.Hit) -> bool:
 func _apply_hit_controls(hit: CombatResolver.Hit, s: int) -> bool:
 	var victim: Combatant = hit.victim
 	var attack: AttackTicks = hit.attack
-	if attack.stagger_ticks <= 0 and attack.stun_ticks <= 0:
+	var stun_ticks: int = attack.stun_ticks
+	var stagger_ticks: int = attack.stagger_ticks
+	var knockback_speed: float = attack.knockback_speed
+	# Talent modifiers of the hit (PRG-19): the seconds they add to the controls round to whole ticks and add to
+	# those of the attack; the knockback adds in m/s. Empty without talents.
+	for value: Variant in _hit_modifiers(hit):
+		var modifier: ActionModifier = value
+		stun_ticks += CombatCatalog.seconds_to_ticks(modifier.stun_add_s)
+		stagger_ticks += CombatCatalog.seconds_to_ticks(modifier.stagger_add_s)
+		knockback_speed += modifier.knockback_add
+	if stagger_ticks <= 0 and stun_ticks <= 0:
 		return false
 	if victim.is_dead() or victim.frozen.hyper_armor:
 		return false
 	# UNSTOPPABLE shrugs off stagger and knockback (not a stun) without spending the chain.
-	if attack.stun_ticks <= 0 and status.is_unstoppable(victim):
+	if stun_ticks <= 0 and status.is_unstoppable(victim):
 		return false
 	if not victim.try_control(s):
 		return false
 	var combat: CombatState = victim.get_character().combat
-	if attack.stun_ticks > 0:
-		ActionMachine.impose_stun(combat, s, s + _control_ticks(victim, attack.stun_ticks, s))
+	if stun_ticks > 0:
+		ActionMachine.impose_stun(combat, s, s + _control_ticks(victim, stun_ticks, s))
 		return true
 	var away := Vector2(victim.frozen.position.x - hit.attacker.frozen.position.x,
 			victim.frozen.position.z - hit.attacker.frozen.position.z)
@@ -872,10 +923,76 @@ func _apply_hit_controls(hit: CombatResolver.Hit, s: int) -> bool:
 		# A projectile's pushes toward where it flies.
 		away = Vector2(hit.direction.x, hit.direction.z)
 	var knockback := Vector2.ZERO
-	if attack.knockback_speed > 0.0 and away.length() > 0.0001:
-		knockback = away.normalized() * attack.knockback_speed * passives.knockback_scale(victim, s)
-	ActionMachine.impose_stagger(combat, s, s + _control_ticks(victim, attack.stagger_ticks, s), knockback)
+	if knockback_speed > 0.0 and away.length() > 0.0001:
+		knockback = away.normalized() * knockback_speed * passives.knockback_scale(victim, s)
+	ActionMachine.impose_stagger(combat, s, s + _control_ticks(victim, stagger_ticks, s), knockback)
 	return true
+
+
+# The modifiers of hit [param hit] (PRG-19): those of its attacker for the ability or the attack of the hit, without
+# the full_charge_only ones unless the hit is a heavy attack at its maximum charge. Empty without talents.
+func _hit_modifiers(hit: CombatResolver.Hit) -> Array:
+	if hit.attacker == null or not modifiers.has(hit.attacker.get_id()):
+		return []
+	var hit_source: int = hit.attack.id
+	var kind: int = CombatSource.kind_of(hit_source)
+	var found: Array = []
+	if kind == CombatSource.Kind.ABILITY:
+		found = modifiers.of_ability(hit.attacker, CombatSource.id_of(hit_source))
+	elif kind == CombatSource.Kind.ATTACK:
+		found = modifiers.of_attack(hit.attacker, hit_source)
+	if found.is_empty():
+		return []
+	var full_charge: bool = hit.attack.heavy and _charge_of(hit) >= hit.attack.charge_max_ticks
+	var result: Array = []
+	for value: Variant in found:
+		var modifier: ActionModifier = value
+		if modifier.full_charge_only and not full_charge:
+			continue
+		result.append(modifier)
+	return result
+
+
+# The modifiers of the shielding ability of [param victim] (the shield wall) when it blocks a hit.
+func _wall_modifiers(victim: Combatant) -> Array:
+	if victim == null or not modifiers.has(victim.get_id()):
+		return []
+	if victim.frozen.action == CombatState.Action.ABILITY:
+		var ability: AbilityTicks = CombatCatalog.ability(victim.frozen.action_id)
+		if ability != null and ability.blocks:
+			return modifiers.of_ability(victim, ability.id)
+	return modifiers.of_ability(victim, CombatCatalog.ability_id(&"shield_wall"))
+
+
+# Applies status [param status_id] to [param target] with the duration and magnitude of its application (0 = the
+# status's own) plus what the modifiers of the hit or ability add ([param duration_add_ticks] and [param magnitude_add]).
+func _apply_status_with_adds(target: Combatant, status_id: int, source_id: int, s: int, base_duration_ticks: int,
+		stacks: int, base_magnitude: float, duration_add_ticks: int, magnitude_add: float) -> void:
+	if duration_add_ticks == 0 and magnitude_add == 0.0:
+		status.apply(target, status_id, source_id, s, base_duration_ticks, stacks, base_magnitude)
+		return
+	var ticks: StatusTicks = CombatCatalog.status(status_id)
+	if ticks == null:
+		return
+	var duration: int = (base_duration_ticks if base_duration_ticks > 0 else ticks.duration_ticks) + duration_add_ticks
+	var magnitude: float = (base_magnitude if base_magnitude > 0.0 else ticks.magnitude) + magnitude_add
+	status.apply(target, status_id, source_id, s, duration, stacks, magnitude)
+
+
+# Adds the wall_half_extents_add of the talent modifiers (PRG-19) to the shield wall box that [param combatant]
+# froze this tick; the center of the box does not move.
+func _apply_wall_modifiers(combatant: Combatant) -> void:
+	var frame: Combatant.Frozen = combatant.frozen
+	if frame.action != CombatState.Action.ABILITY:
+		return
+	var added := Vector3.ZERO
+	for value: Variant in modifiers.of_ability(combatant, frame.action_id):
+		var modifier: ActionModifier = value
+		if modifier.full_charge_only:
+			continue
+		added += modifier.wall_half_extents_add
+	if added != Vector3.ZERO:
+		frame.wall_half_extents += added
 
 
 # Flat damage from a trigger (CMB-55, PRG-19: Reprisal returns the blow to whoever hit the block): no formula,
@@ -974,10 +1091,28 @@ func _process_commits(s: int, list: Array[Combatant], space: PhysicsDirectSpaceS
 			continue
 		if ability.projectile_id != 0:
 			_fire(combatant, ability.hit.id, s, space)
+		# Talent modifiers of the ability (PRG-19): their self_status and what they add to the duration and magnitude
+		# of the ability's own self statuses. None of them is full_charge_only on a commit.
+		var duration_add_s: float = 0.0
+		var magnitude_add: float = 0.0
+		for value: Variant in modifiers.of_ability(combatant, ability.id):
+			var modifier: ActionModifier = value
+			if modifier.full_charge_only:
+				continue
+			duration_add_s += modifier.status_duration_add_s
+			magnitude_add += modifier.status_magnitude_add
+			if modifier.self_status != null:
+				var added_status_id: int = CombatCatalog.status_id(modifier.self_status.id)
+				if added_status_id != 0:
+					status.apply(combatant, added_status_id, combatant.get_id(), s)
+		var duration_add_ticks: int = CombatCatalog.seconds_to_ticks(duration_add_s)
 		if ability.self_status_id != 0:
-			status.apply(combatant, ability.self_status_id, combatant.get_id(), s, 0, ability.self_status_applications)
-		if not ability.self_statuses.is_empty():
-			status.apply_all(combatant, ability.self_statuses, combatant.get_id(), s)
+			_apply_status_with_adds(combatant, ability.self_status_id, combatant.get_id(), s, 0,
+					ability.self_status_applications, 0.0, duration_add_ticks, magnitude_add)
+		for application: StatusApplicationTicks in ability.self_statuses:
+			_apply_status_with_adds(combatant, application.status_id, combatant.get_id(), s,
+					application.duration_ticks, application.stacks, application.magnitude, duration_add_ticks,
+					magnitude_add)
 		if ability.self_heal > 0:
 			if status.heal(combatant, combatant.get_id(), ability.self_heal,
 					CombatSource.make(CombatSource.Kind.ABILITY, ability.id), s) > 0:

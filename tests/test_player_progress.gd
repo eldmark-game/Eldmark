@@ -132,12 +132,27 @@ func test_economy_op_and_ledger_entry_round_trip_through_json() -> void:
 				"ref_kind": 0, "ref_id": "0"}]],
 		["un apunte con ref_kind 5", "ledger", [{"currency": 1, "delta": 5, "balance_after": 5, "reason": 7,
 				"ref_kind": 5, "ref_id": "0"}]],
+		["un apunte con ref_kind 6", "ledger", [{"currency": 1, "delta": 5, "balance_after": 5, "reason": 7,
+				"ref_kind": 6, "ref_id": "0"}]],
+		["un apunte con ref_kind 10", "ledger", [{"currency": 1, "delta": 5, "balance_after": 5, "reason": 7,
+				"ref_kind": 10, "ref_id": "0"}]],
 		["un evento roto", "items", [{"uid": null, "def_id": "potion_health", "count_delta": 0, "reason": 65}]],
 	]
 	for entry: Array in broken:
 		var data: Dictionary = base.duplicate(true)
 		data[entry[1]] = entry[2]
 		assert_null(EconomyOp.from_dictionary(data), entry[0])
+	# The three respecs (advancement.md §8.5) are read: a PLAYER operation with the RESPEC entry of the talents.
+	var respec: EconomyOp = EconomyOp.create(5122, EconomyOp.Kind.PLAYER)
+	respec.ledger.append(LedgerEntry.create(Currency.Code.GOLD, -130, 22, EconomyReason.RESPEC,
+			LedgerEntry.RefKind.TALENTS, HOLLOW_KEY))
+	var respec_data: Dictionary = JSON.parse_string(JSON.stringify(respec.to_dictionary()))
+	var respec_back: EconomyOp = EconomyOp.from_dictionary(respec_data)
+	if assert_not_null(respec_back, "a respec of the talents is read"):
+		assert_true(respec_back.equals(respec), "field by field")
+		assert_true(respec_back.is_consistent(), "RESPEC is a reason of PLAYER operations")
+	for kind: int in [LedgerEntry.RefKind.ATTRIBUTES, LedgerEntry.RefKind.TALENTS, LedgerEntry.RefKind.SPECIALIZATION]:
+		assert_true(LedgerEntry.is_valid_ref_kind(kind), "ref_kind %d is one of the registry" % kind)
 	var extra: Dictionary = base.duplicate(true)
 	extra["save_seq"] = 3
 	assert_null(EconomyOp.from_dictionary(extra), "save_seq does not travel")

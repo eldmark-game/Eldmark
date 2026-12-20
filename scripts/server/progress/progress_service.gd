@@ -22,9 +22,11 @@ extends RefCounted
 ## burst of 10; after the first ten, discards in each 10 s each add a strike), queued and applied at the end of the
 ## tick after registrations, in arrival order. Each one receives its INVENTORY_DELTA; a change of the weapon slots
 ## imposes the weapons ([method ActionMachine.set_weapons], without restarting cooldowns) with its LOADOUT, and one of
-## a consumable's quantity, the charges ([code]min(15, bag)[/code], §4.4). A BUILD_REQUEST (0x60, protocol 9) spends or
-## resets the attribute points out of combat, with the same RATE, and is answered with a BUILD_STATE (0x61) that carries
-## the split and the sheet derived from it ([method _apply_build]); one also goes out on entry and on every level change.
+## a consumable's quantity, the charges ([code]min(15, bag)[/code], §4.4). A BUILD_REQUEST (0x60, protocol 9 and
+## later) spends or resets the attribute points out of combat, sets the abilities of a weapon's bar (CMB-45, protocol
+## 11) or its talent tree (PRG-19, protocol 12: SET_TALENTS anywhere out of combat, RESET_TALENTS at the Master of the
+## Orders), with the same RATE, and is answered with a BUILD_STATE (0x61) that carries the split, the sheet derived
+## from it, the bars and the talent masks ([method _apply_build]); one also goes out on entry and on every level change.
 ## [br][br]
 ## [b]Ids[/b] ([IdAllocator], §4.5): without a platform, [method IdAllocator.local]; with one, the blocks that arrive
 ## as [code]id_block[/code] events (the first, from the platform startup, in the first "poll") and a new one each time
@@ -195,6 +197,8 @@ var _stats: Dictionary[StringName, int] = {
 	&"captures_on_cooldown": 0, &"level_ups": 0, &"rewards_blocked": 0, &"build_requests": 0, &"build_applied": 0,
 	&"build_rejected": 0, &"mastery_xp": 0, &"mastery_level_ups": 0, &"mastery_updates": 0,
 	&"ability_picks_applied": 0, &"ability_picks_rejected": 0, &"ability_picks_restored": 0,
+	&"ability_picks_corrected": 0, &"talents_applied": 0, &"talents_rejected": 0, &"talents_reset": 0,
+	&"talents_dropped": 0,
 }
 
 
@@ -327,6 +331,7 @@ func after_spawn(entity: NetEntity, _peer: ServerPeer, _s: int) -> void:
 	player.pending_xp_gain = 0
 	player.pending_xp_source = ProgressMessages.XpSource.STATE
 	_send_progress(session)
+	_apply_talents_to_body(session.combatant, player)
 	_apply_saved_loadouts(session, _s)
 	_send(session, _build_state(session, 0, ProgressMessages.BuildState.Result.OK).encode())
 	_send_all_masteries(session)
@@ -1039,6 +1044,12 @@ func _apply_build(session: _Session, entry: _Pending, s: int) -> void:
 	if entry.build.op == ProgressMessages.BuildRequest.Op.SET_ABILITIES:
 		_apply_ability_picks(session, entry, s)
 		return
+	if entry.build.op == ProgressMessages.BuildRequest.Op.SET_TALENTS:
+		_apply_talents(session, entry, s)
+		return
+	if entry.build.op == ProgressMessages.BuildRequest.Op.RESET_TALENTS:
+		_apply_talents_reset(session, entry, s)
+		return
 	var player: PlayerProgress = session.player
 	var combatant: Combatant = session.combatant
 	var wanted := PackedInt32Array([0, 0, 0, 0, 0])
@@ -1063,23 +1074,22 @@ func _apply_build(session: _Session, entry: _Pending, s: int) -> void:
 
 # SET_ABILITIES (CMB-45, INV-17; docs/advancement.md §14): the three pool indices of the bar of a weapon family
 # the character carries. Only alive, out of combat and with no action in progress; the picks must be three
-# distinct indices of the family's pool. They are imposed on the body at the end of the tick (the LOADOUT goes to
-# the owner) and saved in the record.
+# distinct indices of the family's pool. The ones that the talents do not open (PRG-19) are corrected (see
+# _correct_picks) and the corrected bar is what is imposed on the body at the end of the tick (the LOADOUT goes to the
+# owner) and saved in the record.
 func _apply_ability_picks(session: _Session, entry: _Pending, s: int) -> void:
 	var player: PlayerProgress = session.player
 	var combatant: Combatant = session.combatant
 	var code: int = ProgressMessages.BuildState.Result.OK
 	var family: StringName = CombatCatalog.family_name(entry.build.family)
 	var weapon_id: int = 0
+	var corrected: Dictionary = {}
 	if combatant == null or not combatant.is_alive() or combatant.is_in_combat(s):
 		code = ProgressMessages.BuildState.Result.IN_COMBAT
 	elif family.is_empty() or combatant.get_character() == null:
 		code = ProgressMessages.BuildState.Result.INVALID
 	else:
-		var combat: CombatState = combatant.get_character().combat
-		for id: int in [combat.weapon_id, combat.alt_weapon_id]:
-			if id != 0 and CombatCatalog.family_of(id) == family:
-				weapon_id = id
+		weapon_id = _carried_weapon_of(session, family)
 		var weapon: WeaponTicks = CombatCatalog.family_weapon(family)
 		if weapon_id == 0 or weapon == null:
 			code = ProgressMessages.BuildState.Result.INVALID
@@ -1089,15 +1099,17 @@ func _apply_ability_picks(session: _Session, entry: _Pending, s: int) -> void:
 				if not weapon.has_pick(pick) or seen.has(pick):
 					code = ProgressMessages.BuildState.Result.INVALID
 				seen[pick] = true
-	if code == ProgressMessages.BuildState.Result.OK \
-			and not _zone.get_combat().set_picks(combatant, weapon_id, entry.build.picks, s):
-		code = ProgressMessages.BuildState.Result.BUSY
 	if code == ProgressMessages.BuildState.Result.OK:
-		var ids := PackedStringArray()
-		for pick: int in entry.build.picks:
-			ids.append(String(CombatCatalog.ability(CombatCatalog.pool_ability_id(family, pick)).name))
-		player.set_loadout(family, ids)
+		corrected = _correct_picks(family, entry.build.picks, player.talent_mask(family))
+		if not _zone.get_combat().set_picks(combatant, weapon_id, corrected["picks"], s):
+			code = ProgressMessages.BuildState.Result.BUSY
+	if code == ProgressMessages.BuildState.Result.OK:
+		_stored_loadout(player, family, corrected["picks"])
 		_stats[&"ability_picks_applied"] += 1
+		var fixed: int = int(corrected["corrected"])
+		if fixed > 0:
+			_alert("las habilidades elegidas de %s no están abiertas por sus talentos: se corrigen %d" % [family, fixed])
+			_stats[&"ability_picks_corrected"] += fixed
 	else:
 		_stats[&"ability_picks_rejected"] += 1
 	_send(session, _build_state(session, entry.request_id, code).encode())
@@ -1105,7 +1117,8 @@ func _apply_ability_picks(session: _Session, entry: _Pending, s: int) -> void:
 
 # The abilities chosen for the bars (CMB-45) that the record keeps, imposed on the body at entry: those of the
 # weapons the character carries. A family whose saved bar no longer fits its pool (an ability that is not there
-# any more, or a repeated one) keeps the default bar, with a warning.
+# any more, or a repeated one) keeps the default bar, with a warning. A bar with picks that the talents no longer open
+# (PRG-19) is corrected and saved back, with a warning.
 func _apply_saved_loadouts(session: _Session, s: int) -> void:
 	var combatant: Combatant = session.combatant
 	if combatant == null or combatant.get_character() == null:
@@ -1131,8 +1144,267 @@ func _apply_saved_loadouts(session: _Session, s: int) -> void:
 		if not valid:
 			_alert("las habilidades elegidas de %s ya no valen: se usa su barra por defecto" % family)
 			continue
-		if _zone.get_combat().set_picks(combatant, weapon_id, picks, s, false):
+		var corrected: Dictionary = _correct_picks(family, picks, session.player.talent_mask(family))
+		if _zone.get_combat().set_picks(combatant, weapon_id, corrected["picks"], s, false):
 			_stats[&"ability_picks_restored"] += 1
+			if bool(corrected["changed"]):
+				_stored_loadout(session.player, family, corrected["picks"])
+				var fixed: int = int(corrected["corrected"])
+				if fixed > 0:
+					_alert("las habilidades elegidas de %s no están abiertas por sus talentos: se corrigen %d" % [family,
+							fixed])
+					_stats[&"ability_picks_corrected"] += fixed
+
+
+# The bar [param picks] of [param family] made valid for the talent [param mask] (PRG-19, INV-17): the open abilities are
+# the base ones of the family, those of the A nodes and the variants of the V nodes (every pool index when the family
+# has no tree). A base ability whose variant is held goes as the variant; a pick that is not open (or that is already
+# in another slot) is replaced by the default one of its slot or, if that one is taken, by the first free open one.
+# Returns {"picks": PackedInt32Array, "corrected": int, "changed": bool}: the corrected bar, how many picks were not
+# open (or repeated) and whether the bar differs from [param picks] at all.
+static func _correct_picks(family: StringName, picks: PackedInt32Array, mask: int) -> Dictionary:
+	var weapon: WeaponTicks = CombatCatalog.family_weapon(family)
+	if weapon == null:
+		return {"picks": picks.duplicate(), "corrected": 0, "changed": false}
+	var pool_size: int = weapon.ability_pool_ids.size()
+	var allowed: Dictionary[int, bool] = {}
+	var variants: Dictionary[int, int] = {}
+	var tree: TalentTree = TalentCatalog.tree(family)
+	if tree == null:
+		for pick: int in range(1, pool_size + 1):
+			allowed[pick] = true
+	else:
+		for id: int in weapon.ability_ids:
+			var base_index: int = CombatCatalog.pool_index(family, id)
+			if base_index > 0:
+				allowed[base_index] = true
+		var talent_set: TalentSet = TalentCatalog.build_set(tree, mask)
+		for id: int in talent_set.unlocked_ability_ids:
+			var unlocked_index: int = CombatCatalog.pool_index(family, id)
+			if unlocked_index > 0:
+				allowed[unlocked_index] = true
+		for i: int in talent_set.variant_ids.size():
+			var variant_index: int = CombatCatalog.pool_index(family, talent_set.variant_ids[i])
+			if variant_index <= 0:
+				continue
+			allowed[variant_index] = true
+			var base_index: int = CombatCatalog.pool_index(family, talent_set.variant_base_ids[i])
+			if base_index > 0:
+				variants[base_index] = variant_index
+	var out := PackedInt32Array()
+	var used: Dictionary[int, bool] = {}
+	var corrected: int = 0
+	var changed: bool = false
+	for slot: int in CombatState.ABILITY_SLOTS:
+		var wanted: int = picks[slot] if slot < picks.size() else 0
+		var candidate: int = variants.get(wanted, wanted)
+		if candidate != wanted:
+			changed = true
+		if candidate <= 0 or not allowed.has(candidate) or used.has(candidate):
+			corrected += 1
+			changed = true
+			candidate = _free_pick(weapon, slot, allowed, used)
+		used[candidate] = true
+		out.append(candidate)
+	return {"picks": out, "corrected": corrected, "changed": changed}
+
+
+# The pick for [param slot] of [param weapon] when its own is not open or is taken: its default one if it is open and
+# free or, failing that, the first open one that is free (0 if there is none).
+static func _free_pick(weapon: WeaponTicks, slot: int, allowed: Dictionary[int, bool],
+		used: Dictionary[int, bool]) -> int:
+	var fallback: int = weapon.default_pick(slot)
+	if allowed.has(fallback) and not used.has(fallback):
+		return fallback
+	for index: int in CombatState.ABILITY_SLOTS:
+		var other: int = weapon.default_pick(index)
+		if allowed.has(other) and not used.has(other):
+			return other
+	for pick: int in range(1, weapon.ability_pool_ids.size() + 1):
+		if allowed.has(pick) and not used.has(pick):
+			return pick
+	return 0
+
+
+# Saves in the record of [param player] the bar [param picks] (pool indices) of [param family] as the names of its
+# abilities, in order.
+static func _stored_loadout(player: PlayerProgress, family: StringName, picks: PackedInt32Array) -> void:
+	var ids := PackedStringArray()
+	for pick: int in picks:
+		ids.append(String(CombatCatalog.ability(CombatCatalog.pool_ability_id(family, pick)).name))
+	player.set_loadout(family, ids)
+
+
+# The [CombatCatalog] id of the weapon of [param family] that [param session]'s character carries (in hand or in the
+# other slot), or 0 if it carries none.
+static func _carried_weapon_of(session: _Session, family: StringName) -> int:
+	if session == null or session.combatant == null or session.combatant.get_character() == null or family.is_empty():
+		return 0
+	var combat: CombatState = session.combatant.get_character().combat
+	for weapon_id: int in [combat.weapon_id, combat.alt_weapon_id]:
+		if weapon_id != 0 and CombatCatalog.family_of(weapon_id) == family:
+			return weapon_id
+	return 0
+
+
+# SET_TALENTS (PRG-19; docs/advancement.md §7.1 and §14): [param entry]'s mask becomes the talents of its family if it
+# is a valid set for the family's tree, the character level and the mastery points of the family (its mastery level),
+# and only adds nodes to the ones the family already had (taking one away is RESET_TALENTS). The family must be one of
+# the two weapons the character carries; only alive, out of combat and with no action in progress. The passives and
+# modifiers of the record are given to the body, the bar of the family is checked against what the nodes open (a pick
+# that is still locked is replaced by the one of its slot) and the answer is the BUILD_STATE with the mask and the
+# corrected bar.
+func _apply_talents(session: _Session, entry: _Pending, s: int) -> void:
+	var player: PlayerProgress = session.player
+	var combatant: Combatant = session.combatant
+	var code: int = ProgressMessages.BuildState.Result.OK
+	var family: StringName = CombatCatalog.family_name(entry.build.family)
+	var tree: TalentTree = TalentCatalog.tree(family) if not family.is_empty() else null
+	if combatant == null or not combatant.is_alive() or combatant.is_in_combat(s):
+		code = ProgressMessages.BuildState.Result.IN_COMBAT
+	elif family.is_empty() or tree == null or combatant.get_character() == null \
+			or _carried_weapon_of(session, family) == 0:
+		code = ProgressMessages.BuildState.Result.INVALID
+	else:
+		var points: int = MasteryRules.level_for(player.mastery_xp(family))
+		if not TalentRules.errors_of_mask(tree, entry.build.mask, points, player.record.level).is_empty() \
+				or not TalentRules.only_adds(player.talent_mask(family), entry.build.mask):
+			code = ProgressMessages.BuildState.Result.INVALID
+		elif combatant.get_character().combat.action != CombatState.Action.NONE:
+			code = ProgressMessages.BuildState.Result.BUSY
+	if code == ProgressMessages.BuildState.Result.OK and not player.set_talents(family, entry.build.mask):
+		code = ProgressMessages.BuildState.Result.INVALID
+	if code == ProgressMessages.BuildState.Result.OK:
+		_apply_talents_to_body(combatant, player)
+		_revalidate_bar(session, family, s, true)
+		_stats[&"talents_applied"] += 1
+	else:
+		_stats[&"talents_rejected"] += 1
+	_send(session, _build_state(session, entry.request_id, code).encode())
+
+
+# RESET_TALENTS (PRG-19; docs/advancement.md §7.1, §8.5 and §14): takes every talent point of the family back. Only
+# alive, out of combat, with no action in progress, carrying a weapon of the family and at the Master of the Orders
+# (within [constant ZoneDialogues.CHOOSE_DISTANCE_M] of an NPC of that role, which only the capitals have; otherwise
+# LOCKED). The cost is [method TalentRules.reset_cost] of the character's level and the mastery level of the family
+# (0 when free: mastery under 5 or level under 15); it is charged in a PLAYER operation with reason RESPEC, ref_kind 8
+# (talents) and the family's fingerprint as ref_id. A family without talents is answered OK without touching anything.
+# The passives and modifiers of the record are given to the body and the bar of the family is checked (a pick that only
+# the reset tree opened is replaced by the one of its slot).
+func _apply_talents_reset(session: _Session, entry: _Pending, s: int) -> void:
+	var player: PlayerProgress = session.player
+	var combatant: Combatant = session.combatant
+	var code: int = ProgressMessages.BuildState.Result.OK
+	var family: StringName = CombatCatalog.family_name(entry.build.family)
+	var tree: TalentTree = TalentCatalog.tree(family) if not family.is_empty() else null
+	var current: int = player.talent_mask(family) if tree != null else 0
+	if combatant == null or not combatant.is_alive() or combatant.is_in_combat(s):
+		code = ProgressMessages.BuildState.Result.IN_COMBAT
+	elif family.is_empty() or tree == null or combatant.get_character() == null \
+			or _carried_weapon_of(session, family) == 0:
+		code = ProgressMessages.BuildState.Result.INVALID
+	elif combatant.get_character().combat.action != CombatState.Action.NONE:
+		code = ProgressMessages.BuildState.Result.BUSY
+	elif current != 0 and not _at_master_of_orders(session):
+		code = ProgressMessages.BuildState.Result.LOCKED
+	elif current != 0:
+		var cost: int = TalentRules.reset_cost(player.record.level, MasteryRules.level_for(player.mastery_xp(family)))
+		if not player.pay_respec(cost, _ref_id(family)):
+			code = ProgressMessages.BuildState.Result.INVALID
+	if code == ProgressMessages.BuildState.Result.OK:
+		if current != 0:
+			player.set_talents(family, 0)
+			_apply_talents_to_body(combatant, player)
+			_revalidate_bar(session, family, s, true)
+			_stats[&"talents_reset"] += 1
+	else:
+		_stats[&"talents_rejected"] += 1
+	_send(session, _build_state(session, entry.request_id, code).encode())
+
+
+# true if the character of [param session] is at a Master of the Orders: within [constant ZoneDialogues.CHOOSE_DISTANCE_M]
+# of an NPC with that role (PRG-19; docs/advancement.md §7.1). false without a zone or a body.
+func _at_master_of_orders(session: _Session) -> bool:
+	if _zone == null or session == null or _zone.get_services() == null:
+		return false
+	return _zone.get_services().is_near_role(session.net_id, NpcRole.Role.MASTER_OF_ORDERS,
+			ZoneDialogues.CHOOSE_DISTANCE_M)
+
+
+# Gives [param combatant] the passives and the [TalentSet]s of the talents in [param player]'s record (PRG-19): one set
+# per family with talents, built from its tree and mask. A mask the record holds that is not valid for the tree (a
+# family without one, nodes that are not in it), the level or the mastery points (an old save, a lowered mastery, a
+# tampered claim) is dropped from the record with a warning: the platform would refuse the whole save (S10, INV-16)
+# and the player would lose everything else. The rest are applied; without valid talents the body is left with none.
+func _apply_talents_to_body(combatant: Combatant, player: PlayerProgress) -> void:
+	if combatant == null or _zone == null or _zone.get_combat() == null:
+		return
+	var passive_ids := PackedInt32Array()
+	var sets: Array = []
+	var families: Array[StringName] = []
+	for family: StringName in player.record.talents:
+		families.append(family)
+	families.sort()
+	var level: int = player.record.level
+	for family: StringName in families:
+		var tree: TalentTree = TalentCatalog.tree(family)
+		var stored: PackedStringArray = player.record.talents[family]
+		var mask: int = player.talent_mask(family)
+		var points: int = MasteryRules.level_for(player.mastery_xp(family))
+		var errors := PackedStringArray()
+		if tree == null:
+			errors.append("no hay árbol para esa familia")
+		elif TalentRules.count(mask) != stored.size():
+			errors.append("hay nodos que no están en el árbol")
+		elif mask == 0:
+			continue
+		else:
+			errors = TalentRules.errors_of_mask(tree, mask, points, level)
+		if not errors.is_empty():
+			_alert("los talentos de %s se descartan: %s" % [family, "; ".join(errors)])
+			player.set_talents(family, 0)
+			_stats[&"talents_dropped"] += 1
+			continue
+		var talent_set: TalentSet = TalentCatalog.build_set(tree, mask)
+		sets.append(talent_set)
+		for passive_id: int in talent_set.passive_ids:
+			if not passive_ids.has(passive_id):
+				passive_ids.append(passive_id)
+	var combat_director: CombatDirector = _zone.get_combat()
+	combat_director.passives.set_passives(combatant, passive_ids)
+	combat_director.modifiers.set_sets(combatant, sets)
+
+
+# Checks the saved bar of [param family] against the abilities its talents open (PRG-19, INV-17) and, if any pick is not
+# open (or a base ability has its variant), saves the corrected bar and, with [param announce] and if the family's
+# weapon is carried, imposes it on the body (the LOADOUT goes to the owner). A locked pick is warned and counted in
+# [member _stats] [code]ability_picks_corrected[/code]. A saved bar that is not three distinct indices of the pool is
+# left alone here (its weapon starts with the default bar).
+func _revalidate_bar(session: _Session, family: StringName, s: int, announce: bool) -> void:
+	var player: PlayerProgress = session.player
+	var ids: PackedStringArray = player.loadout(family)
+	if ids.is_empty() or ids.size() != CombatState.ABILITY_SLOTS:
+		return
+	var picks := PackedInt32Array()
+	var seen: Dictionary[int, bool] = {}
+	for id: String in ids:
+		var pick: int = CombatCatalog.pool_index(family, CombatCatalog.ability_id(StringName(id)))
+		if pick == 0 or seen.has(pick):
+			return
+		seen[pick] = true
+		picks.append(pick)
+	var corrected: Dictionary = _correct_picks(family, picks, player.talent_mask(family))
+	if not bool(corrected["changed"]):
+		return
+	var weapon_id: int = _carried_weapon_of(session, family)
+	if weapon_id != 0 and not _zone.get_combat().set_picks(session.combatant, weapon_id, corrected["picks"], s,
+			announce):
+		return
+	_stored_loadout(player, family, corrected["picks"])
+	var fixed: int = int(corrected["corrected"])
+	if fixed > 0:
+		_alert("las habilidades elegidas de %s no están abiertas por sus talentos: se corrigen %d" % [family, fixed])
+		_stats[&"ability_picks_corrected"] += fixed
 
 
 # The pool indices of the bar of [param weapon_id] as the record has them; the weapon's default ones if it keeps
@@ -1181,7 +1453,20 @@ func _build_state(session: _Session, request_id: int, code: int) -> ProgressMess
 	var weapons: PackedInt32Array = player.weapons()
 	state.picks_1 = _picks_of(player, weapons[0])
 	state.picks_2 = _picks_of(player, weapons[1])
+	state.talents_1 = _talent_mask_of(player, weapons[0])
+	state.talents_2 = _talent_mask_of(player, weapons[1])
 	return state
+
+
+# The talent mask of the weapon [param weapon_id] in the record of [param player] (PRG-19): 0 if there is no weapon, it
+# has no tree or the family has no talents.
+static func _talent_mask_of(player: PlayerProgress, weapon_id: int) -> int:
+	if weapon_id == 0:
+		return 0
+	var family: StringName = CombatCatalog.family_of(weapon_id)
+	if family.is_empty() or TalentCatalog.tree(family) == null:
+		return 0
+	return player.talent_mask(family)
 
 
 # true if the zone is normalized (the sheet is the reference build there until PRG-31).

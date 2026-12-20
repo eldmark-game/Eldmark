@@ -790,6 +790,11 @@ func get_combat_timing() -> CombatTiming:
 	return _combat.timing if _combat != null else null
 
 
+## The services of the service NPCs (which role opens which window, who is near one).
+func get_services() -> ZoneServices:
+	return _zone_services
+
+
 ## Registry of administration commands (network and console).
 func get_commands() -> CommandRegistry:
 	return _commands

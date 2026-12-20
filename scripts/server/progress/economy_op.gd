@@ -25,7 +25,7 @@ const MAX_NOTE_LENGTH: int = 200
 const MAX_KIND: int = 15
 ## Reasons each type accepts in entries and events (S2 of §13.3).
 const KIND_REASONS: Dictionary[int, Array] = {
-	Kind.PLAYER: [EconomyReason.PLAYER_DESTROY],
+	Kind.PLAYER: [EconomyReason.PLAYER_DESTROY, EconomyReason.RESPEC],
 	Kind.GAMEPLAY: [EconomyReason.CAMP_REFILL, EconomyReason.PVP_KILL, EconomyReason.PVP_ASSIST,
 			EconomyReason.OBJECTIVE, EconomyReason.NPC_KILL, EconomyReason.LOOT, EconomyReason.CONSUME],
 	Kind.STARTER_KIT: [EconomyReason.STARTER_KIT],

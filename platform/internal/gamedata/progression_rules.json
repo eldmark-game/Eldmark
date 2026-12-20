@@ -250,7 +250,7 @@
 		],
 		"upper_letters": "ABCDEFGHIJKLMNOPQRSTUVWXYZÁÉÍÓÚÜÑ"
 	},
-	"protocol_version": 11,
+	"protocol_version": 12,
 	"races": [
 		{
 			"allows_no_beard": false,

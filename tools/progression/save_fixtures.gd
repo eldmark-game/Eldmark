@@ -242,6 +242,7 @@ static func _cases() -> Array:
 	cases.append_array(_s9_cases(attributes_kit, spent))
 	cases.append_array(_mastery_cases())
 	cases.append_array(_loadout_cases())
+	cases.append_array(_talent_cases())
 	return cases
 
 
@@ -288,6 +289,47 @@ static func _loadout_cases() -> Array:
 	]
 	for row: Array in rows:
 		cases.append(_case(row[0], row[1], [[42, kit, ok], [42, _changed(saved, row[2]), "S10"]]))
+	return cases
+
+
+# The chosen talent nodes of each weapon family (PRG-19, INV-16): at most 20 distinct nodes of its tree, each row open
+# by points of its branch and by level, and with its parent. The shape of the list is S1.
+static func _talent_cases() -> Array:
+	var cases: Array = []
+	var ok: String = "applied"
+	var flow := Flow.new()
+	var kit: Dictionary = flow.kit()
+	flow.player.add_mastery_xp(&"sword_shield", 5580)
+	var tree: TalentTree = TalentCatalog.tree(&"sword_shield")
+	assert(tree != null)
+	var chosen: Array = [&"ss_b0_bash_stun", &"ss_b0_solid_guard", &"ss_b1_hardness", &"ss_s0_final_slash",
+			&"ss_s0_sharp_edge"]
+	assert(flow.player.set_talents(&"sword_shield", tree.mask_of(chosen)))
+	var saved: Dictionary = flow.save()
+	cases.append(_case("valid_talents", "Los talentos de la espada y el escudo (cinco nodos de su árbol, con la fila 1 "
+			+ "abierta por dos puntos de la rama y diez de maestría): S10 los admite",
+			[[42, kit, ok], [42, saved, ok]]))
+	cases.append(_case("valid_format_2_without_talents_keeps_them", "Un cuerpo en formato 2 sin talents: se aplica y no "
+			+ "toca los talentos guardados", [[42, kit, ok], [42, saved, ok],
+			[42, _changed(saved, func(p: Dictionary) -> void: p.erase("talents")), ok]]))
+	var shape: Array = [
+		["s1_talents_in_format_1", "talents en un cuerpo en formato 1", func(p: Dictionary) -> void:
+			p.erase("attributes")
+			p.erase("masteries")
+			p.erase("loadouts")
+			p["progress_format"] = 1],
+		["s1_talents_not_a_list", "talents que no es una lista", func(p: Dictionary) -> void: p["talents"] = {}],
+		["s1_talents_unknown_key", "Una clave de más en unos talentos",
+			func(p: Dictionary) -> void: p["talents"][0]["tier"] = 0],
+		["s1_talents_missing_key", "Una clave de menos en unos talentos",
+			func(p: Dictionary) -> void: (p["talents"][0] as Dictionary).erase("nodes")],
+		["s1_talents_node_format", "Un nodo con un id que no tiene el formato",
+			func(p: Dictionary) -> void: p["talents"][0]["nodes"][0] = "SS B0"],
+		["s1_talents_repeated_family", "La misma familia dos veces",
+			func(p: Dictionary) -> void: p["talents"].append({"family": "sword_shield", "nodes": ["ss_b0_solid_guard"]})],
+	]
+	for row: Array in shape:
+		cases.append(_case(row[0], row[1], [[42, kit, ok], [42, _changed(saved, row[2]), "S1"]]))
 	return cases
 
 
@@ -359,6 +401,7 @@ static func _valid_cases(kit: Dictionary, attributes_kit: Dictionary, spent: Dic
 		p.erase("attributes")
 		p.erase("masteries")
 		p.erase("loadouts")
+		p.erase("talents")
 		p["progress_format"] = 1)
 	cases.append(_case("valid_format_1_keeps_the_split", "Un cuerpo en formato 1 (sin attributes): se aplica y no toca "
 			+ "el reparto guardado", [[42, attributes_kit, ok], [42, spent, ok], [42, legacy, ok]]))

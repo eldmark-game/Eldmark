@@ -94,7 +94,8 @@ func test_protocol_constants() -> void:
 	assert_eq(ProgressMessages.InventoryFull.MAX_SIZE, 1089, "INVENTORY_FULL ≤ 1089 B")
 	assert_eq(ProgressMessages.NO_SLOT, 0xFF, "destination of DESTROY")
 	assert_eq(NetMessages.PLAYER_SPAWN_TAIL_SIZE, 9, "+9 B of the PLAYER SPAWN")
-	assert_eq(NetProtocol.PROTOCOL_VERSION, 11, "protocol 11 (the picked abilities) came after the 10 of MASTERY_UPDATE")
+	assert_eq(NetProtocol.PROTOCOL_VERSION, 12,
+			"protocol 12 (the talent trees) came after the 11 of the picked abilities")
 	assert_eq([NetProtocol.MSG_BUILD_REQUEST, NetProtocol.MSG_BUILD_STATE, NetProtocol.MSG_MASTERY_UPDATE],
 			[0x60, 0x61, 0x62], "the build and mastery messages")
 
@@ -937,7 +938,9 @@ func test_build_request_layout_and_round_trip() -> void:
 		assert_eq(ProgressMessages.BuildRequest.decode(reset.encode()).op, 2, "op 2")
 	assert_eq(ProgressMessages.BuildRequest.spend(0, PackedInt32Array()).encode(), PackedByteArray(), "no request id")
 	assert_null(ProgressMessages.BuildRequest.decode(PackedByteArray([0x60, 1, 0, 0, 0, 0])), "request id 0")
-	assert_null(ProgressMessages.BuildRequest.decode(PackedByteArray([0x60, 3, 1, 0, 0, 0])), "an unknown op")
+	assert_null(ProgressMessages.BuildRequest.decode(PackedByteArray([0x60, 3, 1, 0, 0, 0])),
+			"SET_TALENTS without its mask")
+	assert_null(ProgressMessages.BuildRequest.decode(PackedByteArray([0x60, 6, 1, 0, 0, 0])), "an unknown op")
 	assert_null(ProgressMessages.BuildRequest.decode(PackedByteArray([0x60, 1, 1, 0, 0, 0])), "spend without the five values")
 	assert_null(ProgressMessages.BuildRequest.decode(PackedByteArray([0x60, 2, 1, 0, 0, 0, 0])), "reset with more bytes")
 
@@ -953,14 +956,18 @@ func test_build_state_layout_and_round_trip() -> void:
 	state.physical_taken_milli = 1178
 	state.picks_1 = PackedInt32Array([1, 2, 3])
 	state.picks_2 = PackedInt32Array([3, 2, 1])
+	state.talents_1 = 0x20000005
+	state.talents_2 = 0x00000102
 	var bytes: PackedByteArray = state.encode()
-	assert_eq(bytes.size(), 29, "29 B")
+	assert_eq(bytes.size(), 37, "37 B")
 	assert_eq([bytes[0], bytes[5], bytes[6], bytes[7]], [0x61, 0, 6, 1], "type, code, level and flags")
 	assert_eq([bytes[8], bytes[9], bytes[10], bytes[11], bytes[12]], [4, 2, 0, 0, 4], "5 × u8 at 8")
 	assert_eq([bytes.decode_u32(13), bytes.decode_u16(17), bytes.decode_u16(19), bytes.decode_u16(21)],
 			[1015, 1015, 1178, 1000], "u32 max_health at 13 and the three u16 of the sheet")
 	assert_eq([bytes[23], bytes[24], bytes[25], bytes[26], bytes[27], bytes[28]], [1, 2, 3, 3, 2, 1],
 			"the picks of the weapon in slot 1 at 23 and of the one in slot 2 at 26")
+	assert_eq([bytes.decode_u32(29), bytes.decode_u32(33)], [0x20000005, 0x00000102],
+			"the talent masks of the weapon in slot 1 at 29 and of the one in slot 2 at 33")
 	var back: ProgressMessages.BuildState = ProgressMessages.BuildState.decode(bytes)
 	if assert_not_null(back, "decode"):
 		assert_eq([back.request_id, back.code, back.level, back.normalized, back.spent, back.max_health,
@@ -968,6 +975,7 @@ func test_build_state_layout_and_round_trip() -> void:
 				[7, 0, 6, true, PackedInt32Array([4, 2, 0, 0, 4]), 1015, 1015, 1178, 1000], "fields")
 		assert_eq([back.picks_1, back.picks_2], [PackedInt32Array([1, 2, 3]), PackedInt32Array([3, 2, 1])],
 				"and the picks")
+		assert_eq([back.talents_1, back.talents_2], [0x20000005, 0x00000102], "and the talent masks")
 	state.code = ProgressMessages.BuildState.Result.RATE
 	assert_eq(ProgressMessages.BuildState.decode(state.encode()).code, 4, "the RATE code")
 	state.level = 61
@@ -978,7 +986,14 @@ func test_build_state_layout_and_round_trip() -> void:
 	state.spent = PackedInt32Array([4, 2, 0, 0, 4])
 	state.picks_1 = PackedInt32Array([16, 0, 0])
 	assert_eq(state.encode(), PackedByteArray(), "a pick that does not fit in a nibble is not encoded")
+	state.picks_1 = PackedInt32Array([1, 2, 3])
+	state.talents_2 = -1
+	assert_eq(state.encode(), PackedByteArray(), "a negative talent mask is not encoded")
+	state.talents_2 = 0x100000000
+	assert_eq(state.encode(), PackedByteArray(), "a talent mask past u32 is not encoded")
+	state.talents_2 = 0x00000102
 	assert_null(ProgressMessages.BuildState.decode(PackedByteArray([0x61, 0, 0, 0, 0, 9])), "an unknown code")
+	assert_null(ProgressMessages.BuildState.decode(bytes.slice(0, 36)), "36 B")
 	assert_null(ProgressMessages.BuildState.decode(bytes.slice(0, 28)), "28 B")
 
 
@@ -996,9 +1011,46 @@ func test_build_request_set_abilities_layout_and_round_trip() -> void:
 		assert_eq([back.op, back.family, back.picks], [ProgressMessages.BuildRequest.Op.SET_ABILITIES, 2,
 				PackedInt32Array([3, 1, 2])], "fields")
 	assert_null(ProgressMessages.BuildRequest.decode(bytes.slice(0, 13)), "13 B")
-	assert_null(ProgressMessages.BuildRequest.decode(PackedByteArray([0x60, 3, 1, 0, 0, 0])), "an unknown op")
+	assert_null(ProgressMessages.BuildRequest.decode(PackedByteArray([0x60, 3, 1, 0, 0, 0])),
+			"SET_TALENTS without its mask")
 	assert_eq(ProgressMessages.BuildRequest.set_abilities(0, 1, PackedInt32Array([1, 2, 3])).encode(),
 			PackedByteArray(), "without a request id nothing is encoded")
+
+
+## SET_TALENTS and RESET_TALENTS (protocol 12, PRG-19): the weapon family and the node mask, or only the family.
+func test_build_request_talents_layout_and_round_trip() -> void:
+	var set_message: ProgressMessages.BuildRequest = ProgressMessages.BuildRequest.set_talents(11, 2, 0x20000005)
+	var bytes: PackedByteArray = set_message.encode()
+	assert_eq(bytes.size(), 12, "SET_TALENTS is 12 B")
+	assert_eq([bytes[0], bytes[1]], [0x60, 3], "type and op")
+	assert_eq([bytes.decode_u32(2), bytes.decode_u16(6), bytes.decode_u32(8)], [11, 2, 0x20000005],
+			"request_id, family and the 30-bit mask")
+	var back: ProgressMessages.BuildRequest = ProgressMessages.BuildRequest.decode(bytes)
+	if assert_not_null(back, "decode SET_TALENTS"):
+		assert_eq([back.op, back.request_id, back.family, back.mask],
+				[ProgressMessages.BuildRequest.Op.SET_TALENTS, 11, 2, 0x20000005], "fields")
+	assert_null(ProgressMessages.BuildRequest.decode(bytes.slice(0, 8)), "SET_TALENTS of 8 B is malformed")
+	assert_null(ProgressMessages.BuildRequest.decode(bytes.slice(0, 11)), "SET_TALENTS of 11 B is malformed")
+	var reset: ProgressMessages.BuildRequest = ProgressMessages.BuildRequest.reset_talents(12, 2)
+	var reset_bytes: PackedByteArray = reset.encode()
+	assert_eq(reset_bytes.size(), 8, "RESET_TALENTS is 8 B")
+	assert_eq([reset_bytes[0], reset_bytes[1]], [0x60, 4], "type and op")
+	assert_eq([reset_bytes.decode_u32(2), reset_bytes.decode_u16(6)], [12, 2], "request_id and family")
+	var reset_back: ProgressMessages.BuildRequest = ProgressMessages.BuildRequest.decode(reset_bytes)
+	if assert_not_null(reset_back, "decode RESET_TALENTS"):
+		assert_eq([reset_back.op, reset_back.request_id, reset_back.family],
+				[ProgressMessages.BuildRequest.Op.RESET_TALENTS, 12, 2], "fields")
+	assert_null(ProgressMessages.BuildRequest.decode(reset_bytes.slice(0, 7)), "RESET_TALENTS of 7 B is malformed")
+	assert_null(ProgressMessages.BuildRequest.decode(PackedByteArray([0x60, 4, 1, 0, 0, 0, 1, 0, 0])),
+			"RESET_TALENTS of 9 B is malformed")
+	assert_eq(ProgressMessages.BuildRequest.set_talents(0, 1, 1).encode(), PackedByteArray(),
+			"SET_TALENTS without a request id encodes nothing")
+	assert_eq(ProgressMessages.BuildRequest.reset_talents(0, 1).encode(), PackedByteArray(),
+			"RESET_TALENTS without a request id encodes nothing")
+	var max_mask: ProgressMessages.BuildRequest = ProgressMessages.BuildRequest.set_talents(13, 0xFFFF, 0xFFFFFFFF)
+	var max_back: ProgressMessages.BuildRequest = ProgressMessages.BuildRequest.decode(max_mask.encode())
+	if assert_not_null(max_back, "the mask is u32"):
+		assert_eq([max_back.family, max_back.mask], [0xFFFF, 0xFFFFFFFF], "family and mask up to their maxima")
 
 
 # --- MASTERY_UPDATE -------------------------------------------------------------------------------

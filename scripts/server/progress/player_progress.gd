@@ -167,6 +167,7 @@ func begin_op(kind: int, actor_account_id: int, note: String, detail: Dictionary
 		"xp_total": record.xp_total, "reasons": last_currency_reasons.duplicate(), "revision": revision,
 		"pending_xp_gain": pending_xp_gain, "pending_xp_source": pending_xp_source,
 		"masteries": record.masteries.duplicate(), "loadouts": record.loadouts.duplicate(),
+		"talents": record.talents.duplicate(),
 	}
 	return op
 
@@ -196,6 +197,7 @@ func abort_op(op: EconomyOp) -> bool:
 	record.xp_total = _open_mark["xp_total"]
 	record.masteries = _open_mark["masteries"]
 	record.loadouts = _open_mark["loadouts"]
+	record.talents = _open_mark["talents"]
 	last_currency_reasons = _open_mark["reasons"]
 	revision = _open_mark["revision"]
 	pending_xp_gain = _open_mark["pending_xp_gain"]
@@ -448,6 +450,57 @@ func set_loadout(family: StringName, ids: PackedStringArray) -> bool:
 		record.loadouts.erase(family)
 	else:
 		record.loadouts[family] = ids.duplicate()
+	return true
+
+
+## The talent mask of the weapon family [param family] (PRG-19): bit i = node i of its tree in wire order; 0 if the
+## family has no tree or no talents.
+func talent_mask(family: StringName) -> int:
+	var tree: TalentTree = TalentCatalog.tree(family)
+	if tree == null:
+		return 0
+	var ids: Array = []
+	for id: String in record.talents.get(family, PackedStringArray()):
+		ids.append(StringName(id))
+	return tree.mask_of(ids)
+
+
+## Sets the talents of the weapon family [param family] to [param mask] (PRG-19): a node mask of its tree with at most
+## [constant TalentRules.MAX_POINTS] bits. With 0 the family goes back to no talents (only families with talents are
+## kept). false, and nothing changes, if the family has no tree or the mask names nodes outside it or spends too many
+## points.
+func set_talents(family: StringName, mask: int) -> bool:
+	if family.is_empty():
+		return false
+	var tree: TalentTree = TalentCatalog.tree(family)
+	if tree == null or mask < 0 or (mask >> tree.nodes.size()) != 0 \
+			or TalentRules.count(mask) > TalentRules.MAX_POINTS:
+		return false
+	if mask == 0:
+		record.talents.erase(family)
+		return true
+	var ids := PackedStringArray()
+	for node_id: StringName in tree.names_of(mask):
+		ids.append(String(node_id))
+	record.talents[family] = ids
+	return true
+
+
+## Charges [param cost] gold for a respec within a PLAYER operation with reason [constant EconomyReason.RESPEC] and
+## [constant LedgerEntry.RefKind.TALENTS] (docs/advancement.md §8.5), [param ref_id] being the fingerprint of the
+## family. false, and nothing changes, if the balance is lower or the operation cannot be opened. A cost of 0 (free
+## respec) touches nothing.
+func pay_respec(cost: int, ref_id: int) -> bool:
+	if cost <= 0:
+		return true
+	if record.wallets[Currency.Code.GOLD] < cost:
+		return false
+	var op: EconomyOp = begin_op(EconomyOp.Kind.PLAYER, 0, "", {})
+	if op == null:
+		return false
+	if not change_currency(op, Currency.Code.GOLD, -cost, EconomyReason.RESPEC, LedgerEntry.RefKind.TALENTS, ref_id):
+		discard_op(op)
+		return false
 	return true
 
 
@@ -714,13 +767,13 @@ func _snapshot(live: Live) -> Dictionary:
 		"active_weapon_slot": _effective_active_slot(slot), "wallets": record.wallets.duplicate(),
 		"revision": revision, "timers": record.timers.duplicate(), "location": location.duplicate(),
 		"health": health, "attributes": record.attributes.duplicate(), "masteries": record.masteries.duplicate(),
-		"loadouts": record.loadouts.duplicate(),
+		"loadouts": record.loadouts.duplicate(), "talents": record.talents.duplicate(),
 	}
 
 
 static func _differs(now: Dictionary, confirmed: Dictionary) -> bool:
 	for key: String in ["level", "xp_total", "realm_points", "starter_granted", "bag_slots", "active_weapon_slot",
-			"wallets", "revision", "timers", "health", "attributes", "masteries", "loadouts"]:
+			"wallets", "revision", "timers", "health", "attributes", "masteries", "loadouts", "talents"]:
 		if now.get(key) != confirmed.get(key):
 			return true
 	var here: Dictionary = now.get("location", {})
