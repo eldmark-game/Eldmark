@@ -86,6 +86,10 @@ enum CleanseKind {
 # costs one extra walk, which recomputes it).
 var _next_due: int = Combatant.NO_EFFECTS_DUE
 
+## The zone's passives (CMB-55; null = none): what the giver of an effect adds to its duration and what the
+## healer and the healed add to the amount.
+var passives: PassiveSystem = null
+
 ## Counters for the run (for the server report).
 var stats: Dictionary[StringName, int] = {
 	&"status_applied": 0, &"status_removed": 0, &"pulses": 0, &"healed": 0,
@@ -143,6 +147,8 @@ func apply(target: Combatant, status_id: int, source_id: int, s: int, duration_t
 	if status == null or target == null or not target.is_alive():
 		return false
 	var duration: int = duration_ticks if duration_ticks > 0 else status.duration_ticks
+	if passives != null:
+		duration = passives.status_duration(source_id, target, status, duration, s)
 	if duration <= 0:
 		return false
 	var until: int = s + duration
@@ -258,6 +264,8 @@ func step(s: int, list: Array[Combatant]) -> void:
 func heal(target: Combatant, healer_id: int, amount: int, source: int, s: int) -> int:
 	if target == null or not target.is_alive():
 		return 0
+	if passives != null:
+		amount = roundi(float(amount) * passives.healing_scale(healer_id, target, s))
 	var scale: float = healing_scale(target)
 	if scale < 1.0:
 		amount = roundi(float(amount) * scale)
@@ -357,9 +365,10 @@ func is_unstoppable(target: Combatant) -> bool:
 
 
 ## Heals [param attacker] for its LIFESTEAL fraction of [param damage_dealt] (rounded, at least 1 if anything
-## is stolen) at tick [param s], with the first lifesteal effect it carries as the source. Returns what was healed.
-func steal_life(attacker: Combatant, damage_dealt: int, s: int) -> int:
-	var fraction: float = lifesteal_fraction(attacker)
+## is stolen) at tick [param s], with the first lifesteal effect it carries as the source. [param extra_fraction]
+## is what its passives add (CMB-55); the total never passes [constant MAX_LIFESTEAL]. Returns what was healed.
+func steal_life(attacker: Combatant, damage_dealt: int, s: int, extra_fraction: float = 0.0) -> int:
+	var fraction: float = minf(lifesteal_fraction(attacker) + maxf(extra_fraction, 0.0), MAX_LIFESTEAL)
 	if fraction <= 0.0 or damage_dealt <= 0:
 		return 0
 	var source_status: int = 0

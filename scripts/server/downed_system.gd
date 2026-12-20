@@ -60,6 +60,8 @@ var zone_id: StringName = &""
 var safe_areas: SafeAreas = null
 ## The zone's status effects: cleared on falling.
 var status: StatusSystem = null
+## The zone's passives (CMB-55): what whoever lifts adds to the health the revived one returns with.
+var passives: PassiveSystem = null
 ## The zone's combatants by net_id (the [CombatDirector]'s dictionary: not a copy).
 var combatants: Dictionary[int, Combatant] = {}
 ## Counters for the run (for the server report).
@@ -353,7 +355,10 @@ func _complete(actor: Combatant, target: Combatant, s: int, tables: CombatTables
 	if action == _REVIVE:
 		var character: PlayerCharacter = target.get_character()
 		target.clear_downed()
-		target.health = mini(tables.rules.revived_health, target.max_health)
+		var revived: int = tables.rules.revived_health
+		if passives != null:
+			revived = roundi(float(revived) * passives.revived_health_scale(actor, target, s))
+		target.health = mini(revived, target.max_health)
 		_downed.erase(target.get_id())
 		if character != null:
 			ActionMachine.impose_revived(character.combat, s)

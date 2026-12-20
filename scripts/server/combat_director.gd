@@ -97,6 +97,10 @@ var projectiles: ProjectileSystem
 ## Knocked down, lifting and finishing off (docs/abilities.md, section 4.5): their events go out through
 ## [signal event_emitted] and the director applies their deaths.
 var downed: DownedSystem = DownedSystem.new()
+## The zone's passives (CMB-55, docs/advancement.md section 7.3): what each combatant has, what it adds to
+## each server-side statistic and which triggers fire. Whoever builds the character fills it
+## ([method PassiveSystem.set_passives]).
+var passives: PassiveSystem = PassiveSystem.new()
 ## Combat log file ([code]--combat-log[/code]); null = none.
 var combat_log: FileAccess = null
 ## Server measurements (null = not measuring): the combat step measures hit resolution separately
@@ -158,12 +162,16 @@ func _init(history: StateHistory, zone_id: StringName, world: Node3D, safe_areas
 	resolver = CombatResolver.new(history, zone_id, safe_areas)
 	projectiles = ProjectileSystem.new(history, resolver)
 	projectiles.status = status
+	passives.apply_status = status.apply
+	passives.combatants_of = get_sorted
+	status.passives = passives
 	status.event_emitted.connect(_emit)
 	status.pulse_damage.connect(_apply_pulse)
 	status.healed_other.connect(_on_healed)
 	downed.zone_id = zone_id
 	downed.safe_areas = safe_areas
 	downed.status = status
+	downed.passives = passives
 	downed.combatants = _combatants
 	downed.event_emitted.connect(_on_downed_event)
 	downed.killed.connect(_on_downed_killed)
@@ -196,6 +204,7 @@ func remove(net_id: int, tick: int) -> void:
 		return
 	_combatants.erase(net_id)
 	_sorted_dirty = true
+	passives.clear(net_id)
 	downed.forget(net_id)
 	projectiles.forget_owner(net_id, tick)
 	leaving.effects.clear()
@@ -210,6 +219,7 @@ func remove(net_id: int, tick: int) -> void:
 func clear() -> void:
 	projectiles.clear()
 	downed.clear()
+	passives.clear_all()
 	_combatants.clear()
 	_sorted.clear()
 	_sorted_dirty = false
@@ -268,6 +278,11 @@ func process_tick(s: int, space: PhysicsDirectSpaceState3D) -> void:
 	for combatant: Combatant in list:
 		combatant.freeze(s)
 		_count_swing(combatant)
+		# Passives (CMB-55): a dodge that starts on this tick is an event, and whoever has passives is watched
+		# for SELF_STILL.
+		if combatant.frozen.action == CombatState.Action.DODGE and combatant.frozen.action_tick == s:
+			passives.fire(PassiveDefinition.Event.DODGE, combatant, s)
+		passives.note_motion(combatant, s)
 		if combatant.frozen.commit:
 			committing.append(combatant)
 	projectiles.begin_tick(s, list)
@@ -299,8 +314,12 @@ func process_tick(s: int, space: PhysicsDirectSpaceState3D) -> void:
 		hits = ProjectileSystem.merge_by_attacker(hits, arrow_hits)
 	# Step 5: apply, by the attacker's net_id (first their hits, then their projectiles by id) and the
 	# target's.
-	for hit: CombatResolver.Hit in hits:
-		_apply_hit(hit, s)
+	if not hits.is_empty():
+		var landed: Array[CombatResolver.Hit] = []
+		for hit: CombatResolver.Hit in hits:
+			if _apply_hit(hit, s):
+				landed.append(hit)
+		passives.after_hits(landed, s)
 	# Step 6: status effects (pulses and expirations).
 	status.step(s, list)
 	# Step 7: downed (bleeding out, new INTERACTs, lifting and finishing off).
@@ -565,34 +584,37 @@ func get_valid_respawn_points(realm: int, tick: int) -> PackedInt32Array:
 
 # --- Applying the hits -------------------------------------------------------------------------
 
-func _apply_hit(hit: CombatResolver.Hit, s: int) -> void:
+## Applies [param hit] at tick [param s]. Returns true when it landed on a living victim (an impact or a
+## block, on a standing or a knocked-down one): those are the hits the passives count for MULTI_HIT.
+func _apply_hit(hit: CombatResolver.Hit, s: int) -> bool:
 	var attacker: Combatant = hit.attacker
 	if hit.outcome == CombatResolver.Outcome.REWIND_REJECTED:
 		stats[&"rewind_rejected"] += 1
 		_log_hit(s, hit, "rewind_rejected", 0)
-		return
+		return false
 	if hit.outcome == CombatResolver.Outcome.STRUCTURE:
 		_apply_structure_hit(hit, s)
-		return
+		return false
 	var victim: Combatant = hit.victim
 	if hit.outcome == CombatResolver.Outcome.INVULNERABLE:
 		stats[&"invulnerable"] += 1
 		_log_hit(s, hit, "invulnerable", 0)
-		return
+		return false
 	if victim.is_dead() or victim.downed_tick == s:
 		# Died or was knocked down earlier in this same tick (another simultaneous hit): all were resolved
 		# against the same state and its turn has passed (docs/abilities.md, section 4.1).
-		return
+		return false
 	_note_landed(hit)
 	attacker.mark_combat(s)
 	victim.mark_combat(s)
 	if victim.is_downed():
 		_apply_downed_impact(hit, s)
-		return
+		return true
 	if hit.outcome == CombatResolver.Outcome.PARRIED:
 		_apply_parry(hit, s)
-		return
+		return false
 	_apply_impact(hit, s)
+	return true
 
 
 # Hit on a fort's gate (docs/fortress.md, 3.3): formula damage (no critical or defense) times the
@@ -610,7 +632,8 @@ func _apply_structure_hit(hit: CombatResolver.Hit, s: int) -> void:
 	var result: DamageFormula.Result = DamageFormula.compute(attack.base_damage,
 			_charge_of(hit), attack.charge_min_ticks, attack.charge_max_ticks,
 			attack.charge_damage_scale, false, false, 0.0, 0.0, 0, 0, rules.crit_multiplier)
-	var scaled: int = roundi(float(result.damage) * rules.structure_multiplier(attack.damage_type))
+	var scaled: int = roundi(float(result.damage) * rules.structure_multiplier(attack.damage_type) \
+			* passives.structure_scale(attacker, s))
 	if result.damage > 0:
 		scaled = maxi(scaled, 1)
 	var health_before: int = target.state.gate_health
@@ -635,8 +658,10 @@ func _apply_parry(hit: CombatResolver.Hit, s: int) -> void:
 	stats[&"parried"] += 1
 	if attacker.is_alive() and attacker.try_control(s):
 		var character: PlayerCharacter = attacker.get_character()
-		ActionMachine.impose_stagger(character.combat, s, s + timing.parry_stagger, Vector2.ZERO)
+		ActionMachine.impose_stagger(character.combat, s,
+				s + _control_ticks(attacker, timing.parry_stagger, s), Vector2.ZERO)
 		commit_state(character)
+	passives.fire(PassiveDefinition.Event.PARRY, victim, s, attacker)
 	_emit(NetMessages.EntityEvent.hit(victim.get_id(), s, attacker.get_id(), 0,
 			hit.attack.damage_type, _HIT_PARRIED, hit.attack.id),
 			_ids([victim.get_id(), attacker.get_id()]))
@@ -662,18 +687,45 @@ func _apply_impact(hit: CombatResolver.Hit, s: int) -> void:
 		# The shield wall spends what the rules say, not the weapon's.
 		stamina_per_damage = rules.ability_block_stamina_per_damage if hit.wide_block or weapon == null \
 				else weapon.block_stamina_per_damage
-	var scale: float = (hit.projectile.damage_scale if hit.projectile != null \
+		stamina_per_damage *= passives.block_stamina_scale(victim, s)
+	var source: int = _source_of(hit)
+	var is_projectile: bool = hit.projectile != null
+	var full_draw: bool = _is_full_draw(hit)
+	var scale: float = (hit.projectile.damage_scale if is_projectile \
 			else status.damage_scale(attacker)) * npc_damage_scale(attacker, victim) \
-			* status.damage_taken_scale(victim)
+			* status.damage_taken_scale(victim) \
+			* passives.damage_scale(attacker, victim, source, attack.damage_type, s, hit.critical, is_projectile, \
+			full_draw) \
+			* passives.damage_taken_scale(victim, attacker, s)
+	var crit: float = rules.crit_multiplier
+	if hit.critical:
+		crit *= passives.backstab_scale(attacker, s)
+	var armor: int = victim.armor_for(attack.damage_type, rules)
+	var penetration: float = passives.armor_penetration(attacker, victim, source, attack.damage_type, s, is_projectile, \
+			full_draw)
+	if penetration > 0.0:
+		armor = roundi(float(armor) * (1.0 - penetration))
 	var result: DamageFormula.Result = DamageFormula.compute(attack.base_damage,
 			_charge_of(hit), attack.charge_min_ticks, attack.charge_max_ticks,
 			attack.charge_damage_scale, hit.critical, blocked, mitigation, stamina_per_damage,
-			victim_character.combat.stamina, victim.armor_for(attack.damage_type, rules),
-			rules.crit_multiplier, scale, status.mitigation_penalty(victim),
+			victim_character.combat.stamina, armor,
+			crit, scale, status.mitigation_penalty(victim),
 			rules.armor_ref_for(attack.damage_type), victim.resistance_for(attack.damage_type))
 	var applied: int = victim.take_damage(result.damage, s)
 	victim.ledger.record(s, attacker.get_id(), applied, _family_of(attacker))
 	victim.note_enemy_hit(attacker.get_id(), attack.id, s)
+	# Events for the passives (CMB-55): the blow landed (HIT, or DRAWN_SHOT_HIT when it was a fully drawn shot),
+	# it was blocked (BLOCK) or the victim's health dropped under one of its thresholds (HEALTH_BELOW).
+	if blocked:
+		passives.fire(PassiveDefinition.Event.BLOCK, victim, s, attacker)
+	else:
+		passives.fire(PassiveDefinition.Event.HIT, attacker, s, victim, source, attack.damage_type, is_projectile, 0,
+				full_draw)
+		if full_draw:
+			passives.fire(PassiveDefinition.Event.DRAWN_SHOT_HIT, attacker, s, victim, source,
+					attack.damage_type, true, 0, true)
+	if not victim.is_dead():
+		passives.fire(PassiveDefinition.Event.HEALTH_BELOW, victim, s, attacker)
 	var flags: int = 0
 	if hit.critical:
 		flags |= _HIT_CRITICAL
@@ -689,7 +741,8 @@ func _apply_impact(hit: CombatResolver.Hit, s: int) -> void:
 			flags |= _HIT_GUARD_BREAK
 			stats[&"guard_breaks"] += 1
 			if victim.is_alive() and victim.try_control(s):
-				ActionMachine.impose_stun(victim_character.combat, s, s + timing.guard_break_stun)
+				ActionMachine.impose_stun(victim_character.combat, s,
+						s + _control_ticks(victim, timing.guard_break_stun, s))
 				changed = true
 	else:
 		changed = _apply_hit_controls(hit, s)
@@ -714,7 +767,9 @@ func _apply_impact(hit: CombatResolver.Hit, s: int) -> void:
 	_emit(NetMessages.EntityEvent.hit(victim.get_id(), s, attacker.get_id(), amount,
 			attack.damage_type, flags, attack.id), _ids([victim.get_id(), attacker.get_id()]))
 	_log_hit(s, hit, _impact_result(hit, blocked, flags), amount)
-	status.steal_life(attacker, applied, s)
+	status.steal_life(attacker, applied, s, passives.lifesteal_fraction(attacker, s))
+	if downs or lethal:
+		passives.fire(PassiveDefinition.Event.KILL_OR_DOWN, attacker, s, victim)
 	if downs:
 		downed.down(victim, attacker.get_id(), attack.id, s)
 		_log_hit(s, hit, "downed", 0)
@@ -754,7 +809,9 @@ func _apply_downed_impact(hit: CombatResolver.Hit, s: int) -> void:
 	var attack: AttackTicks = hit.attack
 	var rules: CombatRules = CombatCatalog.rules()
 	var scale: float = (hit.projectile.damage_scale if hit.projectile != null \
-			else status.damage_scale(attacker)) * npc_damage_scale(attacker, victim)
+			else status.damage_scale(attacker)) * npc_damage_scale(attacker, victim) \
+			* passives.damage_scale(attacker, victim, _source_of(hit), attack.damage_type, s, hit.critical, \
+			hit.projectile != null, _is_full_draw(hit))
 	var result: DamageFormula.Result = DamageFormula.compute(attack.base_damage, _charge_of(hit),
 			attack.charge_min_ticks, attack.charge_max_ticks, attack.charge_damage_scale, hit.critical, false,
 			0.0, 0.0, 0, 0, rules.crit_multiplier, scale, 0.0)
@@ -774,6 +831,7 @@ func _apply_downed_impact(hit: CombatResolver.Hit, s: int) -> void:
 			flags, attack.id), _ids([victim.get_id(), attacker.get_id()]))
 	_log_hit(s, hit, "arrow_hit" if hit.projectile != null else "hit", applied)
 	if lethal:
+		passives.fire(PassiveDefinition.Event.KILL_OR_DOWN, attacker, s, victim)
 		_die(victim, s, attacker.get_id(), attack.id)
 
 
@@ -805,7 +863,7 @@ func _apply_hit_controls(hit: CombatResolver.Hit, s: int) -> bool:
 		return false
 	var combat: CombatState = victim.get_character().combat
 	if attack.stun_ticks > 0:
-		ActionMachine.impose_stun(combat, s, s + attack.stun_ticks)
+		ActionMachine.impose_stun(combat, s, s + _control_ticks(victim, attack.stun_ticks, s))
 		return true
 	var away := Vector2(victim.frozen.position.x - hit.attacker.frozen.position.x,
 			victim.frozen.position.z - hit.attacker.frozen.position.z)
@@ -815,8 +873,29 @@ func _apply_hit_controls(hit: CombatResolver.Hit, s: int) -> bool:
 	var knockback := Vector2.ZERO
 	if attack.knockback_speed > 0.0 and away.length() > 0.0001:
 		knockback = away.normalized() * attack.knockback_speed
-	ActionMachine.impose_stagger(combat, s, s + attack.stagger_ticks, knockback)
+	ActionMachine.impose_stagger(combat, s, s + _control_ticks(victim, attack.stagger_ticks, s), knockback)
 	return true
+
+
+# Ticks that a control of [param ticks] lasts on [param victim] once its passives are applied (CC_TAKEN, CMB-55).
+func _control_ticks(victim: Combatant, ticks: int, s: int) -> int:
+	return maxi(roundi(float(ticks) * passives.control_scale(victim, s)), 1)
+
+
+# What kind of blow [param hit] is for the passives (CMB-55): an ability's, a heavy attack's or a light attack's.
+static func _source_of(hit: CombatResolver.Hit) -> int:
+	if hit.projectile != null:
+		if CombatSource.kind_of(hit.projectile.source) == CombatSource.Kind.ABILITY:
+			return PassiveDefinition.Source.ABILITY
+	elif hit.attacker.frozen.action == CombatState.Action.ABILITY:
+		return PassiveDefinition.Source.ABILITY
+	return PassiveDefinition.Source.HEAVY if hit.attack.heavy else PassiveDefinition.Source.LIGHT
+
+
+# true if [param hit] is a shot loosed at its maximum charge (the bow's fully drawn shot).
+static func _is_full_draw(hit: CombatResolver.Hit) -> bool:
+	return hit.projectile != null and hit.attack.charge_max_ticks > 0 \
+			and hit.projectile.charge_ticks >= hit.attack.charge_max_ticks
 
 
 # Cuts what [param combat] is doing at [param s] if an impact interrupts it: phase 0 (the cast,
@@ -893,6 +972,7 @@ func _on_healed(target: Combatant, healer_id: int, amount: int, s: int) -> void:
 	var healer: Combatant = _combatants.get(healer_id)
 	if healer == null or healer == target:
 		return
+	passives.fire(PassiveDefinition.Event.HEAL_GIVEN, healer, s, target)
 	healer.ledger.record_healing(s, amount, _family_of(healer))
 
 
@@ -917,10 +997,14 @@ func _apply_pulse(target: Combatant, author_id: int, effect: StatusTicks, amount
 	var rules: CombatRules = CombatCatalog.rules()
 	var result: DamageFormula.Result = DamageFormula.compute(amount, 0, 0, 0, 1.0, false, false, 0.0,
 			0.0, 0, target.armor_for(effect.damage_type, rules), rules.crit_multiplier,
-			status.damage_scale(author) * npc_damage_scale(author, target) * status.damage_taken_scale(target), 0.0,
+			status.damage_scale(author) * npc_damage_scale(author, target) * status.damage_taken_scale(target) \
+			* passives.damage_scale(author, target, PassiveDefinition.Source.OVER_TIME, effect.damage_type, s) \
+			* passives.damage_taken_scale(target, author, s), 0.0,
 			rules.armor_ref_for(effect.damage_type),
 			target.resistance_for(effect.damage_type))
 	var applied: int = target.take_damage(result.damage, s)
+	if not target.is_dead():
+		passives.fire(PassiveDefinition.Event.HEALTH_BELOW, target, s, author)
 	var source: int = CombatSource.make(CombatSource.Kind.STATUS, effect.id)
 	var attacker_id: int = author.get_id() if author != null else 0
 	target.mark_combat(s)
@@ -943,6 +1027,8 @@ func _apply_pulse(target: Combatant, author_id: int, effect: StatusTicks, amount
 			flags, source), _ids([target.get_id(), attacker_id]))
 	_log_line(s, attacker_id, target.get_id(), CombatSource.name_of(source), float(s), 0.0, "pulse",
 			shown)
+	if downs or lethal:
+		passives.fire(PassiveDefinition.Event.KILL_OR_DOWN, author, s, target)
 	if downs:
 		downed.down(target, attacker_id, source, s)
 		_log_line(s, attacker_id, target.get_id(), CombatSource.name_of(source), float(s), 0.0, "downed", 0)
