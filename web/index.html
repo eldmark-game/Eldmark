@@ -17,6 +17,7 @@
 	<link rel="stylesheet" href="css/style.css">
 	<link rel="stylesheet" href="css/war-map.css">
 	<link rel="stylesheet" href="css/netcode.css">
+	<link rel="stylesheet" href="css/blog.css">
 	<script src="js/core.js"></script>
 	<script src="js/i18n.js" defer></script>
 	<script src="js/embers.js" defer></script>
@@ -24,6 +25,8 @@
 	<script src="js/parry.js" defer></script>
 	<script src="js/war-map.js" defer></script>
 	<script src="js/netcode.js" defer></script>
+	<script src="blog/latest.js" defer></script>
+	<script src="js/blog.js" defer></script>
 	<script src="js/main.js" defer></script>
 </head>
 <body>
@@ -104,6 +107,7 @@
 		<a href="#combat" data-i18n="nav.combat">Combat</a>
 		<a href="#engine" data-i18n="nav.engine">Under the hood</a>
 		<a href="#chronicle" data-i18n="nav.chronicle">Chronicle</a>
+		<a href="blog/" data-i18n="nav.devlog">Devlog</a>
 		<a href="#road" data-i18n="nav.road">Roadmap</a>
 	</nav>
 	<div class="nav-tools">
@@ -591,6 +595,20 @@
 			<p class="devlog-note" data-i18n="devlog.note">The player only loads from YouTube when you press play.</p>
 		</div>
 	</article>
+</section>
+
+<!-- ============================== DEVLOG ============================== -->
+<section class="section devlog-home" id="devlog" aria-labelledby="devlog-title">
+	<header class="section-head reveal">
+		<p class="eyebrow" data-i18n="blog.home.eyebrow">Devlog</p>
+		<h2 id="devlog-title" data-i18n="blog.home.title">Notes from the march</h2>
+		<p class="lede" data-i18n="blog.home.lede">Every batch of work, written down while it is fresh: what changed, what the tests say and what is still missing. The video log lives there too.</p>
+	</header>
+	<!-- The three latest posts come from blog/latest.js (written by tools/web/build_blog.py) -->
+	<div class="blog-latest" id="devlog-latest">
+		<p class="blog-latest-fallback"><a href="blog/" data-i18n="blog.home.more">Read the devlog</a></p>
+	</div>
+	<p class="blog-more reveal"><a class="btn btn-ghost" href="blog/" data-i18n="blog.home.more">Read the devlog</a></p>
 </section>
 
 <!-- ============================== ROADMAP ============================== -->

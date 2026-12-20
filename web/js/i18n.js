@@ -53,6 +53,7 @@
 		'nav.combat': 'Combate',
 		'nav.engine': 'Por dentro',
 		'nav.chronicle': 'Crónica',
+		'nav.devlog': 'Devlog',
 		'nav.road': 'Hoja de ruta',
 		'nav.sound': 'Sonido',
 		'nav.menu': 'Menú',
@@ -223,6 +224,11 @@
 		'devlog.watch': 'Verlo en YouTube',
 		'devlog.note': 'El reproductor solo se carga desde YouTube cuando pulsas play.',
 		'devlog.frame': 'Devlog #0 de Eldmark en YouTube',
+
+		'blog.home.eyebrow': 'Devlog',
+		'blog.home.title': 'Notas de la marcha',
+		'blog.home.lede': 'Cada lote de trabajo, escrito mientras está fresco: qué ha cambiado, qué dicen las pruebas y qué falta todavía. El vídeo log también vive ahí.',
+		'blog.home.more': 'Leer el devlog',
 
 		'road.eyebrow': 'El camino a Aldcor',
 		'road.title': 'Por dónde va la marcha',

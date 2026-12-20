@@ -16,6 +16,8 @@ on:
     branches: [main]
     paths:
       - "web/**"
+      - "docs/blog/**"
+      - "tools/web/build_blog.py"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -39,6 +41,11 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # The devlog pages in web/blog/ are the output of docs/blog/*.md (tools/web/build_blog.py).
+      # The published site must be that output, so the deploy stops when the two do not match.
+      - name: Check the devlog is up to date
+        run: python3 tools/web/build_blog.py --check
 
       - name: Setup Pages
         uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5.0.0

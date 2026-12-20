@@ -1,8 +1,9 @@
 # Eldmark website
 
 The website of [Eldmark](https://github.com/eldmark-game/Eldmark), an open-source medieval-fantasy
-MMORPG made with Godot 4. A single static page in plain HTML, CSS and JavaScript: no framework, no
-build step, no external requests (fonts, images, video and sounds are all local).
+MMORPG made with Godot 4. A static site in plain HTML, CSS and JavaScript: no framework, no build step
+when it is served, no external requests (fonts, images, video and sounds are all local). The landing page
+is one file; the devlog is a folder of pages under `blog/`.
 
 The site is developed inside the main repository, in its `web/` folder, and mirrored to
 [Eldmark-website](https://github.com/eldmark-game/Eldmark-website) with `git subtree` (see
@@ -31,6 +32,7 @@ scripts are classic scripts, not modules), although some browsers block the soun
 | Combat | Trial of the Parry: a one-button duel with the game's real numbers (6-tick parry window, 500 ms cooldown, 0.6 s stagger) | `js/parry.js` |
 | Under the hood | Netcode lab: prediction, interpolation and lag compensation made visible, with latency and loss sliders | `js/netcode.js`, `css/netcode.css` |
 | Chronicle | Before/after slider, gallery with lightbox, Devlog #0 | `js/main.js` |
+| Devlog | The three latest posts of the devlog, filled from `blog/latest.js` | `js/blog.js` |
 | Roadmap, open source, footer | Braziers that light up as you read, a typed terminal with copy, credits | `js/main.js` |
 
 There is also an old secret in the footer.
@@ -42,6 +44,9 @@ There is also an old secret in the footer.
   visitor turns it on), `reducedMotion`, and two helpers (`whenVisible`, `fitCanvas`).
 - `js/i18n.js` harvests the English text from the HTML (`data-i18n`, `data-i18n-html`,
   `data-i18n-attr`) and adds the Spanish. The interactive modules register their own strings.
+- `js/blog.js` runs on the landing page (it fills the latest posts) and on the devlog pages (language,
+  tag filter and the video player). The devlog pages carry both languages in the same file: the
+  stylesheet shows the elements whose class is `lang-en` or `lang-es` and matches `<html lang>`.
 - Every interactive module is an IIFE that mounts into one element, prefixes its CSS classes
   (`wm-`, `nc-`, `pt-`), pauses when it is off screen or the tab is hidden, and respects
   `prefers-reduced-motion`.
@@ -61,6 +66,42 @@ images as WebP around 1600 px wide, video as short H.264 loops without audio.
 - `icons/`, `sfx/`: copies of the game's own icons and sound effects (CC BY 4.0).
 - `fonts/`: Latin subsets of Cinzel, IM Fell English SC and Noto Sans (SIL OFL 1.1, licenses next
   to them).
+
+## Devlog
+
+The devlog is the developer blog: one post per batch of work, in English and Spanish, with the captures
+of the batch. The sources are Markdown files in `docs/blog/` (outside the site, next to the other
+documents); `tools/web/build_blog.py` turns them into the pages under `web/blog/`:
+
+| Output | What it is |
+|---|---|
+| `blog/index.html` | The list of posts, with a tag filter |
+| `blog/<slug>/index.html` | One page per post, both languages in the same file |
+| `blog/rss.xml` | The feed, with the English titles and summaries |
+| `blog/latest.js` | The three latest posts, read by the landing page |
+
+The pages are committed, so the site still has no build step when it is served. The `Pages` workflow
+runs `python3 tools/web/build_blog.py --check` before uploading: if `web/blog/` is not the output of
+`docs/blog/`, the deploy stops.
+
+To write a post:
+
+```bash
+python tools/web/build_blog.py --new 2027-01-10-my-batch --title-en "Title" --title-es "Título"
+# edit docs/blog/2027-01-10-my-batch.md: front matter, then one "::en" and one "::es" section
+python tools/web/blog_images.py <capture.png> 2027-01-10_my_batch --crop X0,Y0,X1,Y1   # optional
+python tools/web/build_blog.py
+```
+
+The front matter keys, the Markdown subset and the path rules are in the docstring of
+`tools/web/build_blog.py`. A post with `draft: true` stays out of the site. Paths that start with
+`assets/` are relative to `web/`; a link to another post is `../<other-slug>/`.
+
+Captures come from the capture bench (`tools/quality/`) and usually live in `Eldmark-capturas/`, next
+to the repository. `tools/web/blog_images.py` writes `web/assets/blog/NAME.webp` (at most 1600 px
+wide) and its `_sm` thumbnail (720 px); it is the only tool of the site that needs Pillow. Crop the
+windows and HUD pieces: at 1600 px the text of a window that takes a third of a 1920 × 1080 frame is
+too small to read.
 
 ## Publishing
 
