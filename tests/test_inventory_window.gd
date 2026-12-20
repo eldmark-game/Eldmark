@@ -580,3 +580,29 @@ func test_the_attribute_rows_follow_the_build_state() -> void:
 	_character.get_reset_button().pressed.emit()
 	assert_eq([sent[1].op, sent[1].request_id], [ProgressMessages.BuildRequest.Op.RESET_ATTRIBUTES, 2], "the second request")
 	_character.send_build = Callable()
+
+
+# PRG-18: one mastery row per equipped weapon, with the name of its family, its level and its bar; it follows the
+# server's MASTERY_UPDATE and a slot without a weapon hides its row.
+func test_the_mastery_rows_follow_the_mastery_updates() -> void:
+	var sword_id: int = CombatCatalog.weapon_id(&"sword_shield")
+	var bow_id: int = CombatCatalog.weapon_id(&"bow")
+	_character.set_weapons(sword_id, bow_id)
+	var sword: CharacterWindow.MasteryRow = _character.get_mastery_row(0)
+	var bow: CharacterWindow.MasteryRow = _character.get_mastery_row(1)
+	assert_true(sword.box.visible and bow.box.visible, "a row per equipped weapon")
+	assert_eq([sword.name_label.text, bow.name_label.text], ["Espada y escudo", "Arco"], "the name of each family")
+	assert_eq([sword.level_label.text, sword.xp_label.text], ["", ""], "until the server says so, only the name")
+	_progress.on_mastery_update(ProgressMessages.MasteryUpdate.make(CombatCatalog.family_id(&"sword_shield"), 600, 60))
+	_progress.on_mastery_update(ProgressMessages.MasteryUpdate.make(CombatCatalog.family_id(&"bow"), 0, 0))
+	assert_eq([sword.level_label.text, sword.xp_label.text], ["Nivel 2", "60 / 350 XP"], "level and XP of the sword and shield")
+	assert_near(sword.bar.value, 60.0 / 350.0, 0.001, "the bar is the fraction of the level")
+	assert_eq([bow.level_label.text, bow.xp_label.text, bow.bar.value], ["Nivel 0", "0 / 250 XP", 0.0], "the bow at 0")
+	# At the cap the bar is empty and the text says so.
+	_progress.on_mastery_update(ProgressMessages.MasteryUpdate.make(CombatCatalog.family_id(&"bow"),
+			MasteryRules.total_xp(), 4))
+	assert_eq([bow.level_label.text, bow.xp_label.text, bow.bar.value], ["Nivel 20", "Nivel máximo", 0.0], "the cap")
+	# A slot without a weapon hides its row.
+	_character.set_weapons(sword_id, 0)
+	assert_true(sword.box.visible, "the sword and shield is still there")
+	assert_false(bow.box.visible, "the empty slot has no row")

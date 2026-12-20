@@ -32,6 +32,15 @@ const TEXT_BUILD_RESULTS: Array[String] = ["", "Ese reparto no es válido", "No 
 		"Reasignar puntos cuesta oro desde el nivel 20 (aún no disponible)", "Demasiadas peticiones, espera un momento"]
 const TEXT_HEALTH: String = "Vida máxima: %d"
 const TEXT_STAMINA: String = "Resistencia máxima: %d"
+## Weapon mastery (PRG-18): the title of its section, the level of a family and the text at the cap.
+const TEXT_MASTERY_TITLE: String = "Maestría"
+const TEXT_MASTERY_LEVEL: String = "Nivel %d"
+const TEXT_MASTERY_CAP: String = "Nivel máximo"
+## Name of each weapon family (PRG-18); one that is not here is shown with its id.
+const TEXT_FAMILY_NAMES: Dictionary[StringName, String] = {
+	&"sword_shield": "Espada y escudo",
+	&"bow": "Arco",
+}
 ## Name of each equipment slot ([enum InventoryState.EquipmentSlot]).
 const SLOT_NAMES: Array[String] = ["Arma 1", "Arma 2", "Cabeza", "Torso", "Manos", "Piernas", "Pies"]
 const PLAYER_SCENE_PATH: String = "res://scenes/characters/player_character.tscn"
@@ -79,6 +88,8 @@ var _request_id: int = 0
 var send_build: Callable = Callable()
 var _health_label: Label = null
 var _stamina_label: Label = null
+## One row per equipped weapon (slot 0 and slot 1): the mastery of its family (PRG-18).
+var _mastery_rows: Array[MasteryRow] = []
 var _preview_container: SubViewportContainer = null
 var _viewport: SubViewport = null
 var _turntable: Node3D = null
@@ -90,6 +101,16 @@ var _appearance_bytes: PackedByteArray = PackedByteArray()
 var _weapon_id: int = 0
 var _alt_weapon_id: int = 0
 var _dragging_preview: bool = false
+
+
+## The widgets of one mastery row (PRG-18): the family of an equipped weapon, its level, its bar and its XP.
+class MasteryRow:
+	extends RefCounted
+	var box: VBoxContainer = null
+	var name_label: Label = null
+	var level_label: Label = null
+	var bar: ProgressBar = null
+	var xp_label: Label = null
 
 
 func _init() -> void:
@@ -167,6 +188,31 @@ func _init() -> void:
 	sheet.add_child(HSeparator.new())
 	_health_label = _add_label(sheet, "Vida", &"")
 	_stamina_label = _add_label(sheet, "Resistencia", &"")
+	sheet.add_child(HSeparator.new())
+	_add_label(sheet, "MaestriaTitulo", &"DimLabel").text = TEXT_MASTERY_TITLE
+	for slot: int in range(InventoryState.OPEN_EQUIPMENT_SLOTS):
+		var row := MasteryRow.new()
+		row.box = VBoxContainer.new()
+		row.box.name = "Maestria%d" % slot
+		row.box.add_theme_constant_override(&"separation", 1)
+		sheet.add_child(row.box)
+		var head := HBoxContainer.new()
+		row.box.add_child(head)
+		row.name_label = _add_label(head, "Nombre", &"")
+		row.name_label.custom_minimum_size = Vector2(120.0, 0.0)
+		row.level_label = _add_label(head, "Nivel", &"")
+		row.level_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		row.level_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.bar = ProgressBar.new()
+		row.bar.name = "Barra"
+		row.bar.min_value = 0.0
+		row.bar.max_value = 1.0
+		row.bar.step = 0.0
+		row.bar.show_percentage = false
+		row.bar.custom_minimum_size = Vector2(0.0, 8.0)
+		row.box.add_child(row.bar)
+		row.xp_label = _add_label(row.box, "XP", &"DimLabel")
+		_mastery_rows.append(row)
 	content.add_child(HSeparator.new())
 	var equipment := HBoxContainer.new()
 	equipment.name = "Equipo"
@@ -251,6 +297,7 @@ func set_weapons(weapon_id: int, alt_weapon_id: int) -> void:
 	if is_instance_valid(_preview):
 		_preview.combat.weapon_id = weapon_id
 		_preview.combat.alt_weapon_id = alt_weapon_id
+	_refresh_mastery()
 
 
 ## Rebuilds the equipment slots and the texts.
@@ -281,6 +328,33 @@ func refresh() -> void:
 	_shown_max_health = _max_health(rules)
 	_health_label.text = TEXT_HEALTH % _shown_max_health
 	_stamina_label.text = TEXT_STAMINA % rules.stamina_max
+	_refresh_mastery()
+
+
+## The mastery rows (PRG-18): one per equipped weapon, with the name of its family, its level and the bar of its
+## XP. A slot without a weapon hides its row; until the server's MASTERY_UPDATE of the family arrives, the row shows
+## only the name.
+func _refresh_mastery() -> void:
+	for slot: int in _mastery_rows.size():
+		var row: MasteryRow = _mastery_rows[slot]
+		var family: StringName = CombatCatalog.family_of(_weapon_id if slot == 0 else _alt_weapon_id)
+		row.box.visible = not family.is_empty()
+		if family.is_empty():
+			continue
+		row.name_label.text = TEXT_FAMILY_NAMES.get(family, String(family))
+		var update: ProgressMessages.MasteryUpdate = null
+		if _progress != null:
+			update = _progress.get_mastery(CombatCatalog.family_id(family))
+		if update == null:
+			row.level_label.text = ""
+			row.bar.value = 0.0
+			row.xp_label.text = ""
+			continue
+		row.level_label.text = TEXT_MASTERY_LEVEL % update.level
+		row.bar.value = 0.0 if update.xp_to_next <= 0 \
+				else clampf(float(update.xp_in_level) / float(update.xp_to_next), 0.0, 1.0)
+		row.xp_label.text = TEXT_MASTERY_CAP if update.xp_to_next <= 0 \
+				else TEXT_XP % [str(update.xp_in_level), str(update.xp_to_next)]
 
 
 ## The attribute rows (UI-74): the totals being edited, the points still free and the buttons. A new BUILD_STATE puts
@@ -430,6 +504,11 @@ func get_attribute_label() -> Label:
 
 func get_health_label() -> Label:
 	return _health_label
+
+
+## The row of the mastery of the weapon in slot [param slot] (0 or 1); null if there is none.
+func get_mastery_row(slot: int) -> MasteryRow:
+	return _mastery_rows[slot] if slot >= 0 and slot < _mastery_rows.size() else null
 
 
 ## The figure's [HumanoidVisual] (null until [method ensure_preview]).

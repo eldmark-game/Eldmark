@@ -602,3 +602,25 @@ func test_the_client_progress_keeps_the_build() -> void:
 	assert_eq(progress.get_build().max_health, 653, "with its sheet")
 	progress.clear()
 	assert_false(progress.has_build(), "and forgotten at the end of the session")
+
+
+func test_the_client_progress_keeps_the_mastery_of_each_family() -> void:
+	var progress := ClientProgress.new()
+	var sword: int = CombatCatalog.family_id(&"sword_shield")
+	var bow: int = CombatCatalog.family_id(&"bow")
+	assert_false(progress.has_mastery(), "without a MASTERY_UPDATE there is no mastery")
+	assert_null(progress.get_mastery(sword), "nor of any family")
+	var changes: Array = []
+	progress.changed.connect(func() -> void: changes.append(true))
+	progress.on_mastery_update(ProgressMessages.MasteryUpdate.make(sword, 600, 60))
+	progress.on_mastery_update(ProgressMessages.MasteryUpdate.make(bow, 0, 0))
+	assert_true(progress.has_mastery(), "the last update of each family is kept")
+	assert_eq([progress.get_mastery(sword).level, progress.get_mastery(sword).gained], [2, 60], "the sword and shield")
+	assert_eq(progress.get_mastery(bow).level, 0, "the bow")
+	assert_null(progress.get_mastery(99), "a family that said nothing")
+	assert_eq(changes.size(), 2, "each update notifies the windows")
+	progress.on_mastery_update(ProgressMessages.MasteryUpdate.make(sword, 700, 100))
+	assert_eq([progress.get_mastery(sword).xp_in_level, progress.get_mastery(sword).gained], [160, 100],
+			"and the next one replaces it")
+	progress.clear()
+	assert_false(progress.has_mastery(), "forgotten at the end of the session")

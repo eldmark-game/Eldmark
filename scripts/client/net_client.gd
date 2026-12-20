@@ -130,6 +130,8 @@ signal wallet_updated(update: ProgressMessages.WalletUpdate)
 signal progress_updated(update: ProgressMessages.ProgressUpdate)
 ## A BUILD_STATE has arrived (protocol 9): the answer to a BUILD_REQUEST, or the build on entry and on a level change.
 signal build_state_received(state: ProgressMessages.BuildState)
+## A MASTERY_UPDATE has arrived (protocol 10): the level and the XP of a weapon family, with what it gained.
+signal mastery_updated(update: ProgressMessages.MasteryUpdate)
 ## The ENTITY_DESPAWN of a known projectile has arrived: [param reason] is
 ## [constant NetProtocol.DespawnReason.IMPACT] (it hit something at [param tick]) or
 ## [constant NetProtocol.DespawnReason.EXPIRED].
@@ -321,6 +323,7 @@ var _inventory_fulls: int = 0
 var _wallet_updates: int = 0
 var _progress_updates: int = 0
 var _build_states: int = 0
+var _mastery_updates: int = 0
 # Inventory, coins and progress of the local player (P6) and the 8 B of appearance from their SPAWN.
 var _inventory: ClientInventory = ClientInventory.new()
 var _progress: ClientProgress = ClientProgress.new()
@@ -1703,7 +1706,7 @@ func _on_packet_received(peer_id: int, bytes: PackedByteArray) -> void:
 				_chat_received += 1
 				chat_received.emit(chat)
 		NetProtocol.MSG_INVENTORY_DELTA, NetProtocol.MSG_INVENTORY_FULL, NetProtocol.MSG_WALLET_UPDATE, \
-				NetProtocol.MSG_PROGRESS_UPDATE, NetProtocol.MSG_BUILD_STATE:
+				NetProtocol.MSG_PROGRESS_UPDATE, NetProtocol.MSG_BUILD_STATE, NetProtocol.MSG_MASTERY_UPDATE:
 			_on_progress_message(bytes)
 		_:
 			_malformed_packets += 1
@@ -1753,6 +1756,14 @@ func _on_progress_message(bytes: PackedByteArray) -> void:
 			_build_states += 1
 			_progress.on_build_state(build)
 			build_state_received.emit(build)
+		NetProtocol.MSG_MASTERY_UPDATE:
+			var mastery: ProgressMessages.MasteryUpdate = ProgressMessages.MasteryUpdate.decode(bytes)
+			if mastery == null:
+				_malformed_packets += 1
+				return
+			_mastery_updates += 1
+			_progress.on_mastery_update(mastery)
+			mastery_updated.emit(mastery)
 
 
 # A SNAPSHOT always feeds the interpolation clock and the remotes; the newest is stored

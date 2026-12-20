@@ -22,6 +22,8 @@ var _has_progress: bool = false
 var _has_wallet: bool = false
 ## The last BUILD_STATE (the split of the attribute points and its sheet); null until the first one.
 var _build: ProgressMessages.BuildState = null
+## The last MASTERY_UPDATE of each weapon family (PRG-18), by family ID ([method CombatCatalog.family_id]).
+var _masteries: Dictionary[int, ProgressMessages.MasteryUpdate] = {}
 
 
 ## Balance of currency [param code] ([enum Currency.Code]); 0 if it has not arrived yet.
@@ -142,6 +144,24 @@ func on_build_state(state: ProgressMessages.BuildState) -> void:
 	changed.emit()
 
 
+## A MASTERY_UPDATE (protocol 10, PRG-18): the level and the XP of a weapon family.
+func on_mastery_update(update: ProgressMessages.MasteryUpdate) -> void:
+	if update == null:
+		return
+	_masteries[update.family] = update
+	changed.emit()
+
+
+## The last MASTERY_UPDATE of the weapon family [param family_id] (0 = none); null until one arrives.
+func get_mastery(family_id: int) -> ProgressMessages.MasteryUpdate:
+	return _masteries.get(family_id, null)
+
+
+## true if some MASTERY_UPDATE has arrived.
+func has_mastery() -> bool:
+	return not _masteries.is_empty()
+
+
 ## Forgets everything (end of the session).
 func clear() -> void:
 	_balances.clear()
@@ -155,4 +175,5 @@ func clear() -> void:
 	_has_progress = false
 	_has_wallet = false
 	_build = null
+	_masteries.clear()
 	changed.emit()

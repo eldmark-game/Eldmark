@@ -373,6 +373,12 @@ def area_desbloqueos(ctx):
         driver(ctx, "sc_desbloqueos.gd", "desbloqueos", name="Cronista")
 
 
+def area_maestria(ctx):
+    """PRG-18: the mastery bars of the character window after killing Hollows with the sword and shield and with the bow. Only with --steps maestria."""
+    with server(ctx, "maestria", bots=[]):
+        driver(ctx, "sc_maestria.gd", "maestria", name="Cronista", extra=["--loadout=marksman"])
+
+
 def area_nivel_video(ctx):
     """UI-71: a short video with sound (Movie Maker mixes the audio itself) of the own level up. Only with --steps nivel_video."""
     video = ctx.out / "video"
@@ -416,6 +422,8 @@ def area_interfaz(ctx):
         area_nivel_video(ctx)
     if "desbloqueos" in ctx.steps:
         area_desbloqueos(ctx)
+    if "maestria" in ctx.steps:
+        area_maestria(ctx)
     if "estados" in ctx.steps:
         # CMB-46: the new status effects on the HUD row (only with --steps estados).
         with server(ctx, "estados", bots=[]):
