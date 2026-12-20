@@ -69,7 +69,7 @@ first ones:
 | 14 | PRG-51 Progression data validator and leveling simulator | Open | Waits for PRG-29 |
 | 15 | PRG-31 Power normalization in Eldrun and Vado Gris | Open | Waits for PRG-19 and PRG-20 |
 | 16 | UI-74 Attribute allocation | In progress | The character window spends and resets the points through `BUILD_REQUEST` and shows the server's answer; reassigning from level 20 (the RESPEC entry) and the localization of the window come later |
-| 21 | CMB-45 Ability loadout: 3 of 5 per weapon | Open | The next one in order: PRG-19 and UI-30 wait for it |
+| 21 | CMB-45 Ability loadout: 3 of 5 per weapon | In progress | The framework is in `main` (20 December 2026): `CombatState` v6 and LOADOUT v2 (protocol 11), SET_ABILITIES, `loadouts` in the record with `character_loadouts` and S10, a row per weapon in the character window and 0 unexplained corrections in `test_ability_loadout_net`; the 4th and 5th abilities and the variants come with PRG-19 |
 | 23 | CMB-55 Passive system | Open | The thresholds of PRG-17 and the trees of PRG-19 wait for it |
 
 After the progression block come the combat systems of CV1-a (loadout, passives, mana, ultimate, allies, areas and
@@ -114,6 +114,7 @@ repository, next to it).
 | 2026-12-07 | Attributes and build persistence | The character window at level 25 with 48 attribute points (2 per level) and the real maximum health; the level 10 unlock notice; the wolves with their model; the bestiary gallery |
 | 2026-12-07 | Spending attribute points (UI-74, protocol 9) | The character window with the five attributes, the free points and `−`/`+`, "Aplicar" and "Reiniciar"; six points spent through the window and the server's answer |
 | 2026-12-20 | Weapon mastery (PRG-18, protocol 10) | The character window with a mastery bar per equipped weapon: the sword and shield's at 40/250 after two Hollows and the bow's after two more (Q swaps the weapon); the 70/30 split, healing counting, a gray enemy giving nothing and the mastery coming back after reconnecting are in the tests |
+| 2026-12-20 | Picked abilities (CMB-45, protocol 11) | The character window with the three abilities of each weapon's bar and the buttons that rotate it, and the action bar with the reordered abilities; the picks survive reconnecting and a request in the middle of an action is refused |
 
 ## How the work is picked
 

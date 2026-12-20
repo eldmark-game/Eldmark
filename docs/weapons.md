@@ -781,6 +781,11 @@ V4 to V8 are computed from the data (fast, in every test). `tools/combat_balance
 server and no network, and `test_combat_balance` demands that what is measured equals what is computed, as today with
 the sword and the bow (combat.md §12.8).
 
+**As implemented (20 December 2026, CMB-45).** The two weapons of today declare their three base abilities as
+`ability_pool`, with `default_picks = [1, 2, 3]` (1-based pool indices, like the nibbles of `ability_picks`). V1 accepts
+that transitional pool (exactly the weapon's own base abilities) and demands 5-15 entries for any other pool; the 4th
+and 5th actives and the variants arrive with the trees (PRG-19).
+
 **Generated weapon sheet.** `tools/combat/weapon_sheet.gd` writes `build/combat/weapon_sheet.md` with the tables of §4
 computed from the `.tres` (ticks, DPS, budgets). From then on, the figures of this document are only the starting
 ones; the current ones come out of the sheet.

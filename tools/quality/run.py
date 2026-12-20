@@ -379,6 +379,12 @@ def area_maestria(ctx):
         driver(ctx, "sc_maestria.gd", "maestria", name="Cronista", extra=["--loadout=marksman"])
 
 
+def area_habilidades(ctx):
+    """CMB-45: the ability rows of the character window and the action bar after rotating the picks. Only with --steps habilidades."""
+    with server(ctx, "habilidades", bots=[]):
+        driver(ctx, "sc_habilidades.gd", "habilidades", name="Cronista")
+
+
 def area_nivel_video(ctx):
     """UI-71: a short video with sound (Movie Maker mixes the audio itself) of the own level up. Only with --steps nivel_video."""
     video = ctx.out / "video"
@@ -424,6 +430,8 @@ def area_interfaz(ctx):
         area_desbloqueos(ctx)
     if "maestria" in ctx.steps:
         area_maestria(ctx)
+    if "habilidades" in ctx.steps:
+        area_habilidades(ctx)
     if "estados" in ctx.steps:
         # CMB-46: the new status effects on the HUD row (only with --steps estados).
         with server(ctx, "estados", bots=[]):

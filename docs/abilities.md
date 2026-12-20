@@ -834,6 +834,15 @@ document's formats gain:
 - Changing the picks goes through BUILD_REQUEST (`SET_ABILITIES`, [advancement.md](advancement.md)), validated against what the character
   has unlocked; a locked pick counts a warning and is replaced by the default.
 
+**As implemented (20 December 2026, CMB-45, the N5 increment):** `CombatState` v6 (89 B; `PlayerState` 124 B) and LOADOUT v2
+(20 B) with protocol 11. The two weapons of today declare their three base abilities as `ability_pool` with
+`default_picks = [1, 2, 3]` (1-based pool indices); `AbilityRules.bar_ability_id` resolves each bar slot through the picks and
+the cooldown is the slot's. Q exchanges the picks with `ability_ready`. `BUILD_REQUEST` 5 SET_ABILITIES (`u16` family and three
+`u16` pool indices) is accepted only alive, out of combat and with no action in progress (otherwise `IN_COMBAT` or `BUSY`),
+with three distinct indices of the family's pool; the server imposes them at the end of the tick, answers with `BUILD_STATE`
+(29 B, with the bars of the two weapons) and saves them in the record (`loadouts`). The 4th and 5th abilities and the variants
+come with the trees (PRG-19); the ultimate's id travels as 0 until CMB-54.
+
 ---
 
 ## 6. Client

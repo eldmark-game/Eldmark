@@ -952,10 +952,12 @@ one INV-8.
 Three migrations. **0011** (applied, `-- irreversible`) only changes the `check` of `level` to 1-60, recomputes `level` from `xp_total`
 (§1.2) and brings the XP above the cap to its total. **0012** (applied) is the first part of PRG-48: it adds to `character_progress`
 the five columns `attr_*` (smallint 0-118). **0013** (applied, 20 December 2026, PRG-18) adds `character_masteries`
-(`character_id`, `family`, `xp integer check (xp >= 0)`, primary key `(character_id, family)`, cascading foreign key). The rest —
+(`character_id`, `family`, `xp integer check (xp >= 0)`, primary key `(character_id, family)`, cascading foreign key).
+**0014** (applied, 20 December 2026, CMB-45) adds `character_loadouts` (`character_id`, `family`, `abilities text[]` with at
+most 3 entries, primary key `(character_id, family)`, cascading foreign key). The rest —
 `specialization_id`, `spec_changes` and `veteran_xp`, currency 3 in
-`character_wallets`, and the tables `character_talents` (`nodes text[]`, ≤ 20) and
-`character_loadouts` (`abilities text[]`, ≤ 3), all with a cascading foreign key to `characters`, like the state tables of
+`character_wallets`, and the table `character_talents` (`nodes text[]`, ≤ 20), all with a cascading foreign key to
+`characters`, like the state tables of
 [progression.md](progression.md) §3.3 — arrives in the migrations that follow, each with the catalog it needs (PRG-19,
 PRG-49); the numbering is sequential. About 1 KB more of JSON per character (it fits in the 1 MB body).
 
@@ -969,7 +971,10 @@ per operation kind (RESPEC 69 in PLAYER operations, VETERAN_SEAL 18 in GAMEPLAY;
 `specializations` (ids, level, `available`) and `currencies` with currency 3.
 **As implemented:** S9 and the INV-15 part of S10 (20 December 2026): `masteries` is optional in a format 2 body (absent: the
 stored one is kept) and is not admitted in format 1; each XP is between 0 and the total of `mastery_curve` and never goes down
-unless the body carries a GM operation with command `mastery_set` or a REVERSAL. INV-16 and INV-17 join S10 with PRG-19 and CMB-45.
+unless the body carries a GM operation with command `mastery_set` or a REVERSAL. The INV-17 part of S10 (20 December 2026, CMB-45):
+`loadouts` is optional in a format 2 body (absent: the stored bars are kept) and is not admitted in format 1; each family exists
+in the exported `weapon_families`, with at most three distinct abilities, each one in that family's pool. INV-16 joins S10 with
+PRG-19.
 
 ---
 
@@ -977,12 +982,13 @@ unless the body carries a GM operation with command `mastery_set` or a REVERSAL.
 
 Version: each lane that changes the format bumps `PROTOCOL_VERSION` when it integrates (I65), without reserving numbers per lane. The
 message registry (types, ranges, reasons) is in [networking.md](networking.md) and the codes in [progression.md](progression.md) §5.3;
-this section only defines the bytes of the messages of the build. Protocol 9 added `0x60`-`0x61`; protocol 10 (20 December 2026) added `0x62`.
+this section only defines the bytes of the messages of the build. Protocol 9 added `0x60`-`0x61`; protocol 10 (20 December 2026) added `0x62`;
+protocol 11 (20 December 2026, CMB-45) added `CombatState` v6 and LOADOUT v2 (the picks and the id of the ultimate).
 
 | What | Format |
 |---|---|
-| `0x60` BUILD_REQUEST (C→S, reliable) | `u8 op`, `u32 request_id` and its body: 1 SPEND_ATTRIBUTES (5 × `u8`), 2 RESET_ATTRIBUTES, 3 SET_TALENTS (`u16 family`, `u32` mask of 30 bits), 4 RESET_TALENTS (`u16`), 5 SET_ABILITIES (`u16` and 3 × `u16`), 6 CHOOSE_SPEC and 7 CHANGE_SPEC (`u8`) |
-| `0x61` BUILD_STATE (S→C) | The answer (`request_id` and code) and the whole build: attributes; per family level, mastery XP, mask and picked abilities; specialization and rank; the derived sheet (max health, factors per slot, mitigation, healing); `normalized` and effective level. **No per-character cooldowns** (I21) |
+| `0x60` BUILD_REQUEST (C→S, reliable) | `u8 op`, `u32 request_id` and its body: 1 SPEND_ATTRIBUTES (5 × `u8`), 2 RESET_ATTRIBUTES, 3 SET_TALENTS (`u16 family`, `u32` mask of 30 bits), 4 RESET_TALENTS (`u16`), 5 SET_ABILITIES (`u16 family` and 3 × `u16` pool index; protocol 11), 6 CHOOSE_SPEC and 7 CHANGE_SPEC (`u8`) |
+| `0x61` BUILD_STATE (S→C) | The answer (`request_id` and code, 5 BUSY = in the middle of an action) and the whole build: attributes; per family level, mastery XP, mask and picked abilities (protocol 11: the pool index of each bar slot of the weapon in slot 1 and of the one in slot 2); specialization and rank; the derived sheet (max health, factors per slot, mitigation, healing); `normalized` and effective level. **No per-character cooldowns** (I21) |
 | `0x62` MASTERY_UPDATE (S→C) | `u16 family`, `u8 level`, `u32 xp_in_level`, `u32 xp_to_next`, `u32 gained`; at most 1 every 10 ticks per family |
 | PROGRESS_UPDATE | `source`: 5 quest, 6 discover, 7 event, 8 dungeon, 9 craft or gather; plus `u8 flags` (bit 0: veteranship) |
 | PLAYER ENTITY_SPAWN | +1 B: specialization (0 toward another realm) |

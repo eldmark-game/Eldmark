@@ -667,11 +667,11 @@ time, without the half-tick bias that applying them on the physics tick would ha
 | `0x05` | RESPAWN_REQUEST | C→S | 3 | 2 B |
 | `0x06` | UNSTUCK_REQUEST (v3) | C→S | 3 | 1 B |
 | `0x07` | LOADOUT_SELECT (v6) | C→S | 3 | 2 B |
-| `0x10` | SNAPSHOT | S→C | 2 | ≤ 1200 B (14 B header, or 134 B with own state and extra block (v6; 92 B up to v5), + 2 B per section + 21 B per record) |
+| `0x10` | SNAPSHOT | S→C | 2 | ≤ 1200 B (14 B header, or 147 B with own state and extra block (v11; 134 B up to v6), + 2 B per section + 21 B per record) |
 | `0x20` | ENTITY_SPAWN | S→C | 3 | 10 B + data (PROJECTILE, v6: 32 B in total; PLAYER, v7: 9 B more after the name) |
 | `0x21` | ENTITY_DESPAWN | S→C | 3 | 8 B (reasons 4 and 5 for projectiles, v6) |
 | `0x22` | OBJECT_STATE (v3) | S→C | 3 | 8 B + fields (1 to 32; 3, 4 or 6 B each: ≤ 200 B) |
-| `0x23` | ENTITY_EVENT | S→C | 3 | 9 B + data (HIT 17 B, DEATH 13 B, RESPAWN 10 B, KILL 14 + 2·n B, WAR 11 B, TELEGRAPH 26 B; v6: STATUS 18 B, HEAL 15 B, LOADOUT 15 B, DOWNED 13 B, INTERACT 16 B; v7: LEVEL_UP 10 B) |
+| `0x23` | ENTITY_EVENT | S→C | 3 | 9 B + data (HIT 17 B, DEATH 13 B, RESPAWN 10 B, KILL 14 + 2·n B, WAR 11 B, TELEGRAPH 26 B; v6: STATUS 18 B, HEAL 15 B, LOADOUT 15 B, DOWNED 13 B, INTERACT 16 B; v7: LEVEL_UP 10 B; v11: LOADOUT 20 B) |
 | `0x24` | INTERACT_REQUEST (MUN-16) | C→S | 3 | 6 B |
 | `0x25` | INTERACT_RESULT (MUN-16) | S→C | 3 | 8 B, only to the requester |
 | `0x26` | DIALOGUE_SHOW (MUN-18) | S→C | 3 | 13 B, only to the player who talks |
@@ -731,7 +731,7 @@ ticks.
 | Offset | Type | Field | Notes |
 |---|---|---|---|
 | 0 | u32 | magic | `0x4D444C45` |
-| 4 | u16 | protocol_version | `NetProtocol.PROTOCOL_VERSION` (= 10, v10: 2 combat, 3 its revision, 4 the fort, 5 chat and parties, 6 abilities, 7 phase 5, 8 server messages, 9 the build messages, 10 MASTERY_UPDATE) |
+| 4 | u16 | protocol_version | `NetProtocol.PROTOCOL_VERSION` (= 11, v11: 2 combat, 3 its revision, 4 the fort, 5 chat and parties, 6 abilities, 7 phase 5, 8 server messages, 9 the build messages, 10 MASTERY_UPDATE, 11 the picked abilities) |
 | 6 | u32 | sim_hash | see [3](#3-connection) |
 | 10 | u8 | realm | 0 none (rejected), 1 Vardheim, 2 Solmarch, 3 Askarra. With a ticket (v7), it is ignored: the one from the claim rules |
 | 11 | u8 | flags | bit0 = bot; the rest, 0 |
@@ -1098,7 +1098,7 @@ other messages of channel 3.
 | 6 TELEGRAPH (v3) | `u16 attack_id`, `u8 shape` (0 circle, 1 sector), `u64 position`, `u16 yaw`, `u16 radius_cm`, `u16 impact_in_ticks` | 17 | 26 B |
 | 7 STATUS (v6) | `u16 source_entity` (0 = no author), `u8 op` (1 applied or renewed, 2 removed), `u8 status_id`, `u8 stacks`, `u32 until_tick` (exclusive) | 9 | 18 B |
 | 8 HEAL (v6) | `u16 healer` (0 = self), `u16 amount`, `u16 source` | 6 | 15 B |
-| 9 LOADOUT (v6) | `u8 template_id`, `u16 weapon_1`, `u16 weapon_2` (in slot order; 0 = none), `u8 charges` (bits 0–3 potion 1, 4–7 potion 2; 0 for anyone who is not the owner) | 6 | 15 B |
+| 9 LOADOUT (v6; v11) | `u8 template_id`, `u16 weapon_1`, `u16 weapon_2` (in slot order; 0 = none), `u8 charges` (bits 0–3 potion 1, 4–7 potion 2; 0 for anyone who is not the owner); v11 adds `u8[3] ability_picks` (one nibble per bar slot, the active weapon first; 0 for anyone who is not the owner) and `u16 ultimate_id` (0 for anyone who is not the owner, and while nobody has one) | 6 (v11: 11) | 15 B (v11: 20 B) |
 | 10 DOWNED (v6) | `u16 attacker`, `u16 source` | 4 | 13 B |
 | 11 INTERACT (v6) | `u16 actor`, `u8 op` (1 revive, 2 revive cancelled, 3 revived, 4 finish off, 5 finish off cancelled), `u32 end_tick` | 7 | 16 B |
 | 16 LEVEL_UP (v7) | `u8 level` (1 to 60) | 1 | 10 B |
@@ -2672,7 +2672,7 @@ func set_idle_from(tick: int) -> void
 ```gdscript
 # net_protocol.gd
 class_name NetProtocol extends RefCounted
-const PROTOCOL_VERSION: int = 10                     # 5 chat and parties (social.md 12), 6 abilities, 7 phase 5, 8 server messages, 9 the build, 10 mastery
+const PROTOCOL_VERSION: int = 11                     # 5 chat and parties (social.md 12), 6 abilities, 7 phase 5, 8 server messages, 9 the build, 10 mastery, 11 the picked abilities
 const MAGIC: int = 0x4D444C45
 const DEFAULT_PORT: int = 24600
 const CUSTOM_CHANNELS: int = 3
