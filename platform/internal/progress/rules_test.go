@@ -3,6 +3,7 @@ package progress_test
 import (
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"os"
 	"strings"
 	"testing"
@@ -177,6 +178,18 @@ func TestEmbeddedRules(t *testing.T) {
 	if m := r.MasteryCurve; m.MaxLevel != 20 || m.Total != 21110 || len(m.XPToNext) != 20 {
 		t.Errorf("mastery_curve: max_level %d, total %d, %d values", m.MaxLevel, m.Total, len(m.XPToNext))
 	}
+	wantFamilies := []progress.WeaponFamily{
+		{Family: "bow", Pool: []string{"bow_volley", "bow_slowing_shot", "bow_evasive_shot"}},
+		{Family: "sword_shield", Pool: []string{"shield_bash", "shield_rush", "shield_wall"}},
+	}
+	if len(r.WeaponFamilies) != len(wantFamilies) {
+		t.Fatalf("weapon_families: %+v, expected %+v", r.WeaponFamilies, wantFamilies)
+	}
+	for i, w := range wantFamilies {
+		if r.WeaponFamilies[i].Family != w.Family || strings.Join(r.WeaponFamilies[i].Pool, ",") != strings.Join(w.Pool, ",") {
+			t.Errorf("weapon_families[%d]: %+v, expected %+v", i, r.WeaponFamilies[i], w)
+		}
+	}
 }
 
 // The objects from progression.md §2.4 and the selectable templates from abilities.md, as Godot exports them.
@@ -274,15 +287,44 @@ func TestLoadRulesRejectsBrokenFiles(t *testing.T) {
 		return v.(map[string]any)
 	}
 	cases := map[string][]byte{
-		"no es JSON":        []byte(`{`),
-		"sin races":         mutate(func(m map[string]any) { delete(m, "races") }),
-		"sin appearance":    mutate(func(m map[string]any) { delete(m, "appearance") }),
-		"sin level_curve":   mutate(func(m map[string]any) { delete(m, "level_curve") }),
-		"sin currencies":    mutate(func(m map[string]any) { delete(m, "currencies") }),
-		"sin reasons":       mutate(func(m map[string]any) { delete(m, "reasons") }),
-		"sin containers":    mutate(func(m map[string]any) { delete(m, "containers") }),
-		"sin combat":        mutate(func(m map[string]any) { delete(m, "combat") }),
-		"sin mastery_curve": mutate(func(m map[string]any) { delete(m, "mastery_curve") }),
+		"no es JSON":          []byte(`{`),
+		"sin races":           mutate(func(m map[string]any) { delete(m, "races") }),
+		"sin appearance":      mutate(func(m map[string]any) { delete(m, "appearance") }),
+		"sin level_curve":     mutate(func(m map[string]any) { delete(m, "level_curve") }),
+		"sin currencies":      mutate(func(m map[string]any) { delete(m, "currencies") }),
+		"sin reasons":         mutate(func(m map[string]any) { delete(m, "reasons") }),
+		"sin containers":      mutate(func(m map[string]any) { delete(m, "containers") }),
+		"sin combat":          mutate(func(m map[string]any) { delete(m, "combat") }),
+		"sin mastery_curve":   mutate(func(m map[string]any) { delete(m, "mastery_curve") }),
+		"sin weapon_families": mutate(func(m map[string]any) { delete(m, "weapon_families") }),
+		"weapon_families campo desconocido": mutate(func(m map[string]any) {
+			obj(m, "weapon_families", 0)["abilities"] = []any{"bow_volley"}
+		}),
+		"weapon_families tipo que no casa": mutate(func(m map[string]any) {
+			obj(m, "weapon_families", 0)["family"] = 1
+		}),
+		"weapon_families familia repetida": mutate(func(m map[string]any) {
+			obj(m, "weapon_families", 1)["family"] = "bow"
+		}),
+		"weapon_families familia con mayúsculas": mutate(func(m map[string]any) {
+			obj(m, "weapon_families", 0)["family"] = "Bow"
+		}),
+		"weapon_families familia vacía": mutate(func(m map[string]any) {
+			obj(m, "weapon_families", 0)["family"] = ""
+		}),
+		"weapon_families reserva de 16": mutate(func(m map[string]any) {
+			pool := make([]any, 16)
+			for i := range pool {
+				pool[i] = fmt.Sprintf("ability_%02d", i)
+			}
+			obj(m, "weapon_families", 0)["pool"] = pool
+		}),
+		"weapon_families habilidad con id que no vale": mutate(func(m map[string]any) {
+			obj(m, "weapon_families", 0)["pool"].([]any)[0] = "Bow Volley"
+		}),
+		"weapon_families habilidad repetida": mutate(func(m map[string]any) {
+			obj(m, "weapon_families", 0)["pool"].([]any)[1] = "bow_volley"
+		}),
 		"mastery_curve campo desconocido": mutate(func(m map[string]any) {
 			obj(m, "mastery_curve")["max_xp"] = 10
 		}),

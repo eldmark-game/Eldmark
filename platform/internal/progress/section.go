@@ -26,11 +26,13 @@ const (
 	LegacyFormatVersion = 1
 )
 
-// attributesKey and masteriesKey are the format 2 keys of the build (docs/advancement.md §13.1). attributes is
-// required in format 2; masteries is optional in a format 2 body (absent: the stored masteries are kept).
+// attributesKey, masteriesKey and loadoutsKey are the format 2 keys of the build (docs/advancement.md §13.1 and
+// docs/abilities.md §3.1). attributes is required in format 2; masteries and loadouts are optional in a format 2
+// body (absent: the stored rows are kept).
 const (
 	attributesKey = "attributes"
 	masteriesKey  = "masteries"
+	loadoutsKey   = "loadouts"
 )
 
 // maxChannel is the largest channel (last_channel smallint).
@@ -54,6 +56,8 @@ var (
 	attributeKeys = []string{"con", "dex", "foc", "int", "str"}
 	// masteryKeys are the keys of each entry of masteries (advancement.md §13.1).
 	masteryKeys = []string{"family", "xp"}
+	// loadoutKeys are the keys of each entry of loadouts (abilities.md §3.1).
+	loadoutKeys = []string{"abilities", "family"}
 	// familyPattern is the format of a weapon family id (ProgressRecord.TEXT_ID_PATTERN).
 	familyPattern = regexp.MustCompile(`^[a-z0-9_]{1,64}$`)
 	// Only in the claim (progression.md §3.4): in a save they are an S1 error.
@@ -83,12 +87,22 @@ type section struct {
 	// distinguishes an absent key (the stored rows are kept) from an empty list (there are none).
 	masteries    []mastery
 	hasMasteries bool
+	// loadouts are the chosen abilities for the bar of each weapon family in the body (format 2 only, and optional
+	// there); hasLoadouts distinguishes an absent key (the stored rows are kept) from an empty list (there are none).
+	loadouts    []loadout
+	hasLoadouts bool
 }
 
 // mastery is a weapon family's mastery in the body (advancement.md §13.1).
 type mastery struct {
 	family string
 	xp     int64
+}
+
+// loadout is the abilities chosen for the bar of a weapon family in the body (abilities.md §3.1).
+type loadout struct {
+	family    string
+	abilities []string
 }
 
 type location struct {
@@ -275,7 +289,7 @@ func (o object) list(key string) ([]json.RawMessage, error) {
 // the database would not accept) and that detail is an object that fits in jsonb.
 func parseSection(raw json.RawMessage, zoneID string) (*section, error) {
 	o, err := readObjectWithOptional(raw, "progress", sectionKeys, readOnlyKeys,
-		[]string{attributesKey, masteriesKey})
+		[]string{attributesKey, masteriesKey, loadoutsKey})
 	if err != nil {
 		return nil, err
 	}
@@ -289,6 +303,7 @@ func parseSection(raw json.RawMessage, zoneID string) (*section, error) {
 	}
 	_, hasAttributes := o.fields[attributesKey]
 	_, hasMasteries := o.fields[masteriesKey]
+	_, hasLoadouts := o.fields[loadoutsKey]
 	switch {
 	case format == FormatVersion && !hasAttributes:
 		return nil, s1("progress.attributes", "falta en un cuerpo en formato %d", FormatVersion)
@@ -296,6 +311,8 @@ func parseSection(raw json.RawMessage, zoneID string) (*section, error) {
 		return nil, s1("progress.attributes", "no existe en un cuerpo en formato %d", LegacyFormatVersion)
 	case format == LegacyFormatVersion && hasMasteries:
 		return nil, s1("progress.masteries", "no existe en un cuerpo en formato %d", LegacyFormatVersion)
+	case format == LegacyFormatVersion && hasLoadouts:
+		return nil, s1("progress.loadouts", "no existe en un cuerpo en formato %d", LegacyFormatVersion)
 	}
 	sec := &section{format: format}
 	for _, f := range []struct {
@@ -339,6 +356,12 @@ func parseSection(raw json.RawMessage, zoneID string) (*section, error) {
 	if hasMasteries {
 		sec.hasMasteries = true
 		if sec.masteries, err = parseMasteries(o.fields[masteriesKey]); err != nil {
+			return nil, err
+		}
+	}
+	if hasLoadouts {
+		sec.hasLoadouts = true
+		if sec.loadouts, err = parseLoadouts(o.fields[loadoutsKey]); err != nil {
 			return nil, err
 		}
 	}
@@ -401,6 +424,62 @@ func parseMastery(raw json.RawMessage, path string) (mastery, error) {
 		return m, err
 	}
 	return m, nil
+}
+
+// parseLoadouts reads the chosen abilities per weapon family: a list of objects with exactly the keys family and
+// abilities (a list of strings), the family and each ability with the format of an id, without a repeated family
+// (S1); whether the abilities are at most three, distinct and from the family's pool is S10 (abilities.md §3.1,
+// INV-17).
+func parseLoadouts(raw json.RawMessage) ([]loadout, error) {
+	var raws []json.RawMessage
+	if isNull(raw) || json.Unmarshal(raw, &raws) != nil {
+		return nil, s1("progress.loadouts", "no es una lista")
+	}
+	out := make([]loadout, 0, len(raws))
+	seen := map[string]bool{}
+	for i, r := range raws {
+		path := fmt.Sprintf("progress.loadouts[%d]", i)
+		l, err := parseLoadout(r, path)
+		if err != nil {
+			return nil, err
+		}
+		if seen[l.family] {
+			return nil, s1(path+".family", "la familia %q está repetida", l.family)
+		}
+		seen[l.family] = true
+		out = append(out, l)
+	}
+	return out, nil
+}
+
+func parseLoadout(raw json.RawMessage, path string) (loadout, error) {
+	o, err := readObject(raw, path, loadoutKeys, nil)
+	if err != nil {
+		return loadout{}, err
+	}
+	var l loadout
+	if l.family, err = o.string("family"); err != nil {
+		return l, err
+	}
+	if !familyPattern.MatchString(l.family) {
+		return l, s1(path+".family", "no tiene el formato %s: %q", familyPattern, l.family)
+	}
+	raws, err := o.list("abilities")
+	if err != nil {
+		return l, err
+	}
+	l.abilities = make([]string, 0, len(raws))
+	for i, r := range raws {
+		var ability string
+		if isNull(r) || json.Unmarshal(r, &ability) != nil {
+			return l, s1(fmt.Sprintf("%s.abilities[%d]", path, i), "no es una cadena")
+		}
+		if !familyPattern.MatchString(ability) {
+			return l, s1(fmt.Sprintf("%s.abilities[%d]", path, i), "no tiene el formato %s: %q", familyPattern, ability)
+		}
+		l.abilities = append(l.abilities, ability)
+	}
+	return l, nil
 }
 
 // parseList reads list key of o with parse, element by element.

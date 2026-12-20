@@ -88,7 +88,7 @@ func TestEmbeddedMigrations(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []string{"0001_accounts", "0002_characters", "0003_zones", "0004_war", "0005_social", "0006_privacy",
-		"0010_progress", "0011_level_cap_60", "0012_attributes", "0013_masteries"}
+		"0010_progress", "0011_level_cap_60", "0012_attributes", "0013_masteries", "0014_loadouts"}
 	if len(ms) < len(want) {
 		t.Fatalf("missing migrations: %d", len(ms))
 	}
@@ -229,8 +229,8 @@ func TestMigrationsKeepTheRows(t *testing.T) {
 			}
 		}
 	}
-	if seeded < 8 {
-		t.Fatalf("there is a seed for 0001-0006, 0010 and 0013: %d", seeded)
+	if seeded < 9 {
+		t.Fatalf("there is a seed for 0001-0006, 0010, 0013 and 0014: %d", seeded)
 	}
 }
 

@@ -9,7 +9,7 @@
 // ([Rules.Item], [Rules.SelectableTemplate]). The two implementations give the same results with
 // the same data: the cases in tests/fixtures/progression/appearance_cases.json are read by
 // test_character_appearance.gd and by this package's tests. Since PRG-18 it also reads mastery_curve
-// (advancement.md §6) for S10.
+// (advancement.md §6) and since CMB-45 weapon_families (abilities.md §3.1, advancement.md §14) for S10.
 //
 // From progression.md P7 come [Rules.ValidateCreate] (persistence.CreateValidator) and [Store]
 // (persistence.ProgressStore): the 0010_progress tables, the save with S1–S8 (checks.go and
@@ -83,6 +83,13 @@ type MasteryCurve struct {
 	MaxLevel int     `json:"max_level"`
 	Total    int64   `json:"total"`
 	XPToNext []int64 `json:"xp_to_next"`
+}
+
+// WeaponFamily is an entry of weapon_families (abilities.md §3.1, advancement.md §14): a weapon family and the
+// abilities its bar can choose from (S10, INV-17).
+type WeaponFamily struct {
+	Family string   `json:"family"`
+	Pool   []string `json:"pool"`
 }
 
 // Currency is a currency in the currencies section (progression.md §5.1).
@@ -176,19 +183,21 @@ type StarterTemplate struct {
 // Rules are the progression.md rules read from progression_rules.json. They are read-only: they
 // are safe to share between goroutines.
 type Rules struct {
-	Races        []Race // in catalog order: byte 0 of the appearance is the position + 1
-	Appearance   Appearance
-	LevelCurve   LevelCurve
-	MasteryCurve MasteryCurve
-	Currencies   []Currency
-	Reasons      Reasons
-	Containers   Containers
-	Combat       Combat
-	Items        []Item            // in net id order (alphabetical)
-	Templates    []StarterTemplate // the EquipmentTemplate entries with selectable = true
+	Races          []Race // in catalog order: byte 0 of the appearance is the position + 1
+	Appearance     Appearance
+	LevelCurve     LevelCurve
+	MasteryCurve   MasteryCurve
+	Currencies     []Currency
+	Reasons        Reasons
+	Containers     Containers
+	Combat         Combat
+	Items          []Item            // in net id order (alphabetical)
+	Templates      []StarterTemplate // the EquipmentTemplate entries with selectable = true
+	WeaponFamilies []WeaponFamily    // in family order (alphabetical)
 
-	items     map[string]int // id → position in Items
-	templates map[string]int // id → position in Templates
+	items       map[string]int             // id → position in Items
+	templates   map[string]int             // id → position in Templates
+	familyPools map[string]map[string]bool // family → pool of abilities (S10, INV-17)
 
 	// What the store (P7) looks at, resolved by name in check: this way a reason or a type whose
 	// number changes in Godot changes here with the file.
@@ -252,7 +261,7 @@ func LoadRules(raw []byte) (*Rules, error) {
 		{"races", &r.Races}, {"appearance", &r.Appearance}, {"level_curve", &r.LevelCurve},
 		{"currencies", &r.Currencies}, {"reasons", &r.Reasons}, {"containers", &r.Containers},
 		{"combat", &r.Combat}, {"items", &r.Items}, {"starter_templates", &r.Templates},
-		{"mastery_curve", &r.MasteryCurve},
+		{"mastery_curve", &r.MasteryCurve}, {"weapon_families", &r.WeaponFamilies},
 	}
 	for _, s := range sections {
 		v, ok := top[s.key]
@@ -426,9 +435,44 @@ func (r *Rules) check() error {
 	if r.Combat.HealthMax < 1 {
 		fail("combat: health_max tiene que ser mayor que 0")
 	}
+	r.checkWeaponFamilies(fail)
 	r.checkItems(fail)
 	r.resolveEconomy(fail)
 	return errors.Join(errs...)
+}
+
+// maxFamilyPool is the most abilities a weapon family's pool can hold (abilities.md §3.1, advancement.md I11).
+const maxFamilyPool = 15
+
+// checkWeaponFamilies checks weapon_families (abilities.md §3.1, CMB-45): unique family ids, pools of at most 15
+// abilities and every ability id with the format of an id, and fills in the pools for S10.
+func (r *Rules) checkWeaponFamilies(fail func(format string, args ...any)) {
+	r.familyPools = make(map[string]map[string]bool, len(r.WeaponFamilies))
+	for i, wf := range r.WeaponFamilies {
+		if !idPattern.MatchString(wf.Family) {
+			fail("weapon_families[%d]: el id de familia %q no tiene el formato %s", i, wf.Family, idPattern)
+		}
+		if _, dup := r.familyPools[wf.Family]; dup {
+			fail("weapon_families: la familia %q está repetida", wf.Family)
+		}
+		if len(wf.Pool) > maxFamilyPool {
+			fail("weapon_families: %s: la reserva tiene %d habilidades y caben %d", wf.Family, len(wf.Pool),
+				maxFamilyPool)
+		}
+		pool := make(map[string]bool, len(wf.Pool))
+		for _, a := range wf.Pool {
+			if !idPattern.MatchString(a) {
+				fail("weapon_families: %s: la habilidad %q no tiene el formato %s", wf.Family, a, idPattern)
+			}
+			if pool[a] {
+				fail("weapon_families: %s: la habilidad %q está repetida", wf.Family, a)
+			}
+			pool[a] = true
+		}
+		if _, dup := r.familyPools[wf.Family]; !dup {
+			r.familyPools[wf.Family] = pool
+		}
+	}
 }
 
 // resolveEconomy looks up by name the operation types, reasons and merits currency that S2, S3

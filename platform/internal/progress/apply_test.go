@@ -679,3 +679,92 @@ func TestApplyMasteries(t *testing.T) {
 		t.Fatalf("rows: %d", n)
 	}
 }
+
+// The abilities chosen for the bar of each weapon family (INV-17, S10; abilities.md §3.1 and §5.7): what the zone
+// saves comes back in the claim with the abilities in the order sent and in character_loadouts, a format 2 body
+// without loadouts keeps the stored rows, and a body that drops the family removes its row.
+func TestApplyLoadouts(t *testing.T) {
+	c := loadCases(t)
+	type wantLoadout struct {
+		family    string
+		abilities []string
+	}
+	claim := func(t *testing.T, w *world, want ...wantLoadout) {
+		t.Helper()
+		list, ok := w.load(42)["loadouts"].([]any)
+		if !ok {
+			t.Fatal("the claim has no loadouts")
+		}
+		if len(list) != len(want) {
+			t.Fatalf("loadouts: %v, expected %v", list, want)
+		}
+		for i, entry := range list {
+			l := entry.(map[string]any)
+			abilities, ok := l["abilities"].([]any)
+			if !ok || l["family"] != want[i].family || len(abilities) != len(want[i].abilities) {
+				t.Fatalf("loadout %d: %v, expected %+v", i, l, want[i])
+			}
+			for j, ability := range abilities {
+				if ability != want[i].abilities[j] {
+					t.Errorf("loadout %d ability %d: %v, expected %q", i, j, ability, want[i].abilities[j])
+				}
+			}
+		}
+	}
+	shield := wantLoadout{"sword_shield", []string{"shield_rush", "shield_bash", "shield_wall"}}
+
+	// The sword and shield's bar comes back as sent in the claim and in the table.
+	w := newWorld(t, c)
+	for i := 0; i < 2; i++ {
+		_, body := c.step(t, "valid_loadouts", i)
+		if got, _ := w.apply(42, body); got != "applied" {
+			t.Fatalf("valid_loadouts step %d: %s", i, got)
+		}
+	}
+	claim(t, w, shield)
+	if n := w.count(`select count(*) from character_loadouts where character_id = 42 and family = 'sword_shield'
+		and abilities = array['shield_rush', 'shield_bash', 'shield_wall']`); n != 1 {
+		t.Fatalf("rows: %d", n)
+	}
+
+	// A format 2 body without the key is applied and leaves the stored rows untouched.
+	w = newWorld(t, c)
+	for i := 0; i < 3; i++ {
+		_, body := c.step(t, "valid_format_2_without_loadouts_keeps_them", i)
+		if got, _ := w.apply(42, body); got != "applied" {
+			t.Fatalf("valid_format_2_without_loadouts_keeps_them step %d: %s", i, got)
+		}
+	}
+	claim(t, w, shield)
+	if n := w.count(`select count(*) from character_loadouts where character_id = 42`); n != 1 {
+		t.Fatalf("rows after a body without loadouts: %d", n)
+	}
+
+	// A body that leaves the family out removes its row; an empty abilities list is written as no row.
+	w = newWorld(t, c)
+	for i := 0; i < 2; i++ {
+		_, body := c.step(t, "valid_loadouts", i)
+		if got, _ := w.apply(42, body); got != "applied" {
+			t.Fatalf("valid_loadouts step %d: %s", i, got)
+		}
+	}
+	_, set := c.step(t, "valid_loadouts", 1)
+	dropped := edit(t, set, func(m map[string]any) { m["loadouts"] = []any{} })
+	if got, _ := w.apply(42, dropped); got != "applied" {
+		t.Fatalf("dropping the family: %s", got)
+	}
+	claim(t, w)
+	if n := w.count(`select count(*) from character_loadouts where character_id = 42`); n != 0 {
+		t.Fatalf("rows after dropping the family: %d", n)
+	}
+	empty := edit(t, set, func(m map[string]any) {
+		m["loadouts"] = []any{map[string]any{"family": "bow", "abilities": []any{}}}
+	})
+	if got, _ := w.apply(42, empty); got != "applied" {
+		t.Fatalf("empty abilities: %s", got)
+	}
+	claim(t, w)
+	if n := w.count(`select count(*) from character_loadouts where character_id = 42`); n != 0 {
+		t.Fatalf("rows with an empty abilities list: %d", n)
+	}
+}

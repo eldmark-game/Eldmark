@@ -62,6 +62,15 @@ func (a *apply) write(ctx context.Context, tx pgx.Tx) (int64, error) {
 			return 0, err
 		}
 	}
+	// The chosen abilities per weapon family (format 2): when the body carries the key, the character's rows become
+	// exactly the body's (delete the families it leaves out, insert or update the rest); a family with an empty
+	// list counts as no row. Without the key (a retry from a zone that had not been updated yet), the stored rows
+	// are kept.
+	if sec.hasLoadouts {
+		if err := a.writeLoadouts(ctx, tx); err != nil {
+			return 0, err
+		}
+	}
 	seqs, err := a.writeWallets(ctx, tx)
 	if err != nil {
 		return 0, err
@@ -104,6 +113,33 @@ func (a *apply) writeMasteries(ctx context.Context, tx pgx.Tx) error {
 	for _, m := range a.sec.masteries {
 		b.Queue(`insert into character_masteries (character_id, family, xp) values ($1, $2, $3)
 			on conflict (character_id, family) do update set xp = excluded.xp`, id, m.family, m.xp)
+	}
+	return sendBatch(ctx, tx, b)
+}
+
+// writeLoadouts makes the character's character_loadouts rows exactly the body's: it deletes the families the body
+// leaves out (a family with an empty list counts as left out) and inserts or updates the rest, keeping the order of
+// the abilities.
+func (a *apply) writeLoadouts(ctx context.Context, tx pgx.Tx) error {
+	id := a.key.CharacterID
+	families := make([]string, 0, len(a.sec.loadouts))
+	for _, l := range a.sec.loadouts {
+		if len(l.abilities) > 0 {
+			families = append(families, l.family)
+		}
+	}
+	if _, err := tx.Exec(ctx, `delete from character_loadouts where character_id = $1
+		and not (family = any($2))`, id, families); err != nil {
+		return err
+	}
+	b := &pgx.Batch{}
+	for _, l := range a.sec.loadouts {
+		if len(l.abilities) == 0 {
+			continue
+		}
+		b.Queue(`insert into character_loadouts (character_id, family, abilities) values ($1, $2, $3)
+			on conflict (character_id, family) do update set abilities = excluded.abilities`, id, l.family,
+			l.abilities)
 	}
 	return sendBatch(ctx, tx, b)
 }

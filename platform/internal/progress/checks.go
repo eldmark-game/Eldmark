@@ -44,6 +44,8 @@ const (
 	// maxArgs and maxArgLen bound detail.args of a GM or a REVERSAL.
 	maxArgs   = 32
 	maxArgLen = 255
+	// maxLoadoutAbilities is the most abilities that fit in a weapon family's bar (abilities.md §3.1, INV-17).
+	maxLoadoutAbilities = 3
 )
 
 var (
@@ -150,7 +152,7 @@ func (s *Store) Apply(ctx context.Context, tx pgx.Tx, key persistence.SaveKey, p
 		return 0, err
 	}
 	for _, check := range []func() error{a.checkLedger, a.checkItems, a.checkSnapshot, a.checkProgress,
-		a.checkTimers, a.checkAttributes, a.checkMasteries} {
+		a.checkTimers, a.checkAttributes, a.checkMasteries, a.checkLoadouts} {
 		if err := check(); err != nil {
 			return 0, err
 		}
@@ -842,6 +844,38 @@ func (a *apply) masteryDowngradeAllowed() bool {
 		}
 	}
 	return false
+}
+
+// checkLoadouts is S10 (INV-17, abilities.md §3.1 and §5.7, advancement.md §13.4): when the body carries loadouts,
+// every family exists in weapon_families and its abilities are at most three, distinct and from that family's pool.
+// Unlike mastery, changing or dropping a family's bar is free out of combat: a family with stored rows that the
+// body leaves out simply loses them (S8 deletes its row), so there is no exception to allow it. A family with an
+// empty list is valid and written as no row. A body without the loadouts key leaves the stored rows alone.
+func (a *apply) checkLoadouts() error {
+	if !a.sec.hasLoadouts {
+		return nil
+	}
+	for _, l := range a.sec.loadouts {
+		pool, ok := a.s.rules.familyPools[l.family]
+		if !ok {
+			return checkError("S10", "la familia %q no tiene arma en weapon_families", l.family)
+		}
+		if len(l.abilities) > maxLoadoutAbilities {
+			return checkError("S10", "la barra de %s lleva %d habilidades y caben %d", l.family, len(l.abilities),
+				maxLoadoutAbilities)
+		}
+		seen := map[string]bool{}
+		for _, ability := range l.abilities {
+			if seen[ability] {
+				return checkError("S10", "la habilidad %q está repetida en la barra de %s", ability, l.family)
+			}
+			seen[ability] = true
+			if !pool[ability] {
+				return checkError("S10", "la habilidad %q no está en la reserva de %s", ability, l.family)
+			}
+		}
+	}
+	return nil
 }
 
 func containsInt(list []int, v int) bool {
