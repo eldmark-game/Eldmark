@@ -250,7 +250,7 @@
 		],
 		"upper_letters": "ABCDEFGHIJKLMNOPQRSTUVWXYZÁÉÍÓÚÜÑ"
 	},
-	"protocol_version": 10,
+	"protocol_version": 11,
 	"races": [
 		{
 			"allows_no_beard": false,
@@ -452,6 +452,24 @@
 			"id": "squire",
 			"weapons": [
 				"sword_shield_vado"
+			]
+		}
+	],
+	"weapon_families": [
+		{
+			"family": "bow",
+			"pool": [
+				"bow_volley",
+				"bow_slowing_shot",
+				"bow_evasive_shot"
+			]
+		},
+		{
+			"family": "sword_shield",
+			"pool": [
+				"shield_bash",
+				"shield_rush",
+				"shield_wall"
 			]
 		}
 	]

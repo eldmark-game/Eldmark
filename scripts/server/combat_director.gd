@@ -446,7 +446,8 @@ func equip_inventory(combatant: Combatant, weapon_1: int, weapon_2: int, second_
 
 
 ## LOADOUT of [param combatant] at [param tick] (docs/abilities.md, section 5.4): its template, its weapons
-## in slot order and its charges to the owner; with [param public], also the same without charges to whoever has it
+## in slot order, its charges and, since v2 (CMB-45), its picks and the id of its ultimate (0 while nobody has
+## one) to the owner; with [param public], also the same without charges, picks or ultimate to whoever has it
 ## as relevant (when weapons change).
 func announce_loadout(combatant: Combatant, tick: int, public: bool) -> void:
 	var combat: CombatState = combatant.get_character().combat
@@ -454,10 +455,27 @@ func announce_loadout(combatant: Combatant, tick: int, public: bool) -> void:
 	var player_id: int = combatant.get_id()
 	stats[&"loadouts"] += 1
 	_emit(NetMessages.EntityEvent.loadout(player_id, tick, combatant.template_id, pair[0], pair[1],
-			combat.consumable_charges), _ids([player_id]))
+			combat.consumable_charges, combat.ability_picks, 0), _ids([player_id]))
 	if public:
 		_emit(NetMessages.EntityEvent.loadout(player_id, tick, combatant.template_id, pair[0], pair[1], 0),
 				PackedInt32Array())
+
+
+## Sets the three picks of the bar of [param weapon_id] for [param combatant] (CMB-45; out of combat, with no
+## action in progress) and, with [param announce], sends the owner the LOADOUT. Returns false, changing nothing,
+## if it cannot be done now.
+func set_picks(combatant: Combatant, weapon_id: int, picks: PackedInt32Array, tick: int,
+		announce: bool = true) -> bool:
+	if combatant == null or combatant.get_character() == null:
+		return false
+	var combat: CombatState = combatant.get_character().combat
+	if combat.action != CombatState.Action.NONE or weapon_id != combat.weapon_id and weapon_id != combat.alt_weapon_id:
+		return false
+	ActionMachine.set_picks(combat, weapon_id, picks)
+	commit_state(combatant.get_character())
+	if announce:
+		announce_loadout(combatant, tick, false)
+	return true
 
 
 ## Replenishes the consumable charges of [param combatant] to those of its template (command 16

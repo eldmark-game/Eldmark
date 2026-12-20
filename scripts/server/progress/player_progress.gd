@@ -166,7 +166,7 @@ func begin_op(kind: int, actor_account_id: int, note: String, detail: Dictionary
 		"ledger_balance": _ledger_balance.duplicate(), "realm_points": record.realm_points, "level": record.level,
 		"xp_total": record.xp_total, "reasons": last_currency_reasons.duplicate(), "revision": revision,
 		"pending_xp_gain": pending_xp_gain, "pending_xp_source": pending_xp_source,
-		"masteries": record.masteries.duplicate(),
+		"masteries": record.masteries.duplicate(), "loadouts": record.loadouts.duplicate(),
 	}
 	return op
 
@@ -195,6 +195,7 @@ func abort_op(op: EconomyOp) -> bool:
 	record.level = _open_mark["level"]
 	record.xp_total = _open_mark["xp_total"]
 	record.masteries = _open_mark["masteries"]
+	record.loadouts = _open_mark["loadouts"]
 	last_currency_reasons = _open_mark["reasons"]
 	revision = _open_mark["revision"]
 	pending_xp_gain = _open_mark["pending_xp_gain"]
@@ -424,6 +425,29 @@ func set_mastery_xp(family: StringName, xp: int) -> bool:
 		record.masteries.erase(family)
 	else:
 		record.masteries[family] = xp
+	return true
+
+
+## The abilities chosen for the bar of the weapon family [param family] (CMB-45); empty if it is the default one.
+func loadout(family: StringName) -> PackedStringArray:
+	return record.loadouts.get(family, PackedStringArray())
+
+
+## Sets the abilities chosen for the bar of [param family] (CMB-45, INV-17): [param ids], at most three distinct
+## ones. An empty list goes back to the family's default bar. false, and nothing changes, if there are more than
+## three or a repeated id.
+func set_loadout(family: StringName, ids: PackedStringArray) -> bool:
+	if family.is_empty() or ids.size() > CombatState.ABILITY_SLOTS:
+		return false
+	var seen: Dictionary[String, bool] = {}
+	for id: String in ids:
+		if seen.has(id):
+			return false
+		seen[id] = true
+	if ids.is_empty():
+		record.loadouts.erase(family)
+	else:
+		record.loadouts[family] = ids.duplicate()
 	return true
 
 
@@ -690,12 +714,13 @@ func _snapshot(live: Live) -> Dictionary:
 		"active_weapon_slot": _effective_active_slot(slot), "wallets": record.wallets.duplicate(),
 		"revision": revision, "timers": record.timers.duplicate(), "location": location.duplicate(),
 		"health": health, "attributes": record.attributes.duplicate(), "masteries": record.masteries.duplicate(),
+		"loadouts": record.loadouts.duplicate(),
 	}
 
 
 static func _differs(now: Dictionary, confirmed: Dictionary) -> bool:
 	for key: String in ["level", "xp_total", "realm_points", "starter_granted", "bag_slots", "active_weapon_slot",
-			"wallets", "revision", "timers", "health", "attributes", "masteries"]:
+			"wallets", "revision", "timers", "health", "attributes", "masteries", "loadouts"]:
 		if now.get(key) != confirmed.get(key):
 			return true
 	var here: Dictionary = now.get("location", {})

@@ -194,6 +194,7 @@ var _stats: Dictionary[StringName, int] = {
 	&"returned_to_spot": 0, &"merits": 0, &"xp": 0, &"gold": 0, &"npc_rewards": 0, &"captures_paid": 0,
 	&"captures_on_cooldown": 0, &"level_ups": 0, &"rewards_blocked": 0, &"build_requests": 0, &"build_applied": 0,
 	&"build_rejected": 0, &"mastery_xp": 0, &"mastery_level_ups": 0, &"mastery_updates": 0,
+	&"ability_picks_applied": 0, &"ability_picks_rejected": 0, &"ability_picks_restored": 0,
 }
 
 
@@ -326,6 +327,7 @@ func after_spawn(entity: NetEntity, _peer: ServerPeer, _s: int) -> void:
 	player.pending_xp_gain = 0
 	player.pending_xp_source = ProgressMessages.XpSource.STATE
 	_send_progress(session)
+	_apply_saved_loadouts(session, _s)
 	_send(session, _build_state(session, 0, ProgressMessages.BuildState.Result.OK).encode())
 	_send_all_masteries(session)
 
@@ -1034,6 +1036,9 @@ func _impose_charges(session: _Session, combatant: Combatant, s: int, always: bo
 ## ProgressMessages.BuildState.Result.LOCKED]) until the RESPEC entry exists in PLAYER operations. The answer is always a
 ## BUILD_STATE with the build as it is after the request, so the client never keeps a split the server did not accept.
 func _apply_build(session: _Session, entry: _Pending, s: int) -> void:
+	if entry.build.op == ProgressMessages.BuildRequest.Op.SET_ABILITIES:
+		_apply_ability_picks(session, entry, s)
+		return
 	var player: PlayerProgress = session.player
 	var combatant: Combatant = session.combatant
 	var wanted := PackedInt32Array([0, 0, 0, 0, 0])
@@ -1054,6 +1059,101 @@ func _apply_build(session: _Session, entry: _Pending, s: int) -> void:
 	else:
 		_stats[&"build_rejected"] += 1
 	_send(session, _build_state(session, entry.request_id, code).encode())
+
+
+# SET_ABILITIES (CMB-45, INV-17; docs/advancement.md §14): the three pool indices of the bar of a weapon family
+# the character carries. Only alive, out of combat and with no action in progress; the picks must be three
+# distinct indices of the family's pool. They are imposed on the body at the end of the tick (the LOADOUT goes to
+# the owner) and saved in the record.
+func _apply_ability_picks(session: _Session, entry: _Pending, s: int) -> void:
+	var player: PlayerProgress = session.player
+	var combatant: Combatant = session.combatant
+	var code: int = ProgressMessages.BuildState.Result.OK
+	var family: StringName = CombatCatalog.family_name(entry.build.family)
+	var weapon_id: int = 0
+	if combatant == null or not combatant.is_alive() or combatant.is_in_combat(s):
+		code = ProgressMessages.BuildState.Result.IN_COMBAT
+	elif family.is_empty() or combatant.get_character() == null:
+		code = ProgressMessages.BuildState.Result.INVALID
+	else:
+		var combat: CombatState = combatant.get_character().combat
+		for id: int in [combat.weapon_id, combat.alt_weapon_id]:
+			if id != 0 and CombatCatalog.family_of(id) == family:
+				weapon_id = id
+		var weapon: WeaponTicks = CombatCatalog.family_weapon(family)
+		if weapon_id == 0 or weapon == null:
+			code = ProgressMessages.BuildState.Result.INVALID
+		else:
+			var seen: Dictionary[int, bool] = {}
+			for pick: int in entry.build.picks:
+				if not weapon.has_pick(pick) or seen.has(pick):
+					code = ProgressMessages.BuildState.Result.INVALID
+				seen[pick] = true
+	if code == ProgressMessages.BuildState.Result.OK \
+			and not _zone.get_combat().set_picks(combatant, weapon_id, entry.build.picks, s):
+		code = ProgressMessages.BuildState.Result.BUSY
+	if code == ProgressMessages.BuildState.Result.OK:
+		var ids := PackedStringArray()
+		for pick: int in entry.build.picks:
+			ids.append(String(CombatCatalog.ability(CombatCatalog.pool_ability_id(family, pick)).name))
+		player.set_loadout(family, ids)
+		_stats[&"ability_picks_applied"] += 1
+	else:
+		_stats[&"ability_picks_rejected"] += 1
+	_send(session, _build_state(session, entry.request_id, code).encode())
+
+
+# The abilities chosen for the bars (CMB-45) that the record keeps, imposed on the body at entry: those of the
+# weapons the character carries. A family whose saved bar no longer fits its pool (an ability that is not there
+# any more, or a repeated one) keeps the default bar, with a warning.
+func _apply_saved_loadouts(session: _Session, s: int) -> void:
+	var combatant: Combatant = session.combatant
+	if combatant == null or combatant.get_character() == null:
+		return
+	var combat: CombatState = combatant.get_character().combat
+	for weapon_id: int in [combat.weapon_id, combat.alt_weapon_id]:
+		if weapon_id == 0:
+			continue
+		var family: StringName = CombatCatalog.family_of(weapon_id)
+		var ids: PackedStringArray = session.player.loadout(family)
+		if ids.is_empty():
+			continue
+		var picks := PackedInt32Array()
+		var seen: Dictionary[int, bool] = {}
+		var valid: bool = ids.size() == CombatState.ABILITY_SLOTS
+		for id: String in ids:
+			var pick: int = CombatCatalog.pool_index(family, CombatCatalog.ability_id(StringName(id)))
+			if pick == 0 or seen.has(pick):
+				valid = false
+				break
+			seen[pick] = true
+			picks.append(pick)
+		if not valid:
+			_alert("las habilidades elegidas de %s ya no valen: se usa su barra por defecto" % family)
+			continue
+		if _zone.get_combat().set_picks(combatant, weapon_id, picks, s, false):
+			_stats[&"ability_picks_restored"] += 1
+
+
+# The pool indices of the bar of [param weapon_id] as the record has them; the weapon's default ones if it keeps
+# none or they no longer fit its pool.
+static func _picks_of(player: PlayerProgress, weapon_id: int) -> PackedInt32Array:
+	var weapon: WeaponTicks = CombatCatalog.weapon(weapon_id) if weapon_id != 0 else null
+	if weapon == null:
+		return PackedInt32Array([0, 0, 0])
+	var ids: PackedStringArray = player.loadout(weapon.family)
+	if ids.size() == CombatState.ABILITY_SLOTS:
+		var picks := PackedInt32Array()
+		var seen: Dictionary[int, bool] = {}
+		for id: String in ids:
+			var pick: int = CombatCatalog.pool_index(weapon.family, CombatCatalog.ability_id(StringName(id)))
+			if pick == 0 or seen.has(pick):
+				break
+			seen[pick] = true
+			picks.append(pick)
+		if picks.size() == CombatState.ABILITY_SLOTS:
+			return picks
+	return PackedInt32Array([weapon.default_pick(0), weapon.default_pick(1), weapon.default_pick(2)])
 
 
 # true if [param wanted] spends less than [param current] in some attribute (a reassignment).
@@ -1078,6 +1178,9 @@ func _build_state(session: _Session, request_id: int, code: int) -> ProgressMess
 	state.damage_factor_milli = block.damage_factor_milli()
 	state.physical_taken_milli = block.physical_taken_milli()
 	state.elemental_taken_milli = block.elemental_taken_milli()
+	var weapons: PackedInt32Array = player.weapons()
+	state.picks_1 = _picks_of(player, weapons[0])
+	state.picks_2 = _picks_of(player, weapons[1])
 	return state
 
 

@@ -54,17 +54,25 @@ func test_names_section() -> void:
 
 # --- Sections of progression.md (P3) ---------------------------------------------------------------
 
-## The sections of progression.md §13.4, all since P1 ([code]items[/code] and [code]starter_templates[/code]), and
-## [code]mastery_curve[/code] since PRG-18.
+## The sections of progression.md §13.4, all since P1 ([code]items[/code] and [code]starter_templates[/code]),
+## [code]mastery_curve[/code] since PRG-18 and [code]weapon_families[/code] since CMB-45.
 func test_progression_sections_present() -> void:
 	var data: Dictionary = ProgressionRulesExport.build()
-	for section: String in ["races", "appearance", "level_curve", "mastery_curve", "currencies", "reasons", "containers",
-			"combat", "items", "starter_templates"]:
+	for section: String in ["races", "appearance", "level_curve", "mastery_curve", "weapon_families", "currencies",
+			"reasons", "containers", "combat", "items", "starter_templates"]:
 		assert_true(data.has(section), "section %s (progression.md §13.4)" % section)
 	var keys: Array = data.keys()
 	keys.sort()
 	assert_eq(keys, ["appearance", "combat", "containers", "currencies", "items", "level_curve", "mastery_curve", "names",
-			"protocol_version", "races", "reasons", "starter_templates"], "no more and no fewer sections")
+			"protocol_version", "races", "reasons", "starter_templates", "weapon_families"], "no more and no fewer sections")
+
+
+## The weapon families (CMB-45): each one with the ids of the abilities of its pool, in ID order.
+func test_weapon_families_section() -> void:
+	var families: Array = ProgressionRulesExport.build()["weapon_families"]
+	assert_eq(families.map(func(f: Dictionary) -> String: return f["family"]), ["bow", "sword_shield"], "the two families")
+	assert_eq(families[0]["pool"], ["bow_volley", "bow_slowing_shot", "bow_evasive_shot"], "the bow's pool, in pool order")
+	assert_eq(families[1]["pool"], ["shield_bash", "shield_rush", "shield_wall"], "the sword and shield's")
 
 
 ## The mastery curve (docs/advancement.md §6 and §13.4): the table as is and its total.

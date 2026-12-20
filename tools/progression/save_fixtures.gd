@@ -241,6 +241,53 @@ static func _cases() -> Array:
 	cases.append_array(_s8_cases(kit))
 	cases.append_array(_s9_cases(attributes_kit, spent))
 	cases.append_array(_mastery_cases())
+	cases.append_array(_loadout_cases())
+	return cases
+
+
+# The abilities chosen for the bar of each weapon family (CMB-45, INV-17): at most three, distinct and from the
+# family's pool. The shape of the list is S1.
+static func _loadout_cases() -> Array:
+	var cases: Array = []
+	var ok: String = "applied"
+	var flow := Flow.new()
+	var kit: Dictionary = flow.kit()
+	assert(flow.player.set_loadout(&"sword_shield", PackedStringArray(["shield_rush", "shield_bash", "shield_wall"])))
+	var saved: Dictionary = flow.save()
+	cases.append(_case("valid_loadouts", "Las habilidades elegidas para la barra de la espada y el escudo (tres, distintas y "
+			+ "de su reserva): S10 lo admite", [[42, kit, ok], [42, saved, ok]]))
+	cases.append(_case("valid_format_2_without_loadouts_keeps_them", "Un cuerpo en formato 2 sin loadouts: se aplica y no "
+			+ "toca las habilidades elegidas guardadas", [[42, kit, ok], [42, saved, ok],
+			[42, _changed(saved, func(p: Dictionary) -> void: p.erase("loadouts")), ok]]))
+	var shape: Array = [
+		["s1_loadouts_in_format_1", "loadouts en un cuerpo en formato 1", func(p: Dictionary) -> void:
+			p.erase("attributes")
+			p.erase("masteries")
+			p["progress_format"] = 1],
+		["s1_loadouts_not_a_list", "loadouts que no es una lista", func(p: Dictionary) -> void: p["loadouts"] = {}],
+		["s1_loadouts_unknown_key", "Una clave de más en unas habilidades elegidas",
+			func(p: Dictionary) -> void: p["loadouts"][0]["slot"] = 1],
+		["s1_loadouts_missing_key", "Una clave de menos en unas habilidades elegidas",
+			func(p: Dictionary) -> void: (p["loadouts"][0] as Dictionary).erase("abilities")],
+		["s1_loadouts_ability_format", "Una habilidad con un id que no tiene el formato",
+			func(p: Dictionary) -> void: p["loadouts"][0]["abilities"][0] = "Shield Rush"],
+		["s1_loadouts_repeated_family", "La misma familia dos veces",
+			func(p: Dictionary) -> void: p["loadouts"].append({"family": "sword_shield", "abilities": ["shield_bash"]})],
+	]
+	for row: Array in shape:
+		cases.append(_case(row[0], row[1], [[42, kit, ok], [42, _changed(saved, row[2]), "S1"]]))
+	var rows: Array = [
+		["s10_loadout_too_many", "Cuatro habilidades para la barra", func(p: Dictionary) -> void:
+			p["loadouts"][0]["abilities"] = ["shield_bash", "shield_rush", "shield_wall", "shield_bash"]],
+		["s10_loadout_repeated", "La misma habilidad dos veces", func(p: Dictionary) -> void:
+			p["loadouts"][0]["abilities"] = ["shield_bash", "shield_bash", "shield_wall"]],
+		["s10_loadout_not_in_pool", "Una habilidad que no es de la reserva de la familia",
+			func(p: Dictionary) -> void: p["loadouts"][0]["abilities"] = ["shield_bash", "bow_volley", "shield_wall"]],
+		["s10_loadout_unknown_family", "Una familia que no tiene arma", func(p: Dictionary) -> void:
+			p["loadouts"] = [{"family": "hatchet", "abilities": ["chop"]}]],
+	]
+	for row: Array in rows:
+		cases.append(_case(row[0], row[1], [[42, kit, ok], [42, _changed(saved, row[2]), "S10"]]))
 	return cases
 
 
@@ -311,6 +358,7 @@ static func _valid_cases(kit: Dictionary, attributes_kit: Dictionary, spent: Dic
 	var legacy: Dictionary = _changed(spent, func(p: Dictionary) -> void:
 		p.erase("attributes")
 		p.erase("masteries")
+		p.erase("loadouts")
 		p["progress_format"] = 1)
 	cases.append(_case("valid_format_1_keeps_the_split", "Un cuerpo en formato 1 (sin attributes): se aplica y no toca "
 			+ "el reparto guardado", [[42, attributes_kit, ok], [42, spent, ok], [42, legacy, ok]]))

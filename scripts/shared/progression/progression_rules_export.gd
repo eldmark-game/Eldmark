@@ -42,6 +42,7 @@ static func build() -> Dictionary:
 		"appearance": _appearance(),
 		"level_curve": _level_curve(),
 		"mastery_curve": _mastery_curve(),
+		"weapon_families": _weapon_families(),
 		"currencies": _currencies(),
 		"reasons": _reasons(),
 		"containers": _containers(),
@@ -132,6 +133,20 @@ static func _mastery_curve() -> Dictionary:
 		"xp_to_next": _ints(curve.xp_to_next),
 		"total": curve.total(),
 	}
+
+
+## [code]weapon_families[/code] section (CMB-45, INV-17): the weapon families a player can wield, in ID order,
+## each with the ids of the abilities of its pool (the bar picks three of them; which are open is, for now, all).
+static func _weapon_families() -> Array:
+	var result: Array = []
+	for family: StringName in CombatCatalog.families():
+		var weapon: WeaponTicks = CombatCatalog.family_weapon(family)
+		var pool: Array = []
+		if weapon != null:
+			for ability_id: int in weapon.ability_pool_ids:
+				pool.append(String(CombatCatalog.ability(ability_id).name))
+		result.append({"family": String(family), "pool": pool})
+	return result
 
 
 ## [code]currencies[/code] section (§5.1): code, id and cap of each currency ([Currency]).

@@ -27,6 +27,7 @@ func _rich_record(with_location: bool = true) -> ProgressRecord:
 	record.xp_total = 12345
 	record.attributes = PackedInt32Array(SPENT)
 	record.masteries = {&"sword_shield": 5580, &"bow": 1310}
+	record.loadouts = {&"sword_shield": PackedStringArray(["shield_rush", "shield_bash", "shield_wall"])}
 	record.realm_points = 420
 	record.played_seconds = 5400
 	record.active_weapon_slot = 1
@@ -63,7 +64,7 @@ func _assert_same(actual: ProgressRecord, expected: ProgressRecord, label: Strin
 		return
 	for field: String in ["race_id", "appearance", "level", "xp_total", "realm_points", "played_seconds",
 			"bag_slots", "starter_template_id", "starter_granted", "active_weapon_slot", "health", "location",
-			"wallets", "timers", "attributes", "masteries"]:
+			"wallets", "timers", "attributes", "masteries", "loadouts"]:
 		assert_eq(actual.get(field), expected.get(field), "%s: %s" % [label, field])
 	assert_true(actual.inventory.equals(expected.inventory), "%s: the inventory, item by item" % label)
 	assert_true(actual.equals(expected), "%s: equals" % label)
@@ -91,6 +92,7 @@ func test_new_character_has_the_defaults() -> void:
 			"one balance per currency, in order")
 	assert_eq(data["attributes"], {"str": 0, "dex": 0, "int": 0, "foc": 0, "con": 0}, "the split by name")
 	assert_eq(data["masteries"], [], "no mastery yet")
+	assert_eq(data["loadouts"], [], "and no chosen abilities")
 
 
 func test_round_trip_through_json_with_location() -> void:
@@ -135,15 +137,49 @@ func test_format_1_is_read_as_a_split_of_zeros_and_no_mastery() -> void:
 	var data: Dictionary = _through_json(_rich_record())
 	data.erase("attributes")
 	data.erase("masteries")
+	data.erase("loadouts")
 	data["progress_format"] = ProgressRecord.LEGACY_FORMAT
 	var record: ProgressRecord = ProgressRecord.from_dictionary(data, null)
-	if assert_not_null(record, "format 1 without attributes or mastery is read"):
+	if assert_not_null(record, "format 1 without attributes, mastery or loadouts is read"):
 		assert_eq(record.attributes, PackedInt32Array([0, 0, 0, 0, 0]), "nothing spent")
 		assert_eq(record.masteries, {}, "no mastery")
+		assert_eq(record.loadouts, {}, "no chosen abilities")
 		assert_eq(record.level, 6, "and everything else as it was")
-	# Format 1 has no mastery: a body that carries it is not read.
+	# Format 1 has no mastery or loadouts: a body that carries them is not read.
 	data["masteries"] = [{"family": "bow", "xp": 100}]
 	assert_null(ProgressRecord.from_dictionary(data, null), "format 1 with mastery is not read")
+	data.erase("masteries")
+	data["loadouts"] = [{"family": "bow", "abilities": ["bow_volley"]}]
+	assert_null(ProgressRecord.from_dictionary(data, null), "format 1 with loadouts is not read")
+
+
+## The abilities chosen for the bar of each weapon family (CMB-45, INV-17; docs/advancement.md §13.1): a list of
+## [code]{family, abilities}[/code] by family name, optional in a format 2 claim and never in format 1.
+func test_loadouts_round_trip_and_inv_17() -> void:
+	var record: ProgressRecord = _rich_record()
+	var data: Dictionary = _through_json(record)
+	assert_eq(data["loadouts"].map(func(l: Dictionary) -> Array: return [l["family"], l["abilities"]]),
+			[["sword_shield", ["shield_rush", "shield_bash", "shield_wall"]]], "the list, by family name")
+	assert_eq(record.to_dictionary()["loadouts"],
+			[{"family": "sword_shield", "abilities": ["shield_rush", "shield_bash", "shield_wall"]}],
+			"the save carries the same list")
+	var read: ProgressRecord = ProgressRecord.from_dictionary(data, null)
+	if assert_not_null(read, "it is read"):
+		assert_eq(read.loadouts, {&"sword_shield": PackedStringArray(["shield_rush", "shield_bash", "shield_wall"])},
+				"family → abilities, in order")
+	var without: Dictionary = data.duplicate(true)
+	without.erase("loadouts")
+	var empty: ProgressRecord = ProgressRecord.from_dictionary(without, null)
+	if assert_not_null(empty, "format 2 without loadouts is read"):
+		assert_eq(empty.loadouts, {}, "as none")
+		assert_eq(empty.masteries, {&"sword_shield": 5580, &"bow": 1310}, "and the mastery as it was")
+	# At most three distinct abilities per family (INV-17; whether they are in the pool is for the server and Go).
+	var four: Dictionary = data.duplicate(true)
+	four["loadouts"][0]["abilities"] = ["a", "b", "c", "d"]
+	assert_null(ProgressRecord.from_dictionary(four, null), "four abilities")
+	var twice: Dictionary = data.duplicate(true)
+	twice["loadouts"][0]["abilities"] = ["shield_bash", "shield_bash"]
+	assert_null(ProgressRecord.from_dictionary(twice, null), "the same ability twice")
 
 
 ## The mastery of the weapon families (PRG-18, INV-15; docs/advancement.md §13.1): a list of [code]{family, xp}[/code]
@@ -238,7 +274,7 @@ func test_missing_unknown_and_out_of_range_values_are_null() -> void:
 	for key: String in base:
 		var missing: Dictionary = base.duplicate(true)
 		missing.erase(key)
-		if key == ProgressRecord.MASTERY_KEY:
+		if key == ProgressRecord.MASTERY_KEY or key == ProgressRecord.LOADOUT_KEY:
 			assert_not_null(ProgressRecord.from_dictionary(missing, null), "format 2 without %s is read" % key)
 			continue
 		assert_null(ProgressRecord.from_dictionary(missing, null), "without %s" % key)
@@ -265,6 +301,9 @@ const BROKEN_CASES: Array[String] = [
 	"maestría negativa", "maestría por encima de la curva", "maestría que no es entero",
 	"maestría con una clave de más", "maestría sin familia", "maestría con familia vacía",
 	"maestría con familia en mayúsculas", "maestría repetida", "maestría como objeto", "maestría que no es un objeto",
+	"loadouts en formato 1", "loadouts que no es una lista", "loadouts con una clave de más", "loadouts sin habilidades",
+	"loadouts con una habilidad en mayúsculas", "loadouts con la familia repetida", "loadouts que no es un objeto",
+	"loadouts con cuatro habilidades", "loadouts con una habilidad repetida",
 	"location sin saved_at_unix", "location con una clave de más", "location sin zona", "location con la x en texto",
 	"location como lista", "canal negativo", "moneda repetida", "moneda que no existe", "saldo por encima del tope",
 	"saldo negativo", "monedero con una clave de más", "objeto en el banco", "objeto fuera de la bolsa",
@@ -323,6 +362,26 @@ func _break(data: Dictionary, label: String) -> void:
 			data["masteries"] = {}
 		"maestría que no es un objeto":
 			data["masteries"] = [5580]
+		"loadouts en formato 1":
+			data.erase("attributes")
+			data.erase("masteries")
+			data["progress_format"] = 1
+		"loadouts que no es una lista":
+			data["loadouts"] = {}
+		"loadouts con una clave de más":
+			data["loadouts"][0]["slot"] = 1
+		"loadouts sin habilidades":
+			(data["loadouts"][0] as Dictionary).erase("abilities")
+		"loadouts con una habilidad en mayúsculas":
+			data["loadouts"][0]["abilities"][0] = "Shield_Rush"
+		"loadouts con la familia repetida":
+			data["loadouts"].append({"family": "sword_shield", "abilities": ["shield_bash"]})
+		"loadouts que no es un objeto":
+			data["loadouts"] = ["sword_shield"]
+		"loadouts con cuatro habilidades":
+			data["loadouts"][0]["abilities"] = ["a", "b", "c", "d"]
+		"loadouts con una habilidad repetida":
+			data["loadouts"][0]["abilities"] = ["shield_bash", "shield_bash"]
 		"nivel que no cuadra con la XP (I8)":
 			data["level"] = 9
 		"nivel 0":

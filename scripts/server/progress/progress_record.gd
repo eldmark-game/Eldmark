@@ -21,13 +21,16 @@ extends RefCounted
 const FORMAT: int = 2
 ## The previous [code]progress_format[/code], which is read: it has no [member attributes] or [member masteries].
 const LEGACY_FORMAT: int = 1
-## Key of [member masteries], the only one of format 2 that a claim may leave out.
+## Key of [member masteries], one of the two of format 2 that a claim may leave out.
 const MASTERY_KEY: String = "masteries"
+## Key of [member loadouts], the other one.
+const LOADOUT_KEY: String = "loadouts"
 ## Keys of the save shape ([method to_dictionary]), in alphabetical order.
-const SAVE_KEYS: Array[String] = ["active_weapon_slot", "attributes", "bag_slots", "health", "items", "level", "location",
-		"masteries", "played_seconds", "progress_format", "realm_points", "starter_granted", "timers", "wallets",
-		"xp_total"]
-## Those of [constant LEGACY_FORMAT]: the same without [code]attributes[/code] and [code]masteries[/code].
+const SAVE_KEYS: Array[String] = ["active_weapon_slot", "attributes", "bag_slots", "health", "items", "level", "loadouts",
+		"location", "masteries", "played_seconds", "progress_format", "realm_points", "starter_granted", "timers",
+		"wallets", "xp_total"]
+## Those of [constant LEGACY_FORMAT]: the same without [code]attributes[/code], [code]masteries[/code] and
+## [code]loadouts[/code].
 const LEGACY_SAVE_KEYS: Array[String] = ["active_weapon_slot", "bag_slots", "health", "items", "level", "location",
 		"played_seconds", "progress_format", "realm_points", "starter_granted", "timers", "wallets", "xp_total"]
 ## Those that only go in the claim (§3.4).
@@ -60,6 +63,9 @@ var attributes: PackedInt32Array = PackedInt32Array([0, 0, 0, 0, 0])
 ## Mastery XP of each weapon family (PRG-18, INV-15): family → XP, between 0 and the total of the [MasteryCurve].
 ## The level is derived from the XP and is not stored.
 var masteries: Dictionary[StringName, int] = {}
+## Abilities chosen for the bar of each weapon family (CMB-45, INV-17): family → their ids (at most three, distinct).
+## Whether they are in the family's pool is checked when they are applied (and by the platform, S10).
+var loadouts: Dictionary[StringName, PackedStringArray] = {}
 ## They rise with gameplay merits and only fall when those are reverted (I9).
 var realm_points: int = 0
 ## The loaded time plus the time played since registration.
@@ -136,6 +142,7 @@ func to_dictionary() -> Dictionary:
 		"timers": timer_list,
 		"attributes": attributes_dictionary(),
 		"masteries": masteries_list(),
+		"loadouts": loadouts_list(),
 	}
 
 
@@ -158,6 +165,23 @@ func masteries_list() -> Array:
 	var result: Array = []
 	for family: String in families:
 		result.append({"family": family, "xp": masteries[StringName(family)]})
+	return result
+
+
+## The chosen abilities as they go in the JSON: [code][{"family": "sword_shield", "abilities": ["shield_bash", …]},
+## …][/code], by family name. A family whose bar is the default one is not listed.
+func loadouts_list() -> Array:
+	var families: Array[String] = []
+	for family: StringName in loadouts:
+		if not loadouts[family].is_empty():
+			families.append(String(family))
+	families.sort()
+	var result: Array = []
+	for family: String in families:
+		var abilities: Array = []
+		for id: String in loadouts[StringName(family)]:
+			abilities.append(id)
+		result.append({"family": family, "abilities": abilities})
 	return result
 
 
@@ -192,12 +216,14 @@ static func from_dictionary(data: Dictionary, db: ItemDatabase) -> ProgressRecor
 	var keys: Array[String] = LEGACY_SAVE_KEYS if legacy else SAVE_KEYS
 	var required: Array[String] = []
 	for key: String in keys:
-		if key != MASTERY_KEY:
+		if key != MASTERY_KEY and key != LOADOUT_KEY:
 			required.append(key)
 	var has_masteries: bool = data.has(MASTERY_KEY)
-	if legacy and has_masteries:
+	var has_loadouts: bool = data.has(LOADOUT_KEY)
+	if legacy and (has_masteries or has_loadouts):
 		return null
-	if data.size() != required.size() + CLAIM_ONLY_KEYS.size() + (1 if has_masteries else 0):
+	if data.size() != required.size() + CLAIM_ONLY_KEYS.size() + (1 if has_masteries else 0) \
+			+ (1 if has_loadouts else 0):
 		return null
 	for key: String in required + CLAIM_ONLY_KEYS:
 		if not data.has(key):
@@ -228,6 +254,8 @@ static func from_dictionary(data: Dictionary, db: ItemDatabase) -> ProgressRecor
 		return null
 	if has_masteries and not _read_masteries(data[MASTERY_KEY], record):
 		return null
+	if has_loadouts and not _read_loadouts(data[LOADOUT_KEY], record):
+		return null
 	record.realm_points = int(data["realm_points"])
 	record.played_seconds = int(data["played_seconds"])
 	record.bag_slots = int(data["bag_slots"])
@@ -257,7 +285,7 @@ func equals(other: ProgressRecord) -> bool:
 			and starter_template_id == other.starter_template_id and starter_granted == other.starter_granted \
 			and active_weapon_slot == other.active_weapon_slot and health == other.health \
 			and location == other.location and wallets == other.wallets and timers == other.timers \
-			and attributes == other.attributes and masteries == other.masteries \
+			and attributes == other.attributes and masteries == other.masteries and loadouts == other.loadouts \
 			and inventory.equals(other.inventory)
 
 
@@ -270,6 +298,7 @@ func duplicate_record() -> ProgressRecord:
 	copy.xp_total = xp_total
 	copy.attributes = attributes.duplicate()
 	copy.masteries = masteries.duplicate()
+	copy.loadouts = loadouts.duplicate()
 	copy.realm_points = realm_points
 	copy.played_seconds = played_seconds
 	copy.bag_slots = bag_slots
@@ -345,6 +374,35 @@ static func _read_masteries(value: Variant, record: ProgressRecord) -> bool:
 		if record.masteries.has(family):
 			return false
 		record.masteries[family] = int(mastery["xp"])
+	return true
+
+
+# The abilities chosen for the bar of each weapon family (CMB-45, INV-17): a list of objects with exactly a family id
+# and its abilities (at most three distinct ids); false if it is not one (an unknown key, a missing one, an id that
+# is not a text id, more than three, a repeated ability or a repeated family).
+static func _read_loadouts(value: Variant, record: ProgressRecord) -> bool:
+	if typeof(value) != TYPE_ARRAY:
+		return false
+	for entry: Variant in value:
+		if typeof(entry) != TYPE_DICTIONARY:
+			return false
+		var loadout: Dictionary = entry
+		if loadout.size() != 2 or not loadout.has("family") or not loadout.has("abilities"):
+			return false
+		if not _is_text_id(loadout["family"], false) or typeof(loadout["abilities"]) != TYPE_ARRAY:
+			return false
+		var family := StringName(loadout["family"])
+		if record.loadouts.has(family):
+			return false
+		var list: Array = loadout["abilities"]
+		if list.size() > CombatState.ABILITY_SLOTS:
+			return false
+		var abilities := PackedStringArray()
+		for id: Variant in list:
+			if not _is_text_id(id, false) or abilities.has(String(id)):
+				return false
+			abilities.append(String(id))
+		record.loadouts[family] = abilities
 	return true
 
 
