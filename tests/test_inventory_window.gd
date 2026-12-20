@@ -60,6 +60,7 @@ var _window: InventoryWindow
 var _character: CharacterWindow
 var _split: SplitDialog
 var _destroy: UIConfirmDialog
+var _build_sent: Array[ProgressMessages.BuildRequest] = []
 
 
 func before_each() -> void:
@@ -67,6 +68,7 @@ func before_each() -> void:
 	_db = ItemDatabase.shared()
 	_sent.clear()
 	_rejections.clear()
+	_build_sent.clear()
 	_state = InventoryState.new()
 	var ids: Array[int] = [100]
 	StarterKit.grant(_state, &"squire", _db, func() -> int:
@@ -606,3 +608,131 @@ func test_the_mastery_rows_follow_the_mastery_updates() -> void:
 	_character.set_weapons(sword_id, 0)
 	assert_true(sword.box.visible, "the sword and shield is still there")
 	assert_false(bow.box.visible, "the empty slot has no row")
+
+
+func _ability_titles(row: CharacterWindow.AbilityRow) -> Array[String]:
+	var titles: Array[String] = []
+	for label: Label in row.ability_labels:
+		titles.append(label.text)
+	return titles
+
+
+# CMB-45: under the mastery rows, one ability row per equipped weapon shows its family and the three abilities its bar
+# carries now (from the last BUILD_STATE, by loadout slot, or the weapon's default picks until it arrives); ◀ and ▶
+# rotate the picks and send one SET_ABILITIES; without a sender or a build nothing goes out, and a refusal (BUSY)
+# shows its text.
+func test_the_ability_rows_show_and_rotate_the_picks() -> void:
+	var sword_id: int = CombatCatalog.weapon_id(&"sword_shield")
+	var bow_id: int = CombatCatalog.weapon_id(&"bow")
+	var sword_family: int = CombatCatalog.family_id(&"sword_shield")
+	var bow_family: int = CombatCatalog.family_id(&"bow")
+	_character.set_weapons(sword_id, bow_id)
+	var sword: CharacterWindow.AbilityRow = _character.get_ability_row(0)
+	var bow: CharacterWindow.AbilityRow = _character.get_ability_row(1)
+	if not assert_not_null(sword, "row of the active weapon") or not assert_not_null(bow, "row of the other one"):
+		return
+	assert_true(sword.box.visible and bow.box.visible, "a row per equipped weapon")
+	assert_eq([sword.name_label.text, bow.name_label.text], ["Espada y escudo", "Arco"], "the name of each family")
+	assert_eq([sword.left_button.text, sword.right_button.text], ["◀", "▶"], "the two buttons")
+	assert_eq(_ability_titles(sword), ["Golpe de escudo", "Embestida", "Muro de escudos"],
+			"without a build, the default bar of the sword and shield")
+	assert_eq(_ability_titles(bow), ["Abanico", "Flecha lastrante", "Salto atrás con disparo"],
+			"and the one of the bow")
+	# Neither without a build nor without a sender is anything sent.
+	assert_true(sword.left_button.disabled and sword.right_button.disabled, "without a build, disabled")
+	sword.left_button.pressed.emit()
+	assert_true(_build_sent.is_empty(), "without a build nothing is sent")
+	var state := ProgressMessages.BuildState.new()
+	state.level = 1
+	state.picks_1 = PackedInt32Array([2, 3, 1])
+	state.picks_2 = PackedInt32Array([1, 2, 3])
+	_progress.on_build_state(state)
+	assert_eq(_ability_titles(sword), ["Embestida", "Muro de escudos", "Golpe de escudo"],
+			"the picks of loadout slot 1, in order")
+	assert_eq(_ability_titles(bow), ["Abanico", "Flecha lastrante", "Salto atrás con disparo"],
+			"the bow's, from slot 2")
+	assert_true(sword.left_button.disabled, "without a sender, disabled even with the build")
+	sword.right_button.pressed.emit()
+	assert_true(_build_sent.is_empty(), "nor is anything sent without a sender")
+	# With a sender: ◀ rotates one place left and ▶ one place right: one SET_ABILITIES with the family and the picks.
+	_character.send_build = func(message: ProgressMessages.BuildRequest) -> bool:
+		_build_sent.append(message)
+		return true
+	_character.refresh()
+	assert_false(sword.left_button.disabled, "with the build and a sender, the buttons work")
+	sword.left_button.pressed.emit()
+	assert_eq(_build_sent.size(), 1, "one BUILD_REQUEST")
+	assert_eq([_build_sent[0].op, _build_sent[0].family, _build_sent[0].picks],
+			[ProgressMessages.BuildRequest.Op.SET_ABILITIES, sword_family, PackedInt32Array([3, 1, 2])],
+			"SET_ABILITIES with the sword and shield's family and the picks rotated to the left")
+	assert_true(_build_sent[0].request_id > 0, "with a request id")
+	# The server accepts it and sends the new build: the row shows the new picks and the notice is clear.
+	var accepted := ProgressMessages.BuildState.new()
+	accepted.request_id = _build_sent[0].request_id
+	accepted.code = ProgressMessages.BuildState.Result.OK
+	accepted.level = 1
+	accepted.picks_1 = PackedInt32Array([3, 1, 2])
+	accepted.picks_2 = PackedInt32Array([1, 2, 3])
+	_progress.on_build_state(accepted)
+	assert_eq(_ability_titles(sword), ["Muro de escudos", "Golpe de escudo", "Embestida"],
+			"the picks the server accepted")
+	assert_eq(_character.get_build_notice().text, CharacterWindow.TEXT_BUILD_RESULTS[0], "no notice")
+	# ▶ rotates the other way.
+	sword.right_button.pressed.emit()
+	assert_eq(_build_sent.size(), 2)
+	assert_eq([_build_sent[1].op, _build_sent[1].family, _build_sent[1].picks],
+			[ProgressMessages.BuildRequest.Op.SET_ABILITIES, sword_family, PackedInt32Array([2, 3, 1])],
+			"rotated to the right")
+	# The server refuses with BUSY: the notice says why and the picks stay those of the last accepted build.
+	var busy := ProgressMessages.BuildState.new()
+	busy.request_id = _build_sent[1].request_id
+	busy.code = ProgressMessages.BuildState.Result.BUSY
+	busy.level = 1
+	busy.picks_1 = PackedInt32Array([3, 1, 2])
+	busy.picks_2 = PackedInt32Array([1, 2, 3])
+	_progress.on_build_state(busy)
+	assert_eq(CharacterWindow.TEXT_BUILD_RESULTS[ProgressMessages.BuildState.Result.BUSY],
+			"No se puede en plena acción", "the sixth notice is the BUSY one")
+	assert_eq(_character.get_build_notice().text, "No se puede en plena acción", "the refusal shows its text")
+	assert_eq(_ability_titles(sword), ["Muro de escudos", "Golpe de escudo", "Embestida"], "the picks do not change")
+	# The other weapon rotates its own picks with its own family.
+	bow.left_button.pressed.emit()
+	assert_eq(_build_sent.size(), 3)
+	assert_eq([_build_sent[2].op, _build_sent[2].family, _build_sent[2].picks],
+			[ProgressMessages.BuildRequest.Op.SET_ABILITIES, bow_family, PackedInt32Array([2, 3, 1])],
+			"the bow's family and its picks rotated")
+	_character.send_build = Callable()
+	# By loadout slot: with the client's state, the active weapon is the one in slot 2 when combat.is_second_slot(); a
+	# pick of 0 is shown as "-"; an action in progress disables the buttons.
+	var client: FakeClient = _track(FakeClient.new()) as FakeClient
+	var character: PlayerCharacter = _track((load(CHARACTER_SCENE_PATH) as PackedScene).instantiate()) as PlayerCharacter
+	client.fake_character = character
+	_character.bind_client(client)
+	var with_empty := ProgressMessages.BuildState.new()
+	with_empty.level = 1
+	with_empty.picks_1 = PackedInt32Array([2, 0, 3])
+	with_empty.picks_2 = PackedInt32Array([1, 2, 3])
+	_progress.on_build_state(with_empty)
+	assert_eq(_ability_titles(sword), ["Embestida", "-", "Muro de escudos"], "a pick of 0 shows an empty slot")
+	assert_false(sword.left_button.disabled, "out of combat and with the build, the buttons work")
+	character.combat.action = CombatState.Action.ABILITY
+	_character.refresh()
+	assert_true(sword.left_button.disabled and sword.right_button.disabled, "in an action, disabled")
+	character.combat.action = CombatState.Action.NONE
+	_character.refresh()
+	assert_false(sword.left_button.disabled, "with no action, enabled again")
+	var swapped := ProgressMessages.BuildState.new()
+	swapped.level = 1
+	swapped.picks_1 = PackedInt32Array([1, 3, 2])
+	swapped.picks_2 = PackedInt32Array([2, 1, 3])
+	_progress.on_build_state(swapped)
+	assert_eq(_ability_titles(sword), ["Golpe de escudo", "Muro de escudos", "Embestida"],
+			"active weapon in slot 1: picks_1")
+	assert_eq(_ability_titles(bow), ["Flecha lastrante", "Abanico", "Salto atrás con disparo"],
+			"the other, picks_2")
+	character.combat.combat_flags2 |= CombatState.FLAG2_SECOND_SLOT
+	_character.refresh()
+	assert_eq(_ability_titles(sword), ["Embestida", "Golpe de escudo", "Muro de escudos"],
+			"active weapon in slot 2: picks_2")
+	assert_eq(_ability_titles(bow), ["Abanico", "Salto atrás con disparo", "Flecha lastrante"],
+			"the other, picks_1")

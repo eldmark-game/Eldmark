@@ -131,6 +131,8 @@ var _slots: Array[ActionSlot] = []
 var _last_ready: PackedInt64Array = PackedInt64Array()
 var _shown_weapon: int = -1
 var _shown_alt_weapon: int = -1
+## Picks of the active weapon's three slots that the icons and tooltips show now (CMB-45; -1 before the first refresh).
+var _shown_picks: int = -1
 var _previous_buttons: int = 0
 
 
@@ -181,6 +183,7 @@ func bind(character: PlayerCharacter, controller: LocalPlayerController = null) 
 		_controller.input_generated.connect(handle_input)
 	_shown_weapon = -1
 	_shown_alt_weapon = -1
+	_shown_picks = -1
 	_last_ready.fill(-1)
 	_previous_buttons = 0
 
@@ -201,18 +204,19 @@ func get_shown_weapon() -> int:
 func refresh(state: CombatState, tick: int, delta: float = 0.0) -> void:
 	if state == null:
 		return
-	if state.weapon_id != _shown_weapon or state.alt_weapon_id != _shown_alt_weapon:
+	if state.weapon_id != _shown_weapon or state.alt_weapon_id != _shown_alt_weapon \
+			or _active_picks(state) != _shown_picks:
 		_show_weapons(state)
 	var weapon: WeaponTicks = CombatCatalog.weapon(state.weapon_id)
 	var exhausted: bool = state.is_exhausted()
 	var data: CombatTables = CombatCatalog.tables()
 	var no_cooldowns: bool = (state.combat_flags2 & CombatState.FLAG2_NO_COOLDOWNS) != 0
-	# Abilities of the active weapon.
+	# Abilities of the active weapon, the ones its picks point at (CMB-45).
 	for index: int in CombatState.ABILITY_SLOTS:
 		var slot: ActionSlot = _slots[Slot.ABILITY_1 + index]
 		var status: int = ActionMachine.ability_status(state, index, tick)
-		var ability: AbilityTicks = data.ability(weapon.ability_id(index)) \
-				if weapon != null and weapon.ability_id(index) != 0 else null
+		var ability_id: int = AbilityRules.bar_ability_id(state, weapon, index)
+		var ability: AbilityTicks = data.ability(ability_id) if ability_id != 0 else null
 		var total: int = ability.cooldown_ticks if ability != null else 0
 		_apply_cooldown(Slot.ABILITY_1 + index, state.ability_ready[index], total, tick, no_cooldowns)
 		_set_flags(slot, status == ActionMachine.AbilityStatus.READY
@@ -306,6 +310,7 @@ func _disconnect_controller() -> void:
 func _show_weapons(state: CombatState) -> void:
 	_shown_weapon = state.weapon_id
 	_shown_alt_weapon = state.alt_weapon_id
+	_shown_picks = _active_picks(state)
 	var weapon: WeaponTicks = CombatCatalog.weapon(state.weapon_id)
 	var ranged: bool = is_ranged(weapon)
 	var primary: ActionSlot = _slots[Slot.PRIMARY]
@@ -321,7 +326,7 @@ func _show_weapons(state: CombatState) -> void:
 	_set_tooltip(dodge, CombatText.TEXT_DODGE)
 	for index: int in CombatState.ABILITY_SLOTS:
 		var slot: ActionSlot = _slots[Slot.ABILITY_1 + index]
-		var ability_id: int = weapon.ability_id(index) if weapon != null else 0
+		var ability_id: int = AbilityRules.bar_ability_id(state, weapon, index)
 		slot.icon = CombatIcons.ability_icon(ability_id) if ability_id != 0 else null
 		if ability_id != 0:
 			_set_tooltip(slot, CombatText.ability_title(ability_id), CombatText.ability_description(ability_id))
@@ -351,6 +356,12 @@ static func is_ranged(weapon: WeaponTicks) -> bool:
 		return false
 	var heavy: AttackTicks = CombatCatalog.attack(weapon.heavy_id)
 	return heavy != null and heavy.projectile_id != 0
+
+
+# The three nibbles of the active weapon's picks ([member CombatState.ability_picks]): the other weapon's do not
+# change the icons of this one.
+static func _active_picks(state: CombatState) -> int:
+	return state.ability_picks & 0xFFF
 
 
 # Changes [member UIIconSlot.enabled] and [member UIIconSlot.selected] only if they change (every assignment redraws

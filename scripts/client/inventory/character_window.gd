@@ -29,7 +29,8 @@ const TEXT_RESET: String = "Reiniciar"
 const TEXT_ATTRIBUTE_NAMES: Array[String] = ["Fuerza", "Destreza", "Inteligencia", "Enfoque", "Constitución"]
 ## What the server answers to a BUILD_REQUEST ([enum ProgressMessages.BuildState.Result]).
 const TEXT_BUILD_RESULTS: Array[String] = ["", "Ese reparto no es válido", "No se puede en combate",
-		"Reasignar puntos cuesta oro desde el nivel 20 (aún no disponible)", "Demasiadas peticiones, espera un momento"]
+		"Reasignar puntos cuesta oro desde el nivel 20 (aún no disponible)", "Demasiadas peticiones, espera un momento",
+		"No se puede en plena acción"]
 const TEXT_HEALTH: String = "Vida máxima: %d"
 const TEXT_STAMINA: String = "Resistencia máxima: %d"
 ## Weapon mastery (PRG-18): the title of its section, the level of a family and the text at the cap.
@@ -41,6 +42,12 @@ const TEXT_FAMILY_NAMES: Dictionary[StringName, String] = {
 	&"sword_shield": "Espada y escudo",
 	&"bow": "Arco",
 }
+## Ability picker (CMB-45, provisional until the abilities window UI-30): section title, the two buttons that rotate
+## the picks and the text of an empty slot.
+const TEXT_ABILITIES_TITLE: String = "Habilidades"
+const TEXT_ROTATE_LEFT: String = "◀"
+const TEXT_ROTATE_RIGHT: String = "▶"
+const TEXT_EMPTY_ABILITY: String = "-"
 ## Name of each equipment slot ([enum InventoryState.EquipmentSlot]).
 const SLOT_NAMES: Array[String] = ["Arma 1", "Arma 2", "Cabeza", "Torso", "Manos", "Piernas", "Pies"]
 const PLAYER_SCENE_PATH: String = "res://scenes/characters/player_character.tscn"
@@ -90,6 +97,8 @@ var _health_label: Label = null
 var _stamina_label: Label = null
 ## One row per equipped weapon (slot 0 and slot 1): the mastery of its family (PRG-18).
 var _mastery_rows: Array[MasteryRow] = []
+## One row per equipped weapon (slot 0 = the active one, slot 1 = the other one): the three abilities of its bar (CMB-45).
+var _ability_rows: Array[AbilityRow] = []
 var _preview_container: SubViewportContainer = null
 var _viewport: SubViewport = null
 var _turntable: Node3D = null
@@ -111,6 +120,17 @@ class MasteryRow:
 	var level_label: Label = null
 	var bar: ProgressBar = null
 	var xp_label: Label = null
+
+
+## The widgets of one ability row (CMB-45): the family of an equipped weapon, the three abilities of its bar in order
+## and the two buttons that rotate the picks (provisional until UI-30).
+class AbilityRow:
+	extends RefCounted
+	var box: VBoxContainer = null
+	var name_label: Label = null
+	var ability_labels: Array[Label] = []
+	var left_button: Button = null
+	var right_button: Button = null
 
 
 func _init() -> void:
@@ -213,6 +233,40 @@ func _init() -> void:
 		row.box.add_child(row.bar)
 		row.xp_label = _add_label(row.box, "XP", &"DimLabel")
 		_mastery_rows.append(row)
+	sheet.add_child(HSeparator.new())
+	_add_label(sheet, "HabilidadesTitulo", &"DimLabel").text = TEXT_ABILITIES_TITLE
+	for slot: int in range(InventoryState.OPEN_EQUIPMENT_SLOTS):
+		var ability_row := AbilityRow.new()
+		ability_row.box = VBoxContainer.new()
+		ability_row.box.name = "Habilidades%d" % slot
+		ability_row.box.add_theme_constant_override(&"separation", 1)
+		sheet.add_child(ability_row.box)
+		var abilities_head := HBoxContainer.new()
+		ability_row.box.add_child(abilities_head)
+		ability_row.name_label = _add_label(abilities_head, "Nombre", &"")
+		ability_row.name_label.custom_minimum_size = Vector2(120.0, 0.0)
+		ability_row.name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		ability_row.left_button = Button.new()
+		ability_row.left_button.name = "Izquierda"
+		ability_row.left_button.text = TEXT_ROTATE_LEFT
+		ability_row.left_button.pressed.connect(_rotate_picks.bind(slot, -1))
+		abilities_head.add_child(ability_row.left_button)
+		ability_row.right_button = Button.new()
+		ability_row.right_button.name = "Derecha"
+		ability_row.right_button.text = TEXT_ROTATE_RIGHT
+		ability_row.right_button.pressed.connect(_rotate_picks.bind(slot, 1))
+		abilities_head.add_child(ability_row.right_button)
+		var abilities_row := HBoxContainer.new()
+		abilities_row.name = "Barra"
+		abilities_row.add_theme_constant_override(&"separation", 4)
+		ability_row.box.add_child(abilities_row)
+		for index: int in CombatState.ABILITY_SLOTS:
+			var ability_label: Label = _add_label(abilities_row, "Habilidad%d" % index, &"DimLabel")
+			ability_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			ability_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			ability_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			ability_row.ability_labels.append(ability_label)
+		_ability_rows.append(ability_row)
 	content.add_child(HSeparator.new())
 	var equipment := HBoxContainer.new()
 	equipment.name = "Equipo"
@@ -298,6 +352,7 @@ func set_weapons(weapon_id: int, alt_weapon_id: int) -> void:
 		_preview.combat.weapon_id = weapon_id
 		_preview.combat.alt_weapon_id = alt_weapon_id
 	_refresh_mastery()
+	_refresh_ability_rows()
 
 
 ## Rebuilds the equipment slots and the texts.
@@ -329,6 +384,7 @@ func refresh() -> void:
 	_health_label.text = TEXT_HEALTH % _shown_max_health
 	_stamina_label.text = TEXT_STAMINA % rules.stamina_max
 	_refresh_mastery()
+	_refresh_ability_rows()
 
 
 ## The mastery rows (PRG-18): one per equipped weapon, with the name of its family, its level and the bar of its
@@ -355,6 +411,68 @@ func _refresh_mastery() -> void:
 				else clampf(float(update.xp_in_level) / float(update.xp_to_next), 0.0, 1.0)
 		row.xp_label.text = TEXT_MASTERY_CAP if update.xp_to_next <= 0 \
 				else TEXT_XP % [str(update.xp_in_level), str(update.xp_to_next)]
+
+
+## The ability rows (CMB-45): one per equipped weapon, with the name of its family and the three abilities its bar
+## carries now, from the last BUILD_STATE (by loadout slot) or the weapon's default picks until it arrives. Provisional
+## until the abilities window (UI-30).
+func _refresh_ability_rows() -> void:
+	var build: ProgressMessages.BuildState = _progress.get_build() if _progress != null else null
+	var second_active: bool = _is_second_active()
+	for slot: int in _ability_rows.size():
+		var row: AbilityRow = _ability_rows[slot]
+		var weapon_id: int = _weapon_id if slot == 0 else _alt_weapon_id
+		var family: StringName = CombatCatalog.family_of(weapon_id)
+		var weapon: WeaponTicks = CombatCatalog.weapon(weapon_id) if weapon_id != 0 else null
+		row.box.visible = not family.is_empty() and weapon != null
+		if not row.box.visible:
+			continue
+		row.name_label.text = TEXT_FAMILY_NAMES.get(family, String(family))
+		var picks: PackedInt32Array = _row_picks(slot, weapon, build, second_active)
+		for index: int in CombatState.ABILITY_SLOTS:
+			var ability_id: int = weapon.slot_ability_id(index, picks[index])
+			row.ability_labels[index].text = CombatText.ability_title(ability_id) if ability_id != 0 \
+					else TEXT_EMPTY_ABILITY
+		var can_rotate: bool = _can_send() and CombatCatalog.family_id(family) != 0 \
+				and not weapon.ability_pool_ids.is_empty() and _can_change_abilities()
+		row.left_button.disabled = not can_rotate
+		row.right_button.disabled = not can_rotate
+
+
+# The three picks of window row [param slot] (0 = the active weapon, 1 = the other one): from [param build] by loadout
+# slot (picks_1 = slot 1, picks_2 = slot 2; the active weapon is the one in slot 2 when combat.is_second_slot()), or
+# the weapon's default picks until the build arrives.
+func _row_picks(slot: int, weapon: WeaponTicks, build: ProgressMessages.BuildState,
+		second_active: bool) -> PackedInt32Array:
+	var picks := PackedInt32Array()
+	if build == null:
+		for index: int in CombatState.ABILITY_SLOTS:
+			picks.append(weapon.default_pick(index))
+		return picks
+	var source: PackedInt32Array = build.picks_2 if (slot == 0) == second_active else build.picks_1
+	for index: int in CombatState.ABILITY_SLOTS:
+		picks.append(source[index] if index < source.size() else 0)
+	return picks
+
+
+# true if the local character's active weapon is the one in loadout slot 2 (picks_2), from the client's state; false
+# without a client or a character.
+func _is_second_active() -> bool:
+	if _client == null:
+		return false
+	var character: PlayerCharacter = _client.get_character()
+	return is_instance_valid(character) and character.combat.is_second_slot()
+
+
+# true if the local character may change its picks now: out of combat and with no action in progress. Without a client
+# it cannot be known from the window and the server is left to refuse (IN_COMBAT or BUSY).
+func _can_change_abilities() -> bool:
+	if _client == null:
+		return true
+	if _client.is_in_combat() or _client.is_dead() or _client.is_downed():
+		return false
+	var character: PlayerCharacter = _client.get_character()
+	return not is_instance_valid(character) or character.combat.action == CombatState.Action.NONE
 
 
 ## The attribute rows (UI-74): the totals being edited, the points still free and the buttons. A new BUILD_STATE puts
@@ -450,6 +568,28 @@ func _on_reset_pressed() -> void:
 	_send_build(ProgressMessages.BuildRequest.reset(_next_request_id()))
 
 
+# ◀ (step -1) moves each pick one slot to the left ([1, 2, 3] -> [2, 3, 1]) and ▶ (step 1) one to the right
+# ([1, 2, 3] -> [3, 1, 2]); the rotated picks go in a SET_ABILITIES to the server (CMB-45). It sends only when the build
+# has arrived, the family has an id and a pool and the local character is out of combat with no action in progress.
+func _rotate_picks(slot: int, step: int) -> void:
+	if step == 0 or slot < 0 or slot >= _ability_rows.size() or not _can_send():
+		return
+	var weapon_id: int = _weapon_id if slot == 0 else _alt_weapon_id
+	var family: StringName = CombatCatalog.family_of(weapon_id)
+	var family_id: int = CombatCatalog.family_id(family)
+	var weapon: WeaponTicks = CombatCatalog.weapon(weapon_id) if weapon_id != 0 else null
+	if family.is_empty() or family_id == 0 or weapon == null or weapon.ability_pool_ids.is_empty() \
+			or not _can_change_abilities():
+		return
+	var build: ProgressMessages.BuildState = _progress.get_build() if _progress != null else null
+	var picks: PackedInt32Array = _row_picks(slot, weapon, build, _is_second_active())
+	var rotated := PackedInt32Array()
+	for index: int in CombatState.ABILITY_SLOTS:
+		var source: int = (index + (1 if step < 0 else CombatState.ABILITY_SLOTS - 1)) % CombatState.ABILITY_SLOTS
+		rotated.append(picks[source])
+	_send_build(ProgressMessages.BuildRequest.set_abilities(_next_request_id(), family_id, rotated))
+
+
 func _next_request_id() -> int:
 	_request_id = (_request_id % 0xFFFFFFFE) + 1
 	return _request_id
@@ -509,6 +649,12 @@ func get_health_label() -> Label:
 ## The row of the mastery of the weapon in slot [param slot] (0 or 1); null if there is none.
 func get_mastery_row(slot: int) -> MasteryRow:
 	return _mastery_rows[slot] if slot >= 0 and slot < _mastery_rows.size() else null
+
+
+## The ability row of the weapon in window slot [param slot] (0 = the active weapon, 1 = the other one); null if there
+## is none.
+func get_ability_row(slot: int) -> AbilityRow:
+	return _ability_rows[slot] if slot >= 0 and slot < _ability_rows.size() else null
 
 
 ## The figure's [HumanoidVisual] (null until [method ensure_preview]).

@@ -226,7 +226,8 @@ static func weapon_damage(weapon_id: int) -> Dictionary:
 	result["heavy"] = heavy.base_damage if heavy != null else 0
 	var abilities: Array = []
 	for slot_index: int in range(CombatState.ABILITY_SLOTS):
-		var ability: AbilityTicks = CombatCatalog.ability(weapon.ability_id(slot_index))
+		var ability: AbilityTicks = CombatCatalog.ability(
+				weapon.slot_ability_id(slot_index, weapon.default_pick(slot_index)))
 		if ability != null and ability.hit != null and ability.hit.base_damage > 0:
 			abilities.append([ability.id, ability.hit.base_damage])
 	result["abilities"] = abilities

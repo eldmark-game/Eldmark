@@ -127,12 +127,18 @@ static func stagger_key(clips: CombatClipSet, control_ticks: int, variant: int) 
 
 
 ## Ability from the action byte of a remote: the one in slot [param slot] (0-2) of weapon
-## [param weapon], or the first potion if [param slot] is 3 (the two consumables are animated the same).
-static func ability_of_slot(weapon: WeaponTicks, slot: int) -> int:
+## [param weapon], or the first potion if [param slot] is 3 (the two consumables are animated the same). With
+## [param state] the slot resolves through its picks ([method AbilityRules.bar_ability_id]); without it, through the
+## weapon's default bar (the picks do not travel to whoever is not the owner, docs/abilities.md section 5.7).
+static func ability_of_slot(weapon: WeaponTicks, slot: int, state: CombatState = null) -> int:
 	if slot == 3:
 		var consumables: PackedInt32Array = CombatCatalog.consumable_ids()
 		return consumables[0] if not consumables.is_empty() else 0
-	return weapon.ability_id(slot) if weapon != null else 0
+	if weapon == null:
+		return 0
+	if state != null:
+		return AbilityRules.bar_ability_id(state, weapon, slot)
+	return weapon.slot_ability_id(slot, weapon.default_pick(slot))
 
 
 ## The plan for [param action] in phase [param phase] when it has [param phase_elapsed_ticks]

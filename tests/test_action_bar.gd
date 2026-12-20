@@ -220,6 +220,51 @@ func test_potions_show_their_charges_cross_out_when_empty_and_blink_when_pressed
 	assert_false(bar.get_slot(Slot.DODGE).is_blinking(), "the blink ends")
 
 
+# CMB-45: the ability slots show the abilities the picks point at (a permutation of the pool); a pick of 0 leaves the
+# slot empty and the cooldown of a slot is the picked ability's.
+func test_the_ability_slots_follow_the_picks() -> void:
+	var bar: ActionBar = _make_bar()
+	var d: MachineDriver = _driver()
+	d.step()
+	bar.refresh(d.c, d.tick)
+	assert_eq([_title(bar, Slot.ABILITY_1), _title(bar, Slot.ABILITY_2), _title(bar, Slot.ABILITY_3)],
+			["Golpe de escudo", "Embestida", "Muro de escudos"], "the default picks")
+	var default_icon: Texture2D = bar.get_slot(Slot.ABILITY_1).icon
+	var bash: AbilityTicks = CombatCatalog.ability(CombatCatalog.ability_id(&"shield_bash"))
+	var rush: AbilityTicks = CombatCatalog.ability(CombatCatalog.ability_id(&"shield_rush"))
+	var wall: AbilityTicks = CombatCatalog.ability(CombatCatalog.ability_id(&"shield_wall"))
+	# A permutation of the weapon's pool: [2, 3, 1] -> rush, wall, bash.
+	d.c.set_pick(0, 2)
+	d.c.set_pick(1, 3)
+	d.c.set_pick(2, 1)
+	bar.refresh(d.c, d.tick)
+	assert_eq(_title(bar, Slot.ABILITY_1), CombatText.ability_title(rush.id), "slot 1 is the rush")
+	assert_eq(_title(bar, Slot.ABILITY_2), CombatText.ability_title(wall.id), "slot 2 is the wall")
+	assert_eq(_title(bar, Slot.ABILITY_3), CombatText.ability_title(bash.id), "slot 3 is the bash")
+	assert_eq(bar.get_slot(Slot.ABILITY_1).icon, CombatIcons.ability_icon(rush.id), "the icon is the rush's")
+	assert_true(bar.get_slot(Slot.ABILITY_1).icon != default_icon, "not the shield bash's")
+	# A pick of 0 leaves the slot empty: no icon, empty-slot tooltip and dimmed.
+	d.c.set_pick(1, 0)
+	bar.refresh(d.c, d.tick)
+	var empty: ActionBar.ActionSlot = bar.get_slot(Slot.ABILITY_2)
+	assert_null(empty.icon, "no icon")
+	assert_eq(_title(bar, Slot.ABILITY_2), CombatText.TEXT_EMPTY_SLOT, "empty-slot tooltip")
+	assert_false(empty.enabled, "empty and dimmed")
+	assert_eq(_title(bar, Slot.ABILITY_1), CombatText.ability_title(rush.id), "the other slots keep their picks")
+	assert_eq(_title(bar, Slot.ABILITY_3), CombatText.ability_title(bash.id), "and their icons")
+	# The cooldown of slot 1 is the picked ability's (the rush), not the weapon's fixed first slot.
+	d.step(PlayerInput.ABILITY_1)
+	assert_eq(d.c.action, CombatState.Action.ABILITY, "the rush starts from slot 1")
+	assert_eq(d.c.action_id, rush.id, "the ability is the picked one")
+	d.hold(0, rush.cast_ticks + 2)
+	bar.refresh(d.c, d.tick)
+	var slot_1: ActionBar.ActionSlot = bar.get_slot(Slot.ABILITY_1)
+	assert_true(slot_1.is_on_cooldown(), "the rush is on cooldown")
+	assert_near(slot_1.get_cooldown_remaining() / slot_1.get_cooldown_fraction(),
+			float(rush.cooldown_ticks) / 60.0, 0.001, "with the rush's cooldown total")
+	assert_eq(_title(bar, Slot.ABILITY_1), CombatText.ability_title(rush.id), "and it still shows the rush")
+
+
 ## Walks and taps the shield bash at [constant PRESS_TICK] (a single tick).
 func _tap_route(tick: int) -> PlayerInput:
 	var input := PlayerInput.new()

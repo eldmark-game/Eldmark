@@ -596,10 +596,14 @@ func test_the_client_progress_keeps_the_build() -> void:
 	state.level = 6
 	state.spent = PackedInt32Array([4, 2, 0, 0, 4])
 	state.max_health = 653
+	state.picks_1 = PackedInt32Array([2, 3, 1])
+	state.picks_2 = PackedInt32Array([1, 0, 3])
 	progress.on_build_state(state)
 	assert_true(progress.has_build(), "the last BUILD_STATE is kept")
 	assert_eq(progress.get_free_points(), 0, "all spent")
 	assert_eq(progress.get_build().max_health, 653, "with its sheet")
+	assert_eq(progress.get_build().picks_1, PackedInt32Array([2, 3, 1]), "and the picks of loadout slot 1 (CMB-45)")
+	assert_eq(progress.get_build().picks_2, PackedInt32Array([1, 0, 3]), "and those of slot 2")
 	progress.clear()
 	assert_false(progress.has_build(), "and forgotten at the end of the session")
 
