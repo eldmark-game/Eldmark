@@ -19,6 +19,7 @@ const Event = PassiveDefinition.Event
 const Target = PassiveDefinition.EffectTarget
 const Source = PassiveDefinition.Source
 const TRIGGER: int = PassiveDefinition.Kind.TRIGGER
+const EffectKind = PassiveDefinition.EffectKind
 
 var _viewport: SubViewport
 var _world: Node3D
@@ -168,6 +169,17 @@ func _record() -> Array[Dictionary]:
 	return applied
 
 
+## Replaces the damage of the triggers with a list of what would be dealt: dictionaries with [code]target[/code],
+## [code]amount[/code], [code]damage_type[/code], [code]source[/code] and [code]tick[/code].
+func _record_damage() -> Array[Dictionary]:
+	var dealt: Array[Dictionary] = []
+	_director.passives.deal_damage = func(target: Combatant, amount: int, damage_type: int, source_id: int,
+			s: int) -> bool:
+		dealt.append({"target": target, "amount": amount, "damage_type": damage_type, "source": source_id, "tick": s})
+		return true
+	return dealt
+
+
 ## Leaves in [param fighter]'s queue the input simulated at [param s] with the camera toward [param point].
 func _aim(fighter: Combatant, s: int, point: Vector3) -> void:
 	var look: Vector2 = AimRay.look_for(fighter.entity.get_position(), point, false)
@@ -242,7 +254,7 @@ func _context(changes: Dictionary = {}) -> PassiveContext:
 func test_the_closed_set_loads_validates_and_numbers_its_passives() -> void:
 	assert_eq(PassiveCatalog.errors(), PackedStringArray(), "every passive of the folder is valid")
 	var all: Array[PassiveTicks] = PassiveCatalog.passives()
-	assert_eq(all.size(), 38, "the closed set of today: the two trees' passives and the attribute thresholds'")
+	assert_eq(all.size(), 42, "the closed set of today: the two trees' passives and the attribute thresholds'")
 	var previous: String = ""
 	for i: int in all.size():
 		var passive: PassiveTicks = all[i]
@@ -267,7 +279,7 @@ func test_the_closed_set_loads_validates_and_numbers_its_passives() -> void:
 	assert_true(threshold.icd_per_target, "the INT 100 threshold counts its ICD per target")
 	assert_eq(threshold.source, Source.DAMAGE_TYPE, "and only listens to elemental hits")
 	PassiveCatalog.reload()
-	assert_eq(PassiveCatalog.passives().size(), 38, "reloading reads the folder again")
+	assert_eq(PassiveCatalog.passives().size(), 42, "reloading reads the folder again")
 
 
 func test_the_catalog_rejects_what_breaks_the_caps_of_the_closed_set() -> void:
@@ -329,6 +341,38 @@ func test_the_catalog_rejects_what_breaks_the_caps_of_the_closed_set() -> void:
 			"effect_stacks": 2}), "una sola vez"), "a percentage effect is applied once")
 	assert_true(_has_error(_errors_of({"kind": TRIGGER, "event": Event.BLOCK, "effect": &"fortified",
 			"status_filter": &"slowed"}), "no lleva filtro de estado"), "a trigger carries no status filter")
+	# The pieces the trees of PRG-19 added to the closed set.
+	assert_eq(_errors_of({"statistic": Statistic.KNOCKBACK_TAKEN, "value": -0.5}), PackedStringArray(),
+			"the knockback may be halved")
+	assert_true(_has_error(_errors_of({"statistic": Statistic.KNOCKBACK_TAKEN, "value": -0.6}), "supera el tope"),
+			"and no more")
+	var stacked: Dictionary = {"statistic": Statistic.DAMAGE, "family": &"sword_shield", "stack_status": &"bleed",
+			"stack_value": 0.02, "stack_cap": 3}
+	assert_eq(_errors_of(stacked), PackedStringArray(), "6 % by stacks of bleed")
+	assert_true(_has_error(_errors_of(_with(stacked, {"stack_value": 0.05})), "por acumulaciones"),
+			"15 % by stacks is not")
+	assert_true(_has_error(_errors_of(_with(stacked, {"stack_status": &"no_existe"})), "no existe"),
+			"the stacked status must exist")
+	assert_true(_has_error(_errors_of(_with(stacked, {"value": 0.02})), "value es 0"),
+			"and it is the stacks that give the value")
+	assert_eq(_errors_of({"statistic": Statistic.STATUS_DURATION_GIVEN, "status_filter": &"bleed",
+			"duration_add_s": 2.0}), PackedStringArray(), "2 s more on a bleed")
+	assert_true(_has_error(_errors_of({"statistic": Statistic.STATUS_DURATION_GIVEN, "status_filter": &"bleed",
+			"duration_add_s": 2.5}), "duration_add_s"), "2.5 s more is not")
+	assert_true(_has_error(_errors_of({"statistic": Statistic.STATUS_DURATION_GIVEN, "duration_add_s": 2.0}),
+			"duration_add_s"), "and it needs a status to apply to")
+	var damage_effect: Dictionary = {"kind": TRIGGER, "event": Event.BLOCK, "effect_kind": EffectKind.DAMAGE,
+			"effect_damage": 30, "effect_damage_type": DamageFormula.DamageType.BLUNT, "effect_target": Target.TARGET,
+			"icd_s": 6.0}
+	assert_eq(_errors_of(damage_effect), PackedStringArray(), "a trigger may deal flat damage")
+	assert_true(_has_error(_errors_of(_with(damage_effect, {"effect_damage": 0})), "daño del efecto"),
+			"but not nothing")
+	assert_true(_has_error(_errors_of(_with(damage_effect, {"effect_damage": 101})), "daño del efecto"),
+			"nor more than 100")
+	assert_true(_has_error(_errors_of(_with(damage_effect, {"effect": &"fortified"})), "no lleva estado"),
+			"nor with a status")
+	assert_true(_has_error(_errors_of(_with(damage_effect, {"effect_target": Target.SELF})), "objetivo del evento"),
+			"nor to oneself")
 	assert_true(_has_error(_errors_of({"condition": Condition.TARGET_HAS_STATUS, "status": &"no_existe"}),
 			"no existe"), "TARGET_HAS_STATUS needs a status of the catalog")
 	assert_true(_has_error(_errors_of({"condition": Condition.SELF_HEALTH_BELOW, "threshold": 1.0}), "umbral de vida"),
@@ -665,6 +709,61 @@ func test_the_duration_of_an_effect_follows_the_giver_and_the_target() -> void:
 	assert_eq(stretched % bleed.pulse_ticks, 0, "a whole number of pulses")
 	assert_eq(system.status_duration(1, target, bleed, 400, S), 420,
 			"and 400 ticks stretched by 10 % keep seven")
+
+
+func test_a_trigger_can_deal_flat_damage_to_the_subject() -> void:
+	var owner: Combatant = _body(1, VARDHEIM, Vector3.ZERO, 0.0)
+	var other: Combatant = _body(2, SOLMARCH, Vector3(0.0, 0.0, -1.5), PI)
+	_settle()
+	var dealt: Array[Dictionary] = _record_damage()
+	var system: PassiveSystem = _director.passives
+	system.set_passive_list(owner, [PassiveCatalog.passive(PassiveCatalog.passive_id(&"reprisal"))])
+	assert_eq(system.fire(Event.BLOCK, owner, S, other), 1, "Reprisal fires on a block")
+	if assert_eq(dealt.size(), 1, "it deals its damage once"):
+		assert_eq(dealt[0]["target"], other, "to whoever hit the block")
+		assert_eq(dealt[0]["amount"], 30, "30")
+		assert_eq(dealt[0]["damage_type"], DamageFormula.DamageType.BLUNT, "blunt")
+		assert_eq(dealt[0]["source"], 1, "from the owner")
+	assert_eq(system.fire(Event.BLOCK, owner, S + 1, other), 0, "and not again inside its ICD")
+	assert_eq(system.fire(Event.BLOCK, owner, S + 360, other), 1, "until the ICD ends")
+	assert_eq(dealt.size(), 2, "two blows returned in all")
+
+
+func test_a_passive_can_count_the_stacks_of_a_status_on_the_target() -> void:
+	var owner: Combatant = _body(1, VARDHEIM, Vector3.ZERO, 0.0)
+	var target: Combatant = _body(2, SOLMARCH, Vector3(0.0, 0.0, -1.5), PI)
+	_settle()
+	var system: PassiveSystem = _director.passives
+	_give(owner, [&"ruthless"])
+	var bleed: int = CombatCatalog.status_id(&"bleed")
+	assert_near(system.stat(owner, Statistic.DAMAGE, system.context_of(owner, target, S)), 0.0, 0.0001,
+			"no bleed on the target, nothing")
+	_director.status.apply(target, bleed, 1, S)
+	assert_near(system.stat(owner, Statistic.DAMAGE, system.context_of(owner, target, S)), 0.02, 0.0001,
+			"one stack: 2 %")
+	_director.status.apply(target, bleed, 1, S, 0, 2)
+	assert_near(system.stat(owner, Statistic.DAMAGE, system.context_of(owner, target, S)), 0.06, 0.0001,
+			"three stacks: 6 %")
+	_director.status.apply(target, bleed, 1, S, 0, 2)
+	assert_near(system.stat(owner, Statistic.DAMAGE, system.context_of(owner, target, S)), 0.06, 0.0001,
+			"more stacks do not go past 6 %")
+	assert_near(system.stat(owner, Statistic.DAMAGE, system.context_of(owner, null, S)), 0.0, 0.0001,
+			"and without a target there are no stacks")
+
+
+func test_a_passive_can_add_seconds_to_the_duration_of_a_status() -> void:
+	var giver: Combatant = _body(1, VARDHEIM, Vector3.ZERO, 0.0)
+	var target: Combatant = _body(2, SOLMARCH, Vector3(0.0, 0.0, -1.5), PI)
+	_settle()
+	var system: PassiveSystem = _director.passives
+	var bleed: StatusTicks = CombatCatalog.status(CombatCatalog.status_id(&"bleed"))
+	var slowed: StatusTicks = CombatCatalog.status(CombatCatalog.status_id(&"slowed"))
+	_give(giver, [&"haemorrhage"])
+	assert_eq(system.status_duration_add(1, target, bleed, S), 120, "Haemorrhage adds 2 s to a bleed")
+	assert_eq(system.status_duration(1, target, bleed, bleed.duration_ticks, S), bleed.duration_ticks + 120,
+			"which takes it from 6 to 8 s (eight whole pulses)")
+	assert_eq(system.status_duration_add(1, target, slowed, S), 0, "a slow is not a bleed")
+	assert_eq(system.status_duration_add(2, target, bleed, S), 0, "nor someone else's bleed")
 
 
 func test_being_still_for_a_second_turns_self_still_on() -> void:
@@ -1067,6 +1166,43 @@ func test_the_revived_one_returns_with_more_health_with_foc_50() -> void:
 	reviver.interact_action = CombatState.Action.REVIVE
 	_director.downed._complete(reviver, target, S + 10, CombatCatalog.tables())
 	assert_eq(target.health, roundi(float(revived) * 1.05), "with FOC 50, 5 % more")
+
+
+func test_reprisal_returns_the_blow_to_whoever_hits_the_block() -> void:
+	var duel: Array[Combatant] = _duel()
+	_give(duel[1], [&"reprisal"])
+	CombatFixture.start_light_active(duel[0], S)
+	CombatFixture.start_block(duel[1], S - 30)
+	_tick()
+	assert_eq(duel[1].health, 1000, "the shield stops it")
+	assert_eq(duel[0].health, 1000 - 30, "and the attacker takes the 30 blunt damage back")
+	CombatFixture.start_light_active(duel[0], S + 100)
+	CombatFixture.start_block(duel[1], S + 98, true)
+	_tick(S + 100)
+	assert_eq(duel[0].health, 970, "a parry is not a block: nothing comes back")
+
+
+func test_knockback_taken_is_halved_while_blocking_with_firm_footing() -> void:
+	var attacker: Combatant = _body(1, VARDHEIM, Vector3.ZERO, 0.0)
+	var victim: Combatant = _body(2, SOLMARCH, Vector3(0.0, 0.0, -1.5), 0.0)
+	CombatFixture.start_heavy_active(attacker, S)
+	_tick()
+	assert_vec_near(_combat_of(victim).knockback, Vector2(0.0, -4.0), 0.01, "the heavy attack pushes 4 m/s")
+	_give(victim, [&"firm_footing"])
+	CombatFixture.start_heavy_active(attacker, S + 100)
+	CombatFixture.start_block(victim, S + 70)
+	_tick(S + 100)
+	assert_vec_near(_combat_of(victim).knockback, Vector2(0.0, -2.0), 0.01,
+			"Firm Footing: half as far while blocking (the blow comes from behind, so it lands)")
+
+
+func test_haemorrhage_makes_the_bleed_last_two_seconds_longer() -> void:
+	var duel: Array[Combatant] = _duel()
+	_give(duel[0], [&"haemorrhage"])
+	_director.status.apply(duel[1], CombatCatalog.status_id(&"bleed"), 1, S)
+	assert_eq(_effect_of(duel[1], &"bleed").until_tick, S + 480, "6 s and 2 s more")
+	_director.status.apply(duel[1], CombatCatalog.status_id(&"slowed"), 1, S)
+	assert_eq(_effect_of(duel[1], &"slowed").until_tick, S + 180, "a slow is not a bleed")
 
 
 func test_passives_leave_the_predicted_state_alone() -> void:

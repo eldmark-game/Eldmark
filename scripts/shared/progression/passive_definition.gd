@@ -19,6 +19,9 @@ enum Statistic {
 	DAMAGE, MITIGATION, HEALING_DONE, HEALING_RECEIVED, MAX_HEALTH, BLOCK_STAMINA, CC_TAKEN,
 	STATUS_DURATION_GIVEN, BACKSTAB, STRUCTURE_DAMAGE, REVIVED_HEALTH, LIFESTEAL, ARMOR_PENETRATION,
 	THREAT, AREA_TARGETS,
+	## How far the knockback of a hit pushes the one who takes it (PRG-19: Firm Footing). It is a control
+	## magnitude, not an efficacy percentage: its cap is 50 %.
+	KNOCKBACK_TAKEN,
 }
 
 ## What a DAMAGE statistic applies to.
@@ -36,6 +39,9 @@ enum Event { PARRY, BLOCK, DODGE, KILL_OR_DOWN, HEAL_GIVEN, HEALTH_BELOW, MULTI_
 
 ## Who receives the effect of a TRIGGER.
 enum EffectTarget { SELF, TARGET, ALLIES_IN_RADIUS, ENEMIES_IN_RADIUS }
+
+## What a TRIGGER does (PRG-19: Reprisal returns damage to whoever hit the block).
+enum EffectKind { STATUS, DAMAGE }
 
 ## Unique identifier (the catalog assigns it an ID in alphabetical order).
 @export var id: StringName
@@ -60,6 +66,14 @@ enum EffectTarget { SELF, TARGET, ALLIES_IN_RADIUS, ENEMIES_IN_RADIUS }
 @export var full_draw_only: bool = false
 ## STAT STATUS_DURATION_GIVEN: the only status it applies to (empty: all).
 @export var status_filter: StringName = &""
+## STAT STATUS_DURATION_GIVEN: seconds added to the duration of the statuses it applies to (at most 2), on top
+## of [member value]. With pulses, the result keeps a whole number of them.
+@export var duration_add_s: float = 0.0
+## STAT DAMAGE: the value is given per stack of this status on the target (PRG-19: Ruthless), up to
+## [member stack_cap] stacks; [member value] is then 0.
+@export var stack_status: StringName = &""
+@export var stack_value: float = 0.0
+@export var stack_cap: int = 0
 ## [enum Condition]. The weapon family and the weapon tag are requirements of their own, whatever the condition.
 @export var condition: int = Condition.ALWAYS
 ## Threshold of the condition: fraction of health or meters, by condition.
@@ -76,6 +90,11 @@ enum EffectTarget { SELF, TARGET, ALLIES_IN_RADIUS, ENEMIES_IN_RADIUS }
 @export var icd_per_target: bool = false
 ## TRIGGER: the status it applies.
 @export var effect: StringName = &""
+## TRIGGER: [enum EffectKind]; with DAMAGE it deals [member effect_damage] of type [member effect_damage_type]
+## to the subject of the event (flat, with no formula) and [member effect] must be empty.
+@export var effect_kind: int = EffectKind.STATUS
+@export var effect_damage: int = 0
+@export var effect_damage_type: int = 0
 ## TRIGGER: [enum EffectTarget].
 @export var effect_target: int = EffectTarget.SELF
 ## TRIGGER: magnitude of the effect (below 0: the status's own).

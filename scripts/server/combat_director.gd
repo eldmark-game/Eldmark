@@ -163,6 +163,7 @@ func _init(history: StateHistory, zone_id: StringName, world: Node3D, safe_areas
 	projectiles = ProjectileSystem.new(history, resolver)
 	projectiles.status = status
 	passives.apply_status = status.apply
+	passives.deal_damage = _passive_damage
 	passives.combatants_of = get_sorted
 	status.passives = passives
 	status.event_emitted.connect(_emit)
@@ -872,8 +873,35 @@ func _apply_hit_controls(hit: CombatResolver.Hit, s: int) -> bool:
 		away = Vector2(hit.direction.x, hit.direction.z)
 	var knockback := Vector2.ZERO
 	if attack.knockback_speed > 0.0 and away.length() > 0.0001:
-		knockback = away.normalized() * attack.knockback_speed
+		knockback = away.normalized() * attack.knockback_speed * passives.knockback_scale(victim, s)
 	ActionMachine.impose_stagger(combat, s, s + _control_ticks(victim, attack.stagger_ticks, s), knockback)
+	return true
+
+
+# Flat damage from a trigger (CMB-55, PRG-19: Reprisal returns the blow to whoever hit the block): no formula,
+# armor or block. It is recorded, announced as a HIT and can knock down or kill like any other.
+func _passive_damage(target: Combatant, amount: int, damage_type: int, source_id: int, s: int) -> bool:
+	if target == null or not target.is_alive() or target.is_gm_invisible() or amount <= 0:
+		return false
+	var source: Combatant = _combatants.get(source_id)
+	var applied: int = target.take_damage(amount, s)
+	if source != null and source != target:
+		target.ledger.record(s, source_id, applied, _family_of(source))
+		target.note_enemy_hit(source_id, CombatSource.NONE, s)
+		source.mark_combat(s)
+	target.mark_combat(s)
+	stats[&"hits"] += 1
+	stats[&"damage"] += applied
+	var lethal: bool = target.is_dead()
+	var downs: bool = lethal and source != null and downed.should_down(target, source.get_realm(),
+			source.entity != null and source.entity.kind == NetProtocol.EntityKind.PLAYER)
+	var flags: int = _HIT_DOWNED if downs else (_HIT_LETHAL if lethal else 0)
+	_emit(NetMessages.EntityEvent.hit(target.get_id(), s, source_id, applied, damage_type, flags, CombatSource.NONE),
+			_ids([target.get_id(), source_id]))
+	if downs:
+		downed.down(target, source_id, CombatSource.NONE, s)
+	elif lethal:
+		_die(target, s, source_id, CombatSource.NONE)
 	return true
 
 

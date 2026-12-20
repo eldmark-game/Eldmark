@@ -14,6 +14,12 @@ const MAX_CAPSTONE: float = 0.25
 ## Most the effect of a trigger gives and how long it lasts (seconds).
 const MAX_TRIGGER_MAGNITUDE: float = 0.20
 const MAX_TRIGGER_DURATION_S: float = 6.0
+## Most flat damage a trigger's effect deals (PRG-19: Reprisal).
+const MAX_TRIGGER_DAMAGE: int = 100
+## Most a STAT takes off the knockback received (a control magnitude, not an efficacy percentage).
+const MAX_KNOCKBACK_TAKEN: float = 0.5
+## Most seconds a STAT adds to the duration of the statuses it applies to.
+const MAX_DURATION_ADD_S: float = 2.0
 ## Most targets an AREA_TARGETS passive adds.
 const MAX_AREA_TARGETS: int = 1
 
@@ -98,7 +104,7 @@ static func _check_condition(definition: PassiveDefinition, label: String, error
 
 static func _check_stat(definition: PassiveDefinition, label: String, errors: PackedStringArray) -> void:
 	if definition.statistic < PassiveDefinition.Statistic.DAMAGE \
-			or definition.statistic > PassiveDefinition.Statistic.AREA_TARGETS:
+			or definition.statistic > PassiveDefinition.Statistic.KNOCKBACK_TAKEN:
 		errors.append("%s: estadística %d no válida" % [label, definition.statistic])
 	if definition.source < PassiveDefinition.Source.ALL or definition.source > PassiveDefinition.Source.DAMAGE_TYPE:
 		errors.append("%s: origen %d no válido" % [label, definition.source])
@@ -107,6 +113,8 @@ static func _check_stat(definition: PassiveDefinition, label: String, errors: Pa
 	var cap: float = MAX_UNCONDITIONAL if unconditional else MAX_CONDITIONAL
 	if definition.capstone:
 		cap = MAX_CAPSTONE
+	if definition.statistic == PassiveDefinition.Statistic.KNOCKBACK_TAKEN:
+		cap = MAX_KNOCKBACK_TAKEN
 	if definition.statistic == PassiveDefinition.Statistic.AREA_TARGETS:
 		if definition.value < 0.0 or definition.value > float(MAX_AREA_TARGETS) + _EPSILON \
 				or not is_equal_approx(definition.value, roundf(definition.value)):
@@ -129,7 +137,26 @@ static func _check_stat(definition: PassiveDefinition, label: String, errors: Pa
 			errors.append("%s: el filtro de estado solo vale para STATUS_DURATION_GIVEN" % label)
 		elif CombatCatalog.status_id(definition.status_filter) == 0:
 			errors.append("%s: el estado %s no existe" % [label, definition.status_filter])
-	if not definition.effect.is_empty():
+	if definition.duration_add_s != 0.0:
+		if definition.statistic != PassiveDefinition.Statistic.STATUS_DURATION_GIVEN \
+				or definition.status_filter.is_empty():
+			errors.append("%s: duration_add_s solo vale para STATUS_DURATION_GIVEN con filtro de estado" % label)
+		elif definition.duration_add_s < 0.0 or definition.duration_add_s > MAX_DURATION_ADD_S + _EPSILON:
+			errors.append("%s: duration_add_s va de 0 a %.0f s" % [label, MAX_DURATION_ADD_S])
+	if not definition.stack_status.is_empty() or definition.stack_value != 0.0 or definition.stack_cap != 0:
+		if definition.statistic != PassiveDefinition.Statistic.DAMAGE:
+			errors.append("%s: el valor por acumulaciones solo vale para DAMAGE" % label)
+		if CombatCatalog.status_id(definition.stack_status) == 0:
+			errors.append("%s: el estado %s no existe" % [label, definition.stack_status])
+		if definition.stack_value <= 0.0 or definition.stack_cap < 1:
+			errors.append("%s: el valor por acumulaciones necesita valor y tope" % label)
+		elif definition.stack_value * float(definition.stack_cap) > cap + _EPSILON:
+			errors.append("%s: %.1f %% por acumulaciones supera el tope de %.0f %%" % [
+				label, definition.stack_value * float(definition.stack_cap) * 100.0, cap * 100.0])
+		if definition.value != 0.0:
+			errors.append("%s: con valor por acumulaciones, value es 0" % label)
+	if not definition.effect.is_empty() or definition.effect_kind != PassiveDefinition.EffectKind.STATUS \
+			or definition.effect_damage != 0:
 		errors.append("%s: un STAT no lleva efecto" % label)
 
 
@@ -140,9 +167,24 @@ static func _check_trigger(definition: PassiveDefinition, label: String, errors:
 		errors.append("%s: origen %d no válido" % [label, definition.source])
 	if definition.source == PassiveDefinition.Source.DAMAGE_TYPE and definition.damage_type_mask == 0:
 		errors.append("%s: DAMAGE_TYPE sin tipos de daño" % label)
-	var effect_id: int = CombatCatalog.status_id(definition.effect)
-	if effect_id == 0:
+	var damage_effect: bool = definition.effect_kind == PassiveDefinition.EffectKind.DAMAGE
+	if definition.effect_kind != PassiveDefinition.EffectKind.STATUS and not damage_effect:
+		errors.append("%s: tipo de efecto %d no válido" % [label, definition.effect_kind])
+	var effect_id: int = 0 if damage_effect else CombatCatalog.status_id(definition.effect)
+	if not damage_effect and effect_id == 0:
 		errors.append("%s: el efecto %s no existe" % [label, definition.effect])
+	if damage_effect:
+		if not definition.effect.is_empty():
+			errors.append("%s: un efecto de daño no lleva estado" % label)
+		if definition.effect_damage < 1 or definition.effect_damage > MAX_TRIGGER_DAMAGE:
+			errors.append("%s: el daño del efecto va de 1 a %d" % [label, MAX_TRIGGER_DAMAGE])
+		if definition.effect_target != PassiveDefinition.EffectTarget.TARGET:
+			errors.append("%s: el daño del efecto va al objetivo del evento" % label)
+		if definition.effect_magnitude >= 0.0 or definition.effect_duration_s >= 0.0 \
+				or definition.effect_stacks != 1:
+			errors.append("%s: un efecto de daño no lleva magnitud, duración ni acumulaciones" % label)
+	elif definition.effect_damage != 0:
+		errors.append("%s: effect_damage sin efecto de daño" % label)
 	var effect: StatusTicks = CombatCatalog.status(effect_id)
 	var magnitude: float = definition.effect_magnitude
 	if magnitude < 0.0 and effect != null:

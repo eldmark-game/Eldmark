@@ -20,6 +20,9 @@ extends RefCounted
 ## Applies a status: [code](target: Combatant, status_id: int, source_id: int, s: int, duration_ticks: int,
 ## applications: int, magnitude: float) -> bool[/code]. The director sets it to its [method StatusSystem.apply].
 var apply_status: Callable = Callable()
+## Deals flat damage: [code](target: Combatant, amount: int, damage_type: int, source_id: int, s: int) -> bool[/code].
+## The director sets it to its own; a trigger whose effect is damage counts as fired without it.
+var deal_damage: Callable = Callable()
 ## Every combatant of the zone, by net_id: [code]() -> Array[Combatant][/code] (for the effects in a radius).
 var combatants_of: Callable = Callable()
 
@@ -117,7 +120,7 @@ func stat(owner: Combatant, statistic: int, context: PassiveContext) -> float:
 		if not _accepts(passive, context):
 			continue
 		if PassiveRules.matches(passive, context):
-			total += passive.value
+			total += _value_of(passive, context)
 	return total
 
 
@@ -142,6 +145,7 @@ func context_of(owner: Combatant, subject: Combatant, s: int) -> PassiveContext:
 		context.range_m = owner.frozen.position.distance_to(subject.frozen.position)
 		for effect: StatusSystem.ActiveEffect in subject.effects:
 			context.target_status_ids.append(effect.status_id)
+			context.target_stacks[effect.status_id] = effect.stacks
 	return context
 
 
@@ -210,6 +214,13 @@ func control_scale(victim: Combatant, s: int) -> float:
 	return maxf(1.0 + stat(victim, PassiveDefinition.Statistic.CC_TAKEN, context_of(victim, null, s)), 0.0)
 
 
+## [code]1 + Σ KNOCKBACK_TAKEN[/code] of [param victim]: how far the knockback of a hit pushes it.
+func knockback_scale(victim: Combatant, s: int) -> float:
+	if victim == null or not _owners.has(victim.get_id()):
+		return 1.0
+	return maxf(1.0 + stat(victim, PassiveDefinition.Statistic.KNOCKBACK_TAKEN, context_of(victim, null, s)), 0.0)
+
+
 ## Fraction of the damage it deals that [param attacker] heals (Σ LIFESTEAL).
 func lifesteal_fraction(attacker: Combatant, s: int) -> float:
 	if attacker == null or not _owners.has(attacker.get_id()):
@@ -261,9 +272,9 @@ func healing_scale(healer_id: int, target: Combatant, s: int) -> float:
 
 
 ## How long the status [param status] applied by [param source_id] to [param target] lasts, starting from
-## [param duration] ticks: what the giver's STATUS_DURATION_GIVEN and the target's CC_TAKEN (a slow or a root)
-## add. Nothing changes when no passive touches it; when one does, a pulsing status keeps a whole number of
-## pulses.
+## [param duration] ticks: what the giver's STATUS_DURATION_GIVEN (a percentage and the seconds it adds flat)
+## and the target's CC_TAKEN (a slow or a root) add. Nothing changes when no passive touches it; when one does,
+## a pulsing status keeps a whole number of pulses.
 func status_duration(source_id: int, target: Combatant, status: StatusTicks, duration: int, s: int) -> int:
 	if status == null or duration <= 0 or _owners.is_empty():
 		return duration
@@ -273,6 +284,7 @@ func status_duration(source_id: int, target: Combatant, status: StatusTicks, dur
 		var context: PassiveContext = context_of(source, null if source == target else target, s)
 		context.status_id = status.id
 		result *= 1.0 + stat(source, PassiveDefinition.Statistic.STATUS_DURATION_GIVEN, context)
+		result += float(status_duration_add(source_id, target, status, s))
 	if target != null and _owners.has(target.get_id()) and status.is_movement():
 		result *= 1.0 + stat(target, PassiveDefinition.Statistic.CC_TAKEN, context_of(target, source, s))
 	var ticks: int = roundi(result)
@@ -282,6 +294,22 @@ func status_duration(source_id: int, target: Combatant, status: StatusTicks, dur
 		@warning_ignore("integer_division")
 		ticks = (ticks / status.pulse_ticks) * status.pulse_ticks
 	return maxi(ticks, 1)
+
+
+## Ticks that the passives of [param source_id] add, flat, to the duration of [param status] on [param target].
+func status_duration_add(source_id: int, target: Combatant, status: StatusTicks, s: int) -> int:
+	var source: Combatant = _combatants.get(source_id)
+	if source == null or status == null or not _owners.has(source_id):
+		return 0
+	var context: PassiveContext = context_of(source, null if source == target else target, s)
+	context.status_id = status.id
+	var total: int = 0
+	for passive: PassiveTicks in _owners[source_id]:
+		if passive.is_stat() and passive.statistic == PassiveDefinition.Statistic.STATUS_DURATION_GIVEN \
+				and passive.duration_add_ticks > 0 and _accepts(passive, context) \
+				and PassiveRules.matches(passive, context):
+			total += passive.duration_add_ticks
+	return total
 
 
 # --- Triggers -----------------------------------------------------------------------------------
@@ -326,9 +354,14 @@ func fire(event: int, owner: Combatant, s: int, subject: Combatant = null,
 		if ready.has(key) and s < int(ready[key]):
 			stats[&"triggers_on_cooldown"] += 1
 			continue
-		var applied: bool = not apply_status.is_valid()
+		var applied: bool = not apply_status.is_valid() and not deal_damage.is_valid()
+		var damage: bool = passive.effect_kind == PassiveDefinition.EffectKind.DAMAGE
 		for target: Combatant in targets:
-			if apply_status.is_valid() and bool(apply_status.call(target, passive.effect_status_id, owner.get_id(), s,
+			if damage:
+				if deal_damage.is_valid() and bool(deal_damage.call(target, passive.effect_damage,
+						passive.effect_damage_type, owner.get_id(), s)):
+					applied = true
+			elif apply_status.is_valid() and bool(apply_status.call(target, passive.effect_status_id, owner.get_id(), s,
 					passive.effect_duration_ticks, passive.effect_stacks, maxf(passive.effect_magnitude, 0.0))):
 				applied = true
 		if not applied:
@@ -391,6 +424,14 @@ static func _accepts(passive: PassiveTicks, context: PassiveContext) -> bool:
 			and passive.status_filter_id != 0 and passive.status_filter_id != context.status_id:
 		return false
 	return true
+
+
+# What [param passive] adds in [param context]: its value, or what the stacks of its status on the target give.
+static func _value_of(passive: PassiveTicks, context: PassiveContext) -> float:
+	if passive.stack_status_id == 0:
+		return passive.value
+	var stacks: int = int(context.target_stacks.get(passive.stack_status_id, 0))
+	return minf(float(stacks), float(passive.stack_cap)) * passive.stack_value
 
 
 static func _health_fraction(combatant: Combatant) -> float:

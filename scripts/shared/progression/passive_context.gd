@@ -19,6 +19,8 @@ var has_target: bool = false
 var target_health: float = 1.0
 ## Ids of the statuses the target carries.
 var target_status_ids: PackedInt32Array = PackedInt32Array()
+## Stacks of each status the target carries (status id -> stacks).
+var target_stacks: Dictionary[int, int] = {}
 ## The target is staggered, stunned or rooted.
 var target_controlled: bool = false
 ## Distance between the owner and the target (m).

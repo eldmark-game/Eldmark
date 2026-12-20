@@ -122,6 +122,11 @@ static func _convert(definition: PassiveDefinition, id: int) -> PassiveTicks:
 	ticks.projectile_only = definition.projectile_only
 	ticks.full_draw_only = definition.full_draw_only
 	ticks.status_filter_id = CombatCatalog.status_id(definition.status_filter)
+	ticks.duration_add_ticks = CombatCatalog.seconds_to_ticks(definition.duration_add_s) \
+			if definition.duration_add_s > 0.0 else 0
+	ticks.stack_status_id = CombatCatalog.status_id(definition.stack_status)
+	ticks.stack_value = definition.stack_value
+	ticks.stack_cap = definition.stack_cap
 	ticks.condition = definition.condition
 	ticks.threshold = definition.threshold
 	ticks.status_id = CombatCatalog.status_id(definition.status)
@@ -130,6 +135,9 @@ static func _convert(definition: PassiveDefinition, id: int) -> PassiveTicks:
 	ticks.icd_ticks = CombatCatalog.seconds_to_ticks(definition.icd_s)
 	ticks.icd_per_target = definition.icd_per_target
 	ticks.effect_status_id = CombatCatalog.status_id(definition.effect)
+	ticks.effect_kind = definition.effect_kind
+	ticks.effect_damage = definition.effect_damage
+	ticks.effect_damage_type = definition.effect_damage_type
 	ticks.effect_target = definition.effect_target
 	ticks.effect_magnitude = definition.effect_magnitude
 	ticks.effect_duration_ticks = CombatCatalog.seconds_to_ticks(definition.effect_duration_s) \

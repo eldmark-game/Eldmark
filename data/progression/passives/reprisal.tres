@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="PassiveDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/shared/progression/passive_definition.gd" id="1_passive"]
+
+[resource]
+script = ExtResource("1_passive")
+id = &"reprisal"
+kind = 1
+family = &"sword_shield"
+condition = 1
+event = 1
+icd_s = 6.0
+effect_kind = 1
+effect_damage = 30
+effect_damage_type = 2
+effect_target = 1

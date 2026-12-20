@@ -21,6 +21,13 @@ var projectile_only: bool = false
 var full_draw_only: bool = false
 ## Id of [member PassiveDefinition.status_filter] in the status catalog (0 = all).
 var status_filter_id: int = 0
+## Ticks added to the duration of the statuses it applies to (0 = none).
+var duration_add_ticks: int = 0
+## Id of [member PassiveDefinition.stack_status] in the status catalog (0 = none), what each stack gives and
+## how many stacks count at most.
+var stack_status_id: int = 0
+var stack_value: float = 0.0
+var stack_cap: int = 0
 ## [enum PassiveDefinition.Condition].
 var condition: int = PassiveDefinition.Condition.ALWAYS
 var threshold: float = 0.0
@@ -33,6 +40,10 @@ var icd_ticks: int = 0
 var icd_per_target: bool = false
 ## Id of [member PassiveDefinition.effect] in the status catalog (0 = none).
 var effect_status_id: int = 0
+## [enum PassiveDefinition.EffectKind]; with DAMAGE, what it deals and of which type.
+var effect_kind: int = PassiveDefinition.EffectKind.STATUS
+var effect_damage: int = 0
+var effect_damage_type: int = 0
 ## [enum PassiveDefinition.EffectTarget].
 var effect_target: int = PassiveDefinition.EffectTarget.SELF
 ## Below 0: the status's own magnitude.
