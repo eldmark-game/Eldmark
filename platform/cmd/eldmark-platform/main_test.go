@@ -69,20 +69,21 @@ func TestMigrateCommands(t *testing.T) {
 	}
 	code, stdout, stderr := runWith(t, env, "migrate", "up")
 	if code != exitOK || !strings.Contains(stdout, "Aplicada 0001_accounts") || !strings.Contains(stdout, "Aplicada 0006_privacy") ||
-		!strings.Contains(stdout, "Aplicada 0010_progress") || !strings.Contains(stdout, "Aplicada 0011_level_cap_60") {
+		!strings.Contains(stdout, "Aplicada 0010_progress") || !strings.Contains(stdout, "Aplicada 0011_level_cap_60") ||
+		!strings.Contains(stdout, "Aplicada 0013_masteries") {
 		t.Fatalf("up: %d\n%s%s", code, stdout, stderr)
 	}
 	if code, stdout, _ = runWith(t, env, "migrate", "up"); code != exitOK || !strings.Contains(stdout, "No hay migraciones pendientes") {
 		t.Fatalf("second up: %d %s", code, stdout)
 	}
 	code, stdout, _ = runWith(t, env, "migrate", "status")
-	if code != exitOK || strings.Count(stdout, "aplicada") != 9 || !strings.Contains(stdout, "UTC") {
+	if code != exitOK || strings.Count(stdout, "aplicada") != 10 || !strings.Contains(stdout, "UTC") {
 		t.Fatalf("status up to date: %d\n%s", code, stdout)
 	}
-	// 0012 is reversible: a down undoes it; 0011 is not, so the next one stops at it and undoes nothing.
-	if code, stdout, _ = runWith(t, env, "migrate", "down", "1"); code != exitOK ||
-		!strings.Contains(stdout, "Deshecha 0012_attributes") {
-		t.Fatalf("down 1: %d %q", code, stdout)
+	// 0013 and 0012 are reversible: down 2 undoes both; 0011 is not, so the next one stops at it and undoes nothing.
+	if code, stdout, _ = runWith(t, env, "migrate", "down", "2"); code != exitOK ||
+		!strings.Contains(stdout, "Deshecha 0013_masteries") || !strings.Contains(stdout, "Deshecha 0012_attributes") {
+		t.Fatalf("down 2: %d %q", code, stdout)
 	}
 	if code, _, stderr = runWith(t, env, "migrate", "down", "1"); code != exitError ||
 		!strings.Contains(stderr, "0011_level_cap_60 es irreversible") {

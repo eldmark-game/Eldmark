@@ -54,6 +54,14 @@ func (a *apply) write(ctx context.Context, tx pgx.Tx) (int64, error) {
 			return 0, err
 		}
 	}
+	// The mastery per weapon family (format 2): when the body carries the key, the character's rows become
+	// exactly the body's (delete the families it leaves out, insert or update the rest). Without the key
+	// (a retry from a zone that had not been updated yet), the stored rows are kept.
+	if sec.hasMasteries {
+		if err := a.writeMasteries(ctx, tx); err != nil {
+			return 0, err
+		}
+	}
 	seqs, err := a.writeWallets(ctx, tx)
 	if err != nil {
 		return 0, err
@@ -78,6 +86,26 @@ func (a *apply) write(ctx context.Context, tx pgx.Tx) (int64, error) {
 		}
 	}
 	return version, nil
+}
+
+// writeMasteries makes the character's character_masteries rows exactly the body's: it deletes the families
+// the body leaves out and inserts or updates the rest.
+func (a *apply) writeMasteries(ctx context.Context, tx pgx.Tx) error {
+	id := a.key.CharacterID
+	families := make([]string, 0, len(a.sec.masteries))
+	for _, m := range a.sec.masteries {
+		families = append(families, m.family)
+	}
+	if _, err := tx.Exec(ctx, `delete from character_masteries where character_id = $1
+		and not (family = any($2))`, id, families); err != nil {
+		return err
+	}
+	b := &pgx.Batch{}
+	for _, m := range a.sec.masteries {
+		b.Queue(`insert into character_masteries (character_id, family, xp) values ($1, $2, $3)
+			on conflict (character_id, family) do update set xp = excluded.xp`, id, m.family, m.xp)
+	}
+	return sendBatch(ctx, tx, b)
 }
 
 // writeWallets changes each balance that has entries by the sum of its deltas, with the guard

@@ -21,7 +21,7 @@ import (
 	"eldmark/platform/internal/config"
 )
 
-// InvalidSaveError is a save that does not pass S1-S7 or S9 (progression.md §13.3, advancement.md §13.4): the
+// InvalidSaveError is a save that does not pass S1-S7, S9 or S10 (progression.md §13.3, advancement.md §13.4): the
 // response is 400 invalid_save with fields.check and fields.detail. It is always returned as a pointer (errors.As
 // with *InvalidSaveError).
 type InvalidSaveError struct{ Check, Detail string }

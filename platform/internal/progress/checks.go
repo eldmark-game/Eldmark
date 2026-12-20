@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"sort"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -18,9 +19,9 @@ import (
 	"eldmark/platform/internal/zones"
 )
 
-// The save checks S2–S7 and S9 (progression.md §13.3 and advancement.md §13.4) over the already parsed section (S1,
-// section.go) and the character's state in the database, locked. They run in order and the first that fails gives
-// the check of the *persistence.InvalidSaveError; S8 (write.go) writes.
+// The save checks S2–S7, S9 and S10 (progression.md §13.3 and advancement.md §13.4) over the already parsed
+// section (S1, section.go) and the character's state in the database, locked. They run in order and the first that
+// fails gives the check of the *persistence.InvalidSaveError; S8 (write.go) writes.
 
 // Limits of S2, S5 and S7.
 const (
@@ -102,6 +103,7 @@ type state struct {
 	bagSlots       int64
 	wallets        map[int64]dbWallet
 	items          map[int64]dbItem
+	masteries      map[string]int64 // family → stored XP
 	blocks         []block
 }
 
@@ -129,8 +131,8 @@ type apply struct {
 	realmReverted map[int64]bool
 }
 
-// Apply implements persistence.ProgressStore: S1 (the section), S2–S7 and S9 (against the database, with
-// the character's state locked) and S8 (the write). A failure of S1–S7 or S9 is a
+// Apply implements persistence.ProgressStore: S1 (the section), S2–S7, S9 and S10 (against the database, with
+// the character's state locked) and S8 (the write). A failure of S1–S7, S9 or S10 is a
 // *persistence.InvalidSaveError and writes nothing; a database error in S8 is classified by the
 // caller (platform.md §7.3). It returns the new save_version.
 func (s *Store) Apply(ctx context.Context, tx pgx.Tx, key persistence.SaveKey, progress json.RawMessage) (int64, error) {
@@ -148,7 +150,7 @@ func (s *Store) Apply(ctx context.Context, tx pgx.Tx, key persistence.SaveKey, p
 		return 0, err
 	}
 	for _, check := range []func() error{a.checkLedger, a.checkItems, a.checkSnapshot, a.checkProgress,
-		a.checkTimers, a.checkAttributes} {
+		a.checkTimers, a.checkAttributes, a.checkMasteries} {
 		if err := check(); err != nil {
 			return 0, err
 		}
@@ -158,7 +160,7 @@ func (s *Store) Apply(ctx context.Context, tx pgx.Tx, key persistence.SaveKey, p
 
 // loadState reads and locks the character's state and the instance's id blocks.
 func (s *Store) loadState(ctx context.Context, tx pgx.Tx, key persistence.SaveKey) (*state, error) {
-	st := &state{wallets: map[int64]dbWallet{}, items: map[int64]dbItem{}}
+	st := &state{wallets: map[int64]dbWallet{}, items: map[int64]dbItem{}, masteries: map[string]int64{}}
 	var bagSlots int16
 	err := tx.QueryRow(ctx, `select c.account_id, p.starter_granted, p.xp_total, p.realm_points, p.played_seconds,
 			p.bag_slots
@@ -216,6 +218,24 @@ func (s *Store) loadState(ctx context.Context, tx pgx.Tx, key persistence.SaveKe
 			it.affixes = append(it.affixes, int64(a))
 		}
 		st.items[uid] = it
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	rows, err = tx.Query(ctx, `select family, xp from character_masteries where character_id = $1 order by family
+		for update`, key.CharacterID)
+	if err != nil {
+		return nil, err
+	}
+	for rows.Next() {
+		var family string
+		var xp int32
+		if err := rows.Scan(&family, &xp); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		st.masteries[family] = int64(xp)
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
@@ -767,6 +787,61 @@ func (a *apply) checkAttributes() error {
 		return checkError("S9", "el reparto suma %d puntos y el nivel %d da %d", sum, a.sec.level, limit)
 	}
 	return nil
+}
+
+// checkMasteries is S10 (INV-15, advancement.md §13.4): when the body carries masteries, every family has between
+// 0 and the total of the mastery curve of XP and its XP does not go below the stored one, unless the same body
+// carries a GM mastery_set or a REVERSAL operation: with one of them any decrease is allowed. A family with stored
+// XP that the body leaves out loses all of it (S8 deletes its row), so that too needs the exception. A body
+// without the masteries key leaves the stored rows alone.
+func (a *apply) checkMasteries() error {
+	if !a.sec.hasMasteries {
+		return nil
+	}
+	limit := a.s.rules.MasteryCurve.Total
+	downgrade := a.masteryDowngradeAllowed()
+	inBody := map[string]bool{}
+	for _, m := range a.sec.masteries {
+		if m.xp < 0 || m.xp > limit {
+			return checkError("S10", "la maestría %s tiene %d de XP (0–%d)", m.family, m.xp, limit)
+		}
+		if old, ok := a.db.masteries[m.family]; ok && m.xp < old && !downgrade {
+			return checkError("S10", "la maestría %s baja de %d a %d sin una GM mastery_set ni una REVERSAL",
+				m.family, old, m.xp)
+		}
+		inBody[m.family] = true
+	}
+	if !downgrade {
+		families := make([]string, 0, len(a.db.masteries))
+		for family := range a.db.masteries {
+			if !inBody[family] && a.db.masteries[family] > 0 {
+				families = append(families, family)
+			}
+		}
+		sort.Strings(families)
+		if len(families) > 0 {
+			return checkError("S10", "la maestría %s desaparece del cuerpo (tenía %d de XP) sin una GM mastery_set ni "+
+				"una REVERSAL", families[0], a.db.masteries[families[0]])
+		}
+	}
+	return nil
+}
+
+// masteryDowngradeAllowed says whether the body carries a REVERSAL or a GM whose command is mastery_set: with one
+// of them mastery XP may go down (S10, INV-15).
+func (a *apply) masteryDowngradeAllowed() bool {
+	kinds := a.s.rules.kinds
+	for _, o := range a.sec.ops {
+		switch int(o.kind) {
+		case kinds.reversal:
+			return true
+		case kinds.gm:
+			if d := a.gm[o.opID]; d != nil && d.command == "mastery_set" {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func containsInt(list []int, v int) bool {

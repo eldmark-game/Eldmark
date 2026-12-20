@@ -8,7 +8,8 @@
 // level curve ([Rules.LevelFor], [Rules.TotalTo]) and the object and template lookups
 // ([Rules.Item], [Rules.SelectableTemplate]). The two implementations give the same results with
 // the same data: the cases in tests/fixtures/progression/appearance_cases.json are read by
-// test_character_appearance.gd and by this package's tests.
+// test_character_appearance.gd and by this package's tests. Since PRG-18 it also reads mastery_curve
+// (advancement.md §6) for S10.
 //
 // From progression.md P7 come [Rules.ValidateCreate] (persistence.CreateValidator) and [Store]
 // (persistence.ProgressStore): the 0010_progress tables, the save with S1–S8 (checks.go and
@@ -21,6 +22,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"regexp"
 
 	"eldmark/platform/internal/jsonx"
@@ -73,6 +75,14 @@ type LevelCurve struct {
 	LevelCap                int     `json:"level_cap"`
 	XPToNext                []int64 `json:"xp_to_next"`
 	AttributePointsPerLevel int     `json:"attribute_points_per_level"`
+}
+
+// MasteryCurve is the mastery_curve section: the mastery XP from each level to the next and the total of the
+// curve (advancement.md §6).
+type MasteryCurve struct {
+	MaxLevel int     `json:"max_level"`
+	Total    int64   `json:"total"`
+	XPToNext []int64 `json:"xp_to_next"`
 }
 
 // Currency is a currency in the currencies section (progression.md §5.1).
@@ -166,15 +176,16 @@ type StarterTemplate struct {
 // Rules are the progression.md rules read from progression_rules.json. They are read-only: they
 // are safe to share between goroutines.
 type Rules struct {
-	Races      []Race // in catalog order: byte 0 of the appearance is the position + 1
-	Appearance Appearance
-	LevelCurve LevelCurve
-	Currencies []Currency
-	Reasons    Reasons
-	Containers Containers
-	Combat     Combat
-	Items      []Item            // in net id order (alphabetical)
-	Templates  []StarterTemplate // the EquipmentTemplate entries with selectable = true
+	Races        []Race // in catalog order: byte 0 of the appearance is the position + 1
+	Appearance   Appearance
+	LevelCurve   LevelCurve
+	MasteryCurve MasteryCurve
+	Currencies   []Currency
+	Reasons      Reasons
+	Containers   Containers
+	Combat       Combat
+	Items        []Item            // in net id order (alphabetical)
+	Templates    []StarterTemplate // the EquipmentTemplate entries with selectable = true
 
 	items     map[string]int // id → position in Items
 	templates map[string]int // id → position in Templates
@@ -241,6 +252,7 @@ func LoadRules(raw []byte) (*Rules, error) {
 		{"races", &r.Races}, {"appearance", &r.Appearance}, {"level_curve", &r.LevelCurve},
 		{"currencies", &r.Currencies}, {"reasons", &r.Reasons}, {"containers", &r.Containers},
 		{"combat", &r.Combat}, {"items", &r.Items}, {"starter_templates", &r.Templates},
+		{"mastery_curve", &r.MasteryCurve},
 	}
 	for _, s := range sections {
 		v, ok := top[s.key]
@@ -359,6 +371,29 @@ func (r *Rules) check() error {
 	}
 	if c.AttributePointsPerLevel < 0 {
 		fail("level_curve: attribute_points_per_level negativo")
+	}
+	m := r.MasteryCurve
+	if m.MaxLevel < 1 || len(m.XPToNext) != m.MaxLevel {
+		fail("mastery_curve: %d valores para max_level %d", len(m.XPToNext), m.MaxLevel)
+	}
+	var masteryTotal int64
+	tooBig := false
+	for i, xp := range m.XPToNext {
+		if xp <= 0 {
+			fail("mastery_curve: xp_to_next[%d] = %d no es mayor que 0", i, xp)
+			continue
+		}
+		if xp > math.MaxInt32 || masteryTotal > math.MaxInt32-xp {
+			tooBig = true
+			continue
+		}
+		masteryTotal += xp
+	}
+	switch {
+	case tooBig || m.Total < 1 || m.Total > math.MaxInt32:
+		fail("mastery_curve: total fuera de un entero de PostgreSQL (1–%d): %d", math.MaxInt32, m.Total)
+	case m.Total != masteryTotal:
+		fail("mastery_curve: total es %d y la suma de xp_to_next es %d", m.Total, masteryTotal)
 	}
 	if len(r.Currencies) == 0 {
 		fail("currencies: no hay ninguna moneda")

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"sort"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -63,6 +64,7 @@ type record struct {
 	Items             []recordItem     `json:"items"`
 	Level             int              `json:"level"`
 	Location          *recordPlace     `json:"location"`
+	Masteries         []recordMastery  `json:"masteries"`
 	PlayedSeconds     int64            `json:"played_seconds"`
 	ProgressFormat    int              `json:"progress_format"`
 	RaceID            string           `json:"race_id"`
@@ -81,6 +83,13 @@ type recordAttributes struct {
 	Foc int `json:"foc"`
 	Int int `json:"int"`
 	Str int `json:"str"`
+}
+
+// recordMastery is the mastery of a weapon family in the claim (advancement.md §13.1): the list goes sorted by
+// family, and a family with 0 XP is not listed.
+type recordMastery struct {
+	Family string `json:"family"`
+	XP     int64  `json:"xp"`
 }
 
 type recordPlace struct {
@@ -231,7 +240,29 @@ func (s *Store) loadRecord(ctx context.Context, q persistence.Querier, character
 		t.EndsAtUnix = endsAt.Unix()
 		return t, err
 	})
-	return rec, err
+	if err != nil {
+		return nil, err
+	}
+	rows, err = q.Query(ctx, `select family, xp from character_masteries where character_id = $1 order by family`,
+		characterID)
+	if err != nil {
+		return nil, err
+	}
+	rec.Masteries, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (recordMastery, error) {
+		var m recordMastery
+		var xp int32
+		err := row.Scan(&m.Family, &xp)
+		m.XP = int64(xp)
+		return m, err
+	})
+	if err != nil {
+		return nil, err
+	}
+	if rec.Masteries == nil {
+		rec.Masteries = []recordMastery{}
+	}
+	sort.Slice(rec.Masteries, func(i, j int) bool { return rec.Masteries[i].Family < rec.Masteries[j].Family })
+	return rec, nil
 }
 
 // Summaries implements persistence.ProgressStore: race, appearance, level, last zone and channel
@@ -268,11 +299,12 @@ func (s *Store) Summaries(ctx context.Context, q persistence.Querier, characterI
 }
 
 // Purge implements persistence.ProgressStore (progression.md §3.5): it deletes the progress state
-// (progress, balances, live and retired objects, timers) and leaves the append-only data, which
+// (progress, balances, live and retired objects, timers, masteries) and leaves the append-only data, which
 // stays with the characters tombstone until retention. The platform calls it with the lease and
 // the character's row locked (platform.md §11.2).
 func (s *Store) Purge(ctx context.Context, tx pgx.Tx, characterID int64) error {
-	for _, table := range []string{"character_timers", "item_instances", "character_wallets", "character_progress"} {
+	for _, table := range []string{"character_timers", "character_masteries", "item_instances", "character_wallets",
+		"character_progress"} {
 		if _, err := tx.Exec(ctx, "delete from "+table+" where character_id = $1", characterID); err != nil {
 			return err
 		}

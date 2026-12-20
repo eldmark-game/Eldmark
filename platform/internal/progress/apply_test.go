@@ -34,7 +34,7 @@ func TestApplyFixtures(t *testing.T) {
 			}
 		})
 	}
-	for _, check := range []string{"applied", "S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8", "S9"} {
+	for _, check := range []string{"applied", "S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8", "S9", "S10"} {
 		if checks[check] == 0 {
 			t.Errorf("no step expects %s", check)
 		}
@@ -613,5 +613,69 @@ func TestApplyAttributes(t *testing.T) {
 	}
 	if n := w.count(`select count(*) from character_progress where character_id = 42 and attr_str = 4 and attr_con = 4`); n != 1 {
 		t.Fatalf("the rejected saves changed the columns: %d", n)
+	}
+}
+
+// The mastery of the weapon families (INV-15, S10; advancement.md §13.4): what the zone saves comes back sorted by
+// family in the claim and in character_masteries, a format 2 body without masteries keeps the stored rows, and a GM
+// mastery_set lets the XP go down.
+func TestApplyMasteries(t *testing.T) {
+	c := loadCases(t)
+	claim := func(t *testing.T, w *world, want ...struct{ family, xp string }) {
+		t.Helper()
+		list, ok := w.load(42)["masteries"].([]any)
+		if !ok {
+			t.Fatal("the claim has no masteries")
+		}
+		if len(list) != len(want) {
+			t.Fatalf("masteries: %v, expected %v", list, want)
+		}
+		for i, entry := range list {
+			m := entry.(map[string]any)
+			if m["family"] != want[i].family || m["xp"].(json.Number).String() != want[i].xp {
+				t.Errorf("mastery %d: %v, expected %s=%s", i, m, want[i].family, want[i].xp)
+			}
+		}
+	}
+	both := []struct{ family, xp string }{{"bow", "1310"}, {"sword_shield", "5580"}}
+
+	// The two families in the body come back cleaned and sorted in the claim and in the table.
+	w := newWorld(t, c)
+	for i := 0; i < 2; i++ {
+		_, body := c.step(t, "valid_masteries", i)
+		if got, _ := w.apply(42, body); got != "applied" {
+			t.Fatalf("valid_masteries step %d: %s", i, got)
+		}
+	}
+	claim(t, w, both...)
+	if n := w.count(`select count(*) from character_masteries where character_id = 42 and ((family = 'bow' and xp = 1310)
+		or (family = 'sword_shield' and xp = 5580))`); n != 2 {
+		t.Fatalf("rows: %d", n)
+	}
+
+	// A format 2 body without the key is applied and leaves the stored rows untouched.
+	w = newWorld(t, c)
+	for i := 0; i < 3; i++ {
+		_, body := c.step(t, "valid_format_2_without_masteries_keeps_them", i)
+		if got, _ := w.apply(42, body); got != "applied" {
+			t.Fatalf("valid_format_2_without_masteries_keeps_them step %d: %s", i, got)
+		}
+	}
+	claim(t, w, both...)
+	if n := w.count(`select count(*) from character_masteries where character_id = 42`); n != 2 {
+		t.Fatalf("rows after a body without masteries: %d", n)
+	}
+
+	// A GM mastery_set in the body lets the bow's XP go down from 1310 to 100.
+	w = newWorld(t, c)
+	for i := 0; i < 3; i++ {
+		_, body := c.step(t, "valid_mastery_down_with_gm", i)
+		if got, _ := w.apply(42, body); got != "applied" {
+			t.Fatalf("valid_mastery_down_with_gm step %d: %s", i, got)
+		}
+	}
+	claim(t, w, struct{ family, xp string }{"bow", "100"})
+	if n := w.count(`select count(*) from character_masteries where character_id = 42 and family = 'bow' and xp = 100`); n != 1 {
+		t.Fatalf("rows: %d", n)
 	}
 }

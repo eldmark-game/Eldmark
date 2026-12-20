@@ -28,7 +28,7 @@ func TestCreateLoad(t *testing.T) {
 			"foc": json.Number("0"), "con": json.Number("0")},
 		"level": json.Number("1"), "xp_total": json.Number("0"), "realm_points": json.Number("0"),
 		"played_seconds": json.Number("0"), "bag_slots": json.Number("30"), "active_weapon_slot": json.Number("0"),
-		"health": nil, "location": nil, "items": []any{}, "timers": []any{},
+		"health": nil, "location": nil, "items": []any{}, "timers": []any{}, "masteries": []any{},
 		"wallets": []any{map[string]any{"currency": json.Number("1"), "balance": json.Number("0")},
 			map[string]any{"currency": json.Number("2"), "balance": json.Number("0")}}}
 	if !reflect.DeepEqual(fresh, want) {

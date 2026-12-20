@@ -174,6 +174,9 @@ func TestEmbeddedRules(t *testing.T) {
 	if r.Combat.HealthMax != 1000 {
 		t.Errorf("max health %d", r.Combat.HealthMax)
 	}
+	if m := r.MasteryCurve; m.MaxLevel != 20 || m.Total != 21110 || len(m.XPToNext) != 20 {
+		t.Errorf("mastery_curve: max_level %d, total %d, %d values", m.MaxLevel, m.Total, len(m.XPToNext))
+	}
 }
 
 // The objects from progression.md §2.4 and the selectable templates from abilities.md, as Godot exports them.
@@ -271,14 +274,42 @@ func TestLoadRulesRejectsBrokenFiles(t *testing.T) {
 		return v.(map[string]any)
 	}
 	cases := map[string][]byte{
-		"no es JSON":           []byte(`{`),
-		"sin races":            mutate(func(m map[string]any) { delete(m, "races") }),
-		"sin appearance":       mutate(func(m map[string]any) { delete(m, "appearance") }),
-		"sin level_curve":      mutate(func(m map[string]any) { delete(m, "level_curve") }),
-		"sin currencies":       mutate(func(m map[string]any) { delete(m, "currencies") }),
-		"sin reasons":          mutate(func(m map[string]any) { delete(m, "reasons") }),
-		"sin containers":       mutate(func(m map[string]any) { delete(m, "containers") }),
-		"sin combat":           mutate(func(m map[string]any) { delete(m, "combat") }),
+		"no es JSON":        []byte(`{`),
+		"sin races":         mutate(func(m map[string]any) { delete(m, "races") }),
+		"sin appearance":    mutate(func(m map[string]any) { delete(m, "appearance") }),
+		"sin level_curve":   mutate(func(m map[string]any) { delete(m, "level_curve") }),
+		"sin currencies":    mutate(func(m map[string]any) { delete(m, "currencies") }),
+		"sin reasons":       mutate(func(m map[string]any) { delete(m, "reasons") }),
+		"sin containers":    mutate(func(m map[string]any) { delete(m, "containers") }),
+		"sin combat":        mutate(func(m map[string]any) { delete(m, "combat") }),
+		"sin mastery_curve": mutate(func(m map[string]any) { delete(m, "mastery_curve") }),
+		"mastery_curve campo desconocido": mutate(func(m map[string]any) {
+			obj(m, "mastery_curve")["max_xp"] = 10
+		}),
+		"mastery_curve tipo que no casa": mutate(func(m map[string]any) {
+			obj(m, "mastery_curve")["max_level"] = "20"
+		}),
+		"mastery_curve max_level 0": mutate(func(m map[string]any) {
+			mc := obj(m, "mastery_curve")
+			mc["max_level"] = 0
+			mc["xp_to_next"] = []any{}
+			mc["total"] = 0
+		}),
+		"mastery_curve corta": mutate(func(m map[string]any) {
+			obj(m, "mastery_curve")["max_level"] = 21
+		}),
+		"mastery_curve con un 0": mutate(func(m map[string]any) {
+			obj(m, "mastery_curve")["xp_to_next"].([]any)[3] = 0
+		}),
+		"mastery_curve con total que no suma": mutate(func(m map[string]any) {
+			obj(m, "mastery_curve")["total"] = 21111
+		}),
+		"mastery_curve total fuera de int32": mutate(func(m map[string]any) {
+			mc := obj(m, "mastery_curve")
+			mc["max_level"] = 21
+			mc["xp_to_next"] = append(mc["xp_to_next"].([]any), 2147483648.0)
+			mc["total"] = 21110 + 2147483648
+		}),
 		"campo desconocido":    mutate(func(m map[string]any) { obj(m, "races", 0)["allows_no_mustache"] = true }),
 		"tipo que no casa":     mutate(func(m map[string]any) { obj(m, "races", 0)["realm"] = "vardheim" }),
 		"reino 4":              mutate(func(m map[string]any) { obj(m, "races", 2)["realm"] = 4 }),

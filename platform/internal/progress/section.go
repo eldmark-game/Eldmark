@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"regexp"
 	"sort"
 	"strings"
 
@@ -25,8 +26,12 @@ const (
 	LegacyFormatVersion = 1
 )
 
-// attributesKey is the key of the split of the attribute points (format 2; docs/advancement.md §13.1).
-const attributesKey = "attributes"
+// attributesKey and masteriesKey are the format 2 keys of the build (docs/advancement.md §13.1). attributes is
+// required in format 2; masteries is optional in a format 2 body (absent: the stored masteries are kept).
+const (
+	attributesKey = "attributes"
+	masteriesKey  = "masteries"
+)
 
 // maxChannel is the largest channel (last_channel smallint).
 const maxChannel = math.MaxInt16
@@ -47,6 +52,10 @@ var (
 	eventKeys = []string{"count_delta", "def_id", "reason", "uid"}
 	// attributeKeys are the five attributes of the split (AttributeRules.IDS), in alphabetical order.
 	attributeKeys = []string{"con", "dex", "foc", "int", "str"}
+	// masteryKeys are the keys of each entry of masteries (advancement.md §13.1).
+	masteryKeys = []string{"family", "xp"}
+	// familyPattern is the format of a weapon family id (ProgressRecord.TEXT_ID_PATTERN).
+	familyPattern = regexp.MustCompile(`^[a-z0-9_]{1,64}$`)
 	// Only in the claim (progression.md §3.4): in a save they are an S1 error.
 	readOnlyKeys         = map[string]bool{"race_id": true, "appearance": true, "starter_template_id": true}
 	readOnlyLocationKeys = map[string]bool{"saved_at_unix": true}
@@ -70,6 +79,16 @@ type section struct {
 	ops              []op
 	// attributes are the points spent in each attribute, in the order of attributeKeys (format 2 only).
 	attributes [5]int64
+	// masteries is the XP of each weapon family in the body (format 2 only, and optional there); hasMasteries
+	// distinguishes an absent key (the stored rows are kept) from an empty list (there are none).
+	masteries    []mastery
+	hasMasteries bool
+}
+
+// mastery is a weapon family's mastery in the body (advancement.md §13.1).
+type mastery struct {
+	family string
+	xp     int64
 }
 
 type location struct {
@@ -249,13 +268,14 @@ func (o object) list(key string) ([]json.RawMessage, error) {
 	return v, nil
 }
 
-// parseSection is S1 (progression.md §13.3): progress_format 2 (or 1, without attributes), known keys and none
-// read-only, ids as strings from 1 to 2^53 − 1 (seed and ref_id from 0), all other integers exact and
-// location.zone_id equal to zoneID (that of the instance that claimed). The ranges of each field
-// are checked by S2–S7 and S9; here only what has no other check (the channel and the coordinates, which
+// parseSection is S1 (progression.md §13.3): progress_format 2 (or 1, without attributes or masteries), known
+// keys and none read-only, ids as strings from 1 to 2^53 − 1 (seed and ref_id from 0), all other integers exact
+// and location.zone_id equal to zoneID (that of the instance that claimed). The ranges of each field
+// are checked by S2–S7, S9 and S10; here only what has no other check (the channel and the coordinates, which
 // the database would not accept) and that detail is an object that fits in jsonb.
 func parseSection(raw json.RawMessage, zoneID string) (*section, error) {
-	o, err := readObjectWithOptional(raw, "progress", sectionKeys, readOnlyKeys, []string{attributesKey})
+	o, err := readObjectWithOptional(raw, "progress", sectionKeys, readOnlyKeys,
+		[]string{attributesKey, masteriesKey})
 	if err != nil {
 		return nil, err
 	}
@@ -268,11 +288,14 @@ func parseSection(raw json.RawMessage, zoneID string) (*section, error) {
 			FormatVersion)
 	}
 	_, hasAttributes := o.fields[attributesKey]
+	_, hasMasteries := o.fields[masteriesKey]
 	switch {
 	case format == FormatVersion && !hasAttributes:
 		return nil, s1("progress.attributes", "falta en un cuerpo en formato %d", FormatVersion)
 	case format == LegacyFormatVersion && hasAttributes:
 		return nil, s1("progress.attributes", "no existe en un cuerpo en formato %d", LegacyFormatVersion)
+	case format == LegacyFormatVersion && hasMasteries:
+		return nil, s1("progress.masteries", "no existe en un cuerpo en formato %d", LegacyFormatVersion)
 	}
 	sec := &section{format: format}
 	for _, f := range []struct {
@@ -313,6 +336,12 @@ func parseSection(raw json.RawMessage, zoneID string) (*section, error) {
 			return nil, err
 		}
 	}
+	if hasMasteries {
+		sec.hasMasteries = true
+		if sec.masteries, err = parseMasteries(o.fields[masteriesKey]); err != nil {
+			return nil, err
+		}
+	}
 	return sec, nil
 }
 
@@ -330,6 +359,48 @@ func parseAttributes(raw json.RawMessage) ([5]int64, error) {
 		}
 	}
 	return out, nil
+}
+
+// parseMasteries reads the mastery per weapon family: a list of objects with exactly the keys family (a string
+// with the format of a family id) and xp (an exact integer), without a repeated family (S1); their range is S10.
+func parseMasteries(raw json.RawMessage) ([]mastery, error) {
+	var raws []json.RawMessage
+	if isNull(raw) || json.Unmarshal(raw, &raws) != nil {
+		return nil, s1("progress.masteries", "no es una lista")
+	}
+	out := make([]mastery, 0, len(raws))
+	seen := map[string]bool{}
+	for i, r := range raws {
+		path := fmt.Sprintf("progress.masteries[%d]", i)
+		m, err := parseMastery(r, path)
+		if err != nil {
+			return nil, err
+		}
+		if seen[m.family] {
+			return nil, s1(path+".family", "la familia %q está repetida", m.family)
+		}
+		seen[m.family] = true
+		out = append(out, m)
+	}
+	return out, nil
+}
+
+func parseMastery(raw json.RawMessage, path string) (mastery, error) {
+	o, err := readObject(raw, path, masteryKeys, nil)
+	if err != nil {
+		return mastery{}, err
+	}
+	var m mastery
+	if m.family, err = o.string("family"); err != nil {
+		return m, err
+	}
+	if !familyPattern.MatchString(m.family) {
+		return m, s1(path+".family", "no tiene el formato %s: %q", familyPattern, m.family)
+	}
+	if m.xp, err = o.int("xp"); err != nil {
+		return m, err
+	}
+	return m, nil
 }
 
 // parseList reads list key of o with parse, element by element.

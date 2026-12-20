@@ -23,13 +23,15 @@ func TestPurgeKeepsLedger(t *testing.T) {
 		w.apply(42, body)
 	}
 	w.exec(`insert into character_timers (character_id, key, ends_at) values (42, 'unstuck', now())`)
+	w.exec(`insert into character_masteries (character_id, family, xp) values (42, 'bow', 1310)`)
 	w.purgeAccount(7)
 	var purged bool
 	w.scalar(&purged, `select name is null and purged_at is not null from characters where character_id = 42`)
 	if !purged {
 		t.Fatal("the characters row is not a tombstone")
 	}
-	for _, table := range []string{"character_progress", "character_wallets", "item_instances", "character_timers"} {
+	for _, table := range []string{"character_progress", "character_wallets", "item_instances", "character_timers",
+		"character_masteries"} {
 		if n := w.count(`select count(*) from ` + table + ` where character_id = 42`); n != 0 {
 			t.Errorf("%s: %d rows remain", table, n)
 		}
