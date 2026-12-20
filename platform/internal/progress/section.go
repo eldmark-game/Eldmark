@@ -26,12 +26,13 @@ const (
 	LegacyFormatVersion = 1
 )
 
-// attributesKey, masteriesKey and loadoutsKey are the format 2 keys of the build (docs/advancement.md §13.1 and
-// docs/abilities.md §3.1). attributes is required in format 2; masteries and loadouts are optional in a format 2
-// body (absent: the stored rows are kept).
+// attributesKey, masteriesKey, talentsKey and loadoutsKey are the format 2 keys of the build (docs/advancement.md
+// §13.1 and docs/abilities.md §3.1). attributes is required in format 2; masteries, talents and loadouts are optional
+// in a format 2 body (absent: the stored rows are kept).
 const (
 	attributesKey = "attributes"
 	masteriesKey  = "masteries"
+	talentsKey    = "talents"
 	loadoutsKey   = "loadouts"
 )
 
@@ -58,6 +59,8 @@ var (
 	masteryKeys = []string{"family", "xp"}
 	// loadoutKeys are the keys of each entry of loadouts (abilities.md §3.1).
 	loadoutKeys = []string{"abilities", "family"}
+	// talentKeys are the keys of each entry of talents (advancement.md §13.1).
+	talentKeys = []string{"family", "nodes"}
 	// familyPattern is the format of a weapon family id (ProgressRecord.TEXT_ID_PATTERN).
 	familyPattern = regexp.MustCompile(`^[a-z0-9_]{1,64}$`)
 	// Only in the claim (progression.md §3.4): in a save they are an S1 error.
@@ -91,6 +94,10 @@ type section struct {
 	// there); hasLoadouts distinguishes an absent key (the stored rows are kept) from an empty list (there are none).
 	loadouts    []loadout
 	hasLoadouts bool
+	// talents are the nodes chosen in the talent tree of each weapon family in the body (format 2 only, and optional
+	// there); hasTalents distinguishes an absent key (the stored rows are kept) from an empty list (there are none).
+	talents    []talent
+	hasTalents bool
 }
 
 // mastery is a weapon family's mastery in the body (advancement.md §13.1).
@@ -103,6 +110,12 @@ type mastery struct {
 type loadout struct {
 	family    string
 	abilities []string
+}
+
+// talent is the nodes chosen in the talent tree of a weapon family in the body (advancement.md §13.1).
+type talent struct {
+	family string
+	nodes  []string
 }
 
 type location struct {
@@ -289,7 +302,7 @@ func (o object) list(key string) ([]json.RawMessage, error) {
 // the database would not accept) and that detail is an object that fits in jsonb.
 func parseSection(raw json.RawMessage, zoneID string) (*section, error) {
 	o, err := readObjectWithOptional(raw, "progress", sectionKeys, readOnlyKeys,
-		[]string{attributesKey, masteriesKey, loadoutsKey})
+		[]string{attributesKey, masteriesKey, talentsKey, loadoutsKey})
 	if err != nil {
 		return nil, err
 	}
@@ -303,6 +316,7 @@ func parseSection(raw json.RawMessage, zoneID string) (*section, error) {
 	}
 	_, hasAttributes := o.fields[attributesKey]
 	_, hasMasteries := o.fields[masteriesKey]
+	_, hasTalents := o.fields[talentsKey]
 	_, hasLoadouts := o.fields[loadoutsKey]
 	switch {
 	case format == FormatVersion && !hasAttributes:
@@ -311,6 +325,8 @@ func parseSection(raw json.RawMessage, zoneID string) (*section, error) {
 		return nil, s1("progress.attributes", "no existe en un cuerpo en formato %d", LegacyFormatVersion)
 	case format == LegacyFormatVersion && hasMasteries:
 		return nil, s1("progress.masteries", "no existe en un cuerpo en formato %d", LegacyFormatVersion)
+	case format == LegacyFormatVersion && hasTalents:
+		return nil, s1("progress.talents", "no existe en un cuerpo en formato %d", LegacyFormatVersion)
 	case format == LegacyFormatVersion && hasLoadouts:
 		return nil, s1("progress.loadouts", "no existe en un cuerpo en formato %d", LegacyFormatVersion)
 	}
@@ -362,6 +378,12 @@ func parseSection(raw json.RawMessage, zoneID string) (*section, error) {
 	if hasLoadouts {
 		sec.hasLoadouts = true
 		if sec.loadouts, err = parseLoadouts(o.fields[loadoutsKey]); err != nil {
+			return nil, err
+		}
+	}
+	if hasTalents {
+		sec.hasTalents = true
+		if sec.talents, err = parseTalents(o.fields[talentsKey]); err != nil {
 			return nil, err
 		}
 	}
@@ -480,6 +502,62 @@ func parseLoadout(raw json.RawMessage, path string) (loadout, error) {
 		l.abilities = append(l.abilities, ability)
 	}
 	return l, nil
+}
+
+// parseTalents reads the nodes chosen in the talent tree per weapon family: a list of objects with exactly the keys
+// family and nodes (a list of strings), the family and each node id with the format of an id, without a repeated
+// family (S1); whether the nodes exist in the tree and satisfy its gates and requirements is S10 (advancement.md
+// §7.3, INV-16).
+func parseTalents(raw json.RawMessage) ([]talent, error) {
+	var raws []json.RawMessage
+	if isNull(raw) || json.Unmarshal(raw, &raws) != nil {
+		return nil, s1("progress.talents", "no es una lista")
+	}
+	out := make([]talent, 0, len(raws))
+	seen := map[string]bool{}
+	for i, r := range raws {
+		path := fmt.Sprintf("progress.talents[%d]", i)
+		t, err := parseTalent(r, path)
+		if err != nil {
+			return nil, err
+		}
+		if seen[t.family] {
+			return nil, s1(path+".family", "la familia %q está repetida", t.family)
+		}
+		seen[t.family] = true
+		out = append(out, t)
+	}
+	return out, nil
+}
+
+func parseTalent(raw json.RawMessage, path string) (talent, error) {
+	o, err := readObject(raw, path, talentKeys, nil)
+	if err != nil {
+		return talent{}, err
+	}
+	var t talent
+	if t.family, err = o.string("family"); err != nil {
+		return t, err
+	}
+	if !familyPattern.MatchString(t.family) {
+		return t, s1(path+".family", "no tiene el formato %s: %q", familyPattern, t.family)
+	}
+	raws, err := o.list("nodes")
+	if err != nil {
+		return t, err
+	}
+	t.nodes = make([]string, 0, len(raws))
+	for i, r := range raws {
+		var node string
+		if isNull(r) || json.Unmarshal(r, &node) != nil {
+			return t, s1(fmt.Sprintf("%s.nodes[%d]", path, i), "no es una cadena")
+		}
+		if !familyPattern.MatchString(node) {
+			return t, s1(fmt.Sprintf("%s.nodes[%d]", path, i), "no tiene el formato %s: %q", familyPattern, node)
+		}
+		t.nodes = append(t.nodes, node)
+	}
+	return t, nil
 }
 
 // parseList reads list key of o with parse, element by element.

@@ -88,7 +88,7 @@ func TestEmbeddedMigrations(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []string{"0001_accounts", "0002_characters", "0003_zones", "0004_war", "0005_social", "0006_privacy",
-		"0010_progress", "0011_level_cap_60", "0012_attributes", "0013_masteries", "0014_loadouts"}
+		"0010_progress", "0011_level_cap_60", "0012_attributes", "0013_masteries", "0014_loadouts", "0015_talents"}
 	if len(ms) < len(want) {
 		t.Fatalf("missing migrations: %d", len(ms))
 	}
@@ -229,8 +229,66 @@ func TestMigrationsKeepTheRows(t *testing.T) {
 			}
 		}
 	}
-	if seeded < 9 {
-		t.Fatalf("there is a seed for 0001-0006, 0010, 0013 and 0014: %d", seeded)
+	if seeded < 10 {
+		t.Fatalf("there is a seed for 0001-0006, 0010, 0013, 0014 and 0015: %d", seeded)
+	}
+}
+
+// 0015 opens the ref_kind of the three respecs (7 attributes, 8 talents, 9 specialization; advancement.md §8.5) in
+// ledger_entries, and its down closes it again; 5 and 6 stay out.
+func TestTalentsMigrationOpensTheRespecRefKinds(t *testing.T) {
+	ctx := context.Background()
+	seeded := func(pool *pgxpool.Pool, version int) {
+		t.Helper()
+		for _, m := range runner(t, pool, migrate.FS()).Migrations() {
+			if m.Version > version {
+				break
+			}
+			if _, err := runner(t, pool, upTo(t, m.Version)).Up(ctx); err != nil {
+				t.Fatalf("up to %s: %v", m.ID(), err)
+			}
+			if seed, err := os.ReadFile(fmt.Sprintf("testdata/seed_%04d.sql", m.Version)); err == nil {
+				testdb.Exec(t, pool, string(seed))
+			}
+		}
+	}
+	// A PLAYER operation of Aneira with one entry of reason RESPEC (69) and the given ref_kind.
+	operation := func(pool *pgxpool.Pool) {
+		testdb.Exec(t, pool, `insert into economy_ops (op_id, kind, zone_id) values (1040, 1, 'vado_gris')`)
+		testdb.Exec(t, pool, `insert into op_participants (op_id, character_id)
+			select 1040, character_id from characters where name_key = 'aneira'`)
+	}
+	entry := func(pool *pgxpool.Pool, seq, kind int) error {
+		_, err := pool.Exec(ctx, `insert into ledger_entries (character_id, currency, seq, op_id, delta, balance_after,
+			reason, ref_kind, ref_id) select character_id, 1, $1, 1040, -1, 0, 69, $2, 12345 from characters
+			where name_key = 'aneira'`, seq, kind)
+		return err
+	}
+	up := testdb.NewEmpty(t)
+	seeded(up, 15)
+	operation(up)
+	for i, kind := range []int{7, 8, 9} {
+		if err := entry(up, 3+i, kind); err != nil {
+			t.Errorf("with 0015, ref_kind %d is accepted: %v", kind, err)
+		}
+	}
+	for i, kind := range []int{5, 6, 10} {
+		if err := entry(up, 6+i, kind); err == nil {
+			t.Errorf("ref_kind %d is accepted", kind)
+		}
+	}
+	// With entries of that kind 0015 does not go down (the ledger is append-only), so it is undone on a clean one.
+	if _, err := runner(t, up, migrate.FS()).Down(ctx, 1); err == nil {
+		t.Error("0015 goes down with respec entries in the ledger")
+	}
+	down := testdb.NewEmpty(t)
+	seeded(down, 15)
+	operation(down)
+	if _, err := runner(t, down, migrate.FS()).Down(ctx, 1); err != nil {
+		t.Fatalf("down 0015: %v", err)
+	}
+	if err := entry(down, 3, 8); err == nil {
+		t.Error("without 0015, ref_kind 8 is accepted")
 	}
 }
 

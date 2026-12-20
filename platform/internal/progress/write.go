@@ -71,6 +71,15 @@ func (a *apply) write(ctx context.Context, tx pgx.Tx) (int64, error) {
 			return 0, err
 		}
 	}
+	// The nodes of the talent tree of each weapon family (format 2): when the body carries the key, the character's
+	// rows become exactly the body's (delete the families it leaves out, insert or update the rest); a family with no
+	// nodes counts as no row. Without the key (a retry from a zone that had not been updated yet), the stored rows
+	// are kept.
+	if sec.hasTalents {
+		if err := a.writeTalents(ctx, tx); err != nil {
+			return 0, err
+		}
+	}
 	seqs, err := a.writeWallets(ctx, tx)
 	if err != nil {
 		return 0, err
@@ -140,6 +149,31 @@ func (a *apply) writeLoadouts(ctx context.Context, tx pgx.Tx) error {
 		b.Queue(`insert into character_loadouts (character_id, family, abilities) values ($1, $2, $3)
 			on conflict (character_id, family) do update set abilities = excluded.abilities`, id, l.family,
 			l.abilities)
+	}
+	return sendBatch(ctx, tx, b)
+}
+
+// writeTalents makes the character's character_talents rows exactly the body's: it deletes the families the body
+// leaves out (a family with no nodes counts as left out) and inserts or updates the rest, keeping the wire order.
+func (a *apply) writeTalents(ctx context.Context, tx pgx.Tx) error {
+	id := a.key.CharacterID
+	families := make([]string, 0, len(a.sec.talents))
+	for _, t := range a.sec.talents {
+		if len(t.nodes) > 0 {
+			families = append(families, t.family)
+		}
+	}
+	if _, err := tx.Exec(ctx, `delete from character_talents where character_id = $1
+		and not (family = any($2))`, id, families); err != nil {
+		return err
+	}
+	b := &pgx.Batch{}
+	for _, t := range a.sec.talents {
+		if len(t.nodes) == 0 {
+			continue
+		}
+		b.Queue(`insert into character_talents (character_id, family, nodes) values ($1, $2, $3)
+			on conflict (character_id, family) do update set nodes = excluded.nodes`, id, t.family, t.nodes)
 	}
 	return sendBatch(ctx, tx, b)
 }

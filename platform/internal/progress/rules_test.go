@@ -180,7 +180,8 @@ func TestEmbeddedRules(t *testing.T) {
 	}
 	wantFamilies := []progress.WeaponFamily{
 		{Family: "bow", Pool: []string{"bow_volley", "bow_slowing_shot", "bow_evasive_shot"}},
-		{Family: "sword_shield", Pool: []string{"shield_bash", "shield_rush", "shield_wall"}},
+		{Family: "sword_shield", Pool: []string{"shield_bash", "shield_rush", "shield_wall", "sword_challenge",
+			"sword_rending_thrust", "shield_bash_2", "sword_rending_thrust_2"}},
 	}
 	if len(r.WeaponFamilies) != len(wantFamilies) {
 		t.Fatalf("weapon_families: %+v, expected %+v", r.WeaponFamilies, wantFamilies)
@@ -189,6 +190,35 @@ func TestEmbeddedRules(t *testing.T) {
 		if r.WeaponFamilies[i].Family != w.Family || strings.Join(r.WeaponFamilies[i].Pool, ",") != strings.Join(w.Pool, ",") {
 			t.Errorf("weapon_families[%d]: %+v, expected %+v", i, r.WeaponFamilies[i], w)
 		}
+	}
+	g := r.TalentTrees.Gates
+	if g.MaxPoints != 20 || len(g.Points) != 6 || len(g.Levels) != 6 || g.Points[5] != 10 || g.Levels[5] != 25 ||
+		g.ResetCostPerLevel != 4 || g.ResetCostPerMastery != 10 || g.FreeResetMastery != 5 || g.FreeResetLevel != 15 {
+		t.Errorf("talent_trees.gates: %+v", g)
+	}
+	if len(r.TalentTrees.Trees) != 1 || r.TalentTrees.Trees[0].Family != "sword_shield" ||
+		len(r.TalentTrees.Trees[0].Nodes) != 30 {
+		t.Fatalf("talent_trees: %+v", r.TalentTrees.Trees)
+	}
+	byID := map[string]progress.TalentNode{}
+	for _, n := range r.TalentTrees.Trees[0].Nodes {
+		byID[n.ID] = n
+	}
+	if n := byID["ss_b0_solid_guard"]; n.Branch != 0 || n.Tier != 0 || n.Type != "P" || n.Requires != "" ||
+		strings.Join(n.Passives, ",") != "solid_guard" {
+		t.Errorf("ss_b0_solid_guard: %+v", n)
+	}
+	if n := byID["ss_b2_challenge"]; n.Branch != 0 || n.Tier != 2 || n.Type != "A" || n.Ability != "sword_challenge" {
+		t.Errorf("ss_b2_challenge: %+v", n)
+	}
+	if n := byID["ss_b2_challenge_fortified"]; n.Requires != "ss_b2_challenge" {
+		t.Errorf("ss_b2_challenge_fortified: %+v", n)
+	}
+	if n := byID["ss_b5_unbreakable"]; !n.Capstone || n.Tier != 5 || n.Branch != 0 {
+		t.Errorf("ss_b5_unbreakable: %+v", n)
+	}
+	if n := byID["ss_s5_thirst_for_steel"]; !n.Capstone || n.Tier != 5 || n.Branch != 1 {
+		t.Errorf("ss_s5_thirst_for_steel: %+v", n)
 	}
 }
 
@@ -419,6 +449,56 @@ func TestLoadRulesRejectsBrokenFiles(t *testing.T) {
 			obj(m, "starter_templates", 1)["weapons"] = []any{"potion_health"}
 		}),
 		"plantilla con un id que no vale": mutate(func(m map[string]any) { obj(m, "starter_templates", 0)["id"] = "Marksman" }),
+		"talent_trees campo desconocido":  mutate(func(m map[string]any) { obj(m, "talent_trees")["extra"] = 1 }),
+		"talent_trees tipo que no casa": mutate(func(m map[string]any) {
+			obj(m, "talent_trees", "gates")["max_points"] = "20"
+		}),
+		"talent_trees filas descuadradas": mutate(func(m map[string]any) {
+			g := obj(m, "talent_trees", "gates")
+			g["levels"] = g["levels"].([]any)[:5]
+		}),
+		"talent_trees points no crecientes": mutate(func(m map[string]any) {
+			obj(m, "talent_trees", "gates")["points"].([]any)[2] = 1
+		}),
+		"talent_trees max_points 0": mutate(func(m map[string]any) {
+			obj(m, "talent_trees", "gates")["max_points"] = 0
+		}),
+		"talent_trees nivel fuera del tope": mutate(func(m map[string]any) {
+			obj(m, "talent_trees", "gates")["levels"].([]any)[0] = 61
+		}),
+		"talent_trees coste negativo": mutate(func(m map[string]any) {
+			obj(m, "talent_trees", "gates")["reset_cost_per_level"] = -1
+		}),
+		"talent_trees familia con mayúsculas": mutate(func(m map[string]any) {
+			obj(m, "talent_trees", "trees", 0)["family"] = "Sword_Shield"
+		}),
+		"talent_trees familia repetida": mutate(func(m map[string]any) {
+			t := obj(m, "talent_trees")
+			trees := t["trees"].([]any)
+			t["trees"] = append(trees, trees[0])
+		}),
+		"talent_trees árbol vacío": mutate(func(m map[string]any) {
+			obj(m, "talent_trees", "trees", 0)["nodes"] = []any{}
+		}),
+		"talent_trees nodo repetido": mutate(func(m map[string]any) {
+			nodes := obj(m, "talent_trees", "trees", 0)["nodes"].([]any)
+			obj(m, "talent_trees", "trees", 0, "nodes", 1)["id"] = nodes[0].(map[string]any)["id"]
+		}),
+		"talent_trees nodo con id que no vale": mutate(func(m map[string]any) {
+			obj(m, "talent_trees", "trees", 0, "nodes", 0)["id"] = "SS B0"
+		}),
+		"talent_trees rama negativa": mutate(func(m map[string]any) {
+			obj(m, "talent_trees", "trees", 0, "nodes", 0)["branch"] = -1
+		}),
+		"talent_trees fila fuera de rango": mutate(func(m map[string]any) {
+			obj(m, "talent_trees", "trees", 0, "nodes", 0)["tier"] = 6
+		}),
+		"talent_trees requires que no existe": mutate(func(m map[string]any) {
+			obj(m, "talent_trees", "trees", 0, "nodes", 6)["requires"] = "no_existe"
+		}),
+		"talent_trees dos piedras angulares": mutate(func(m map[string]any) {
+			obj(m, "talent_trees", "trees", 0, "nodes", 0)["capstone"] = true
+		}),
 	}
 	for name, text := range cases {
 		_, err := progress.LoadRules(text)
@@ -438,5 +518,11 @@ func TestLoadRulesRejectsBrokenFiles(t *testing.T) {
 	}
 	if _, err := progress.LoadRules(mutate(func(map[string]any) {})); err != nil {
 		t.Errorf("the file passed through map[string]any is still valid: %v", err)
+	}
+	// talent_trees is optional: without it every family has no tree and the file is still valid.
+	if r, err := progress.LoadRules(mutate(func(m map[string]any) { delete(m, "talent_trees") })); err != nil {
+		t.Errorf("without talent_trees: %v", err)
+	} else if len(r.TalentTrees.Trees) != 0 {
+		t.Errorf("without talent_trees there are trees: %+v", r.TalentTrees)
 	}
 }

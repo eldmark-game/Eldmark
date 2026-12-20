@@ -17,7 +17,7 @@ func TestCheckLoadoutsRule(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(rules.WeaponFamilies) != 2 || len(rules.familyPools["sword_shield"]) != 3 {
+	if len(rules.WeaponFamilies) != 2 || len(rules.familyPools["sword_shield"]) != 7 {
 		t.Fatalf("weapon_families: %+v", rules.WeaponFamilies)
 	}
 	cases := []struct {

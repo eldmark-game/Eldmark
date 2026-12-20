@@ -29,7 +29,7 @@ func TestCreateLoad(t *testing.T) {
 		"level": json.Number("1"), "xp_total": json.Number("0"), "realm_points": json.Number("0"),
 		"played_seconds": json.Number("0"), "bag_slots": json.Number("30"), "active_weapon_slot": json.Number("0"),
 		"health": nil, "location": nil, "items": []any{}, "timers": []any{}, "masteries": []any{},
-		"loadouts": []any{},
+		"loadouts": []any{}, "talents": []any{},
 		"wallets": []any{map[string]any{"currency": json.Number("1"), "balance": json.Number("0")},
 			map[string]any{"currency": json.Number("2"), "balance": json.Number("0")}}}
 	if !reflect.DeepEqual(fresh, want) {
@@ -47,6 +47,10 @@ func TestCreateLoad(t *testing.T) {
 	delete(expected, "ops")
 	expected["race_id"], expected["appearance"], expected["starter_template_id"] = "race_vardheim", "AQAAAQEAAgE=", "squire"
 	expected["location"].(map[string]any)["saved_at_unix"] = json.Number(id(c.NowUnix))
+	// The claim always carries talents (the zone may still be writing bodies without the optional key).
+	if _, ok := expected["talents"]; !ok {
+		expected["talents"] = []any{}
+	}
 	for k, v := range expected {
 		if !sameJSON(t, saved[k], v) {
 			t.Errorf("%s: %v, expected %v", k, saved[k], v)

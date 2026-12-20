@@ -768,3 +768,155 @@ func TestApplyLoadouts(t *testing.T) {
 		t.Fatalf("rows with an empty abilities list: %d", n)
 	}
 }
+
+// The nodes chosen in the talent trees (INV-16, S10; advancement.md §7 and §13.4): what the zone saves comes back
+// in the claim with the nodes in wire order and in character_talents, a format 2 body without talents keeps the
+// stored rows, a family with no nodes counts as no row, and an invalid tree is S10 without touching the rows. It
+// builds its bodies from an existing fixture case so it passes whether or not save_cases.json carries talents.
+func TestApplyTalents(t *testing.T) {
+	c := loadCases(t)
+	type wantTalent struct {
+		family string
+		nodes  []string
+	}
+	claim := func(t *testing.T, w *world, want ...wantTalent) {
+		t.Helper()
+		list, ok := w.load(42)["talents"].([]any)
+		if !ok {
+			t.Fatal("the claim has no talents")
+		}
+		if len(list) != len(want) {
+			t.Fatalf("talents: %v, expected %v", list, want)
+		}
+		for i, entry := range list {
+			tt := entry.(map[string]any)
+			nodes, ok := tt["nodes"].([]any)
+			if !ok || tt["family"] != want[i].family || len(nodes) != len(want[i].nodes) {
+				t.Fatalf("talent %d: %v, expected %+v", i, tt, want[i])
+			}
+			for j, node := range nodes {
+				if node != want[i].nodes[j] {
+					t.Errorf("talent %d node %d: %v, expected %q", i, j, node, want[i].nodes[j])
+				}
+			}
+		}
+	}
+	body := func(t *testing.T, w *world, level int64, nodes []string) json.RawMessage {
+		t.Helper()
+		_, kit := c.step(t, "valid_kit_and_play", 0)
+		return edit(t, kit, func(m map[string]any) {
+			m["talents"] = []any{map[string]any{"family": "sword_shield", "nodes": nodes}}
+			// INV-16: at most the mastery level of the family (the whole curve: 20).
+			m["masteries"] = []any{map[string]any{"family": "sword_shield", "xp": json.Number("21110")}}
+			if level > 1 {
+				m["level"] = level
+				m["xp_total"] = w.rules.TotalTo(int(level))
+			}
+		})
+	}
+	nodes := []string{"ss_b0_bash_stun", "ss_b0_solid_guard", "ss_b1_rush_knockback"}
+
+	// The tree comes back as sent in the claim and in the table.
+	w := newWorld(t, c)
+	applied := body(t, w, 1, nodes)
+	if got, _ := w.apply(42, applied); got != "applied" {
+		t.Fatalf("valid talents: %s", got)
+	}
+	claim(t, w, wantTalent{"sword_shield", nodes})
+	if n := w.count(`select count(*) from character_talents where character_id = 42 and family = 'sword_shield'
+		and nodes = array['ss_b0_bash_stun', 'ss_b0_solid_guard', 'ss_b1_rush_knockback']`); n != 1 {
+		t.Fatalf("rows: %d", n)
+	}
+	idle := edit(t, applied, func(m map[string]any) { m["ops"] = []any{} })
+
+	// An invalid tree (closed row at level 1) is S10 and leaves the stored row untouched.
+	closed := edit(t, idle, func(m map[string]any) {
+		m["talents"] = []any{map[string]any{"family": "sword_shield", "nodes": []any{"ss_b2_challenge"}}}
+	})
+	if got, _ := w.apply(42, closed); got != "S10" {
+		t.Fatalf("closed row: %s", got)
+	}
+	claim(t, w, wantTalent{"sword_shield", nodes})
+
+	// A format 2 body without the key keeps the stored rows.
+	absent := edit(t, idle, func(m map[string]any) { delete(m, "talents") })
+	if got, _ := w.apply(42, absent); got != "applied" {
+		t.Fatalf("without talents: %s", got)
+	}
+	claim(t, w, wantTalent{"sword_shield", nodes})
+
+	// A body that leaves the family out removes its row; an empty nodes list is written as no row.
+	dropped := edit(t, idle, func(m map[string]any) { m["talents"] = []any{} })
+	if got, _ := w.apply(42, dropped); got != "applied" {
+		t.Fatalf("dropping the family: %s", got)
+	}
+	claim(t, w)
+	if n := w.count(`select count(*) from character_talents where character_id = 42`); n != 0 {
+		t.Fatalf("rows after dropping the family: %d", n)
+	}
+	empty := edit(t, idle, func(m map[string]any) {
+		m["talents"] = []any{map[string]any{"family": "sword_shield", "nodes": []any{}}}
+	})
+	if got, _ := w.apply(42, empty); got != "applied" {
+		t.Fatalf("empty nodes: %s", got)
+	}
+	claim(t, w)
+	if n := w.count(`select count(*) from character_talents where character_id = 42`); n != 0 {
+		t.Fatalf("rows with an empty nodes list: %d", n)
+	}
+
+	// A higher level opens rows 1 and 2 and the node that requires another.
+	w = newWorld(t, c)
+	tree := []string{"ss_b0_bash_stun", "ss_b0_solid_guard", "ss_b1_rush_knockback", "ss_b1_hardness",
+		"ss_b2_challenge", "ss_b2_challenge_fortified"}
+	if got, _ := w.apply(42, body(t, w, 25, tree)); got != "applied" {
+		t.Fatalf("level 25 tree: %s", got)
+	}
+	claim(t, w, wantTalent{"sword_shield", tree})
+	if n := w.count(`select count(*) from character_talents where character_id = 42 and family = 'sword_shield'
+		and cardinality(nodes) = 6`); n != 1 {
+		t.Fatalf("rows: %d", n)
+	}
+}
+
+// The charge for resetting a talent tree (advancement.md §8.5): a PLAYER operation with the RESPEC reason (69) and
+// ref_kind 8 (talents, with the family's fingerprint) passes S2 and S3, and so do the other two respecs (7 and 9);
+// a ref_kind outside the registry is S3.
+func TestApplyRespecEntry(t *testing.T) {
+	c := loadCases(t)
+	_, kit := c.step(t, "valid_kit_and_play", 0)
+	respec := func(refKind int64) map[string]any {
+		return map[string]any{"op_id": id(1101), "kind": 1, "actor_account_id": nil, "ref_op_id": nil, "note": nil,
+			"detail": map[string]any{}, "ledger": []any{map[string]any{"currency": 1, "delta": -130,
+				"balance_after": 20, "reason": 69, "ref_kind": refKind, "ref_id": "3021413298"}}, "items": []any{}}
+	}
+	// The kit, 150 gold from the console and then the respec that leaves 20.
+	tryRespec := func(t *testing.T, refKind int64) (string, *world) {
+		t.Helper()
+		w := newWorld(t, c)
+		if got, _ := w.apply(42, kit); got != "applied" {
+			t.Fatalf("kit: %s", got)
+		}
+		idle := edit(t, kit, func(m map[string]any) { m["ops"] = []any{} })
+		if got, _ := w.apply(42, withOps(t, idle, 150, gmOp(1100, w.clock.now().Unix(), 150, 150))); got != "applied" {
+			t.Fatalf("150 gold from the console: %s", got)
+		}
+		got, _ := w.apply(42, withOps(t, idle, 20, respec(refKind)))
+		return got, w
+	}
+	for _, kind := range []int64{7, 8, 9} {
+		got, w := tryRespec(t, kind)
+		if got != "applied" {
+			t.Fatalf("ref_kind %d: %s", kind, got)
+		}
+		if n := w.count(`select count(*) from ledger_entries where character_id = 42 and op_id = 1101 and reason = 69
+			and ref_kind = $1 and ref_id = 3021413298 and delta = -130 and balance_after = 20`, kind); n != 1 {
+			t.Fatalf("ref_kind %d: %d entries", kind, n)
+		}
+	}
+	for _, kind := range []int64{5, 6, 10} {
+		if got, _ := tryRespec(t, kind); got != "S3" {
+			t.Fatalf("ref_kind %d: %s, expected S3", kind, got)
+		}
+	}
+}

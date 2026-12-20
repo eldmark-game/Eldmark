@@ -39,8 +39,9 @@ const (
 	maxSeed = 1<<32 - 1
 	// maxCountDelta is the largest count_delta in absolute value (item_events.count_delta int).
 	maxCountDelta = 1<<31 - 1
-	// maxRefKind is the largest ref_kind of an entry (LedgerEntry.RefKind.OP).
-	maxRefKind = 4
+	// maxRefKind is the largest ref_kind of an entry (LedgerEntry.RefKind.SPECIALIZATION); which ones are valid is
+	// validRefKind.
+	maxRefKind = 9
 	// maxArgs and maxArgLen bound detail.args of a GM or a REVERSAL.
 	maxArgs   = 32
 	maxArgLen = 255
@@ -152,7 +153,7 @@ func (s *Store) Apply(ctx context.Context, tx pgx.Tx, key persistence.SaveKey, p
 		return 0, err
 	}
 	for _, check := range []func() error{a.checkLedger, a.checkItems, a.checkSnapshot, a.checkProgress,
-		a.checkTimers, a.checkAttributes, a.checkMasteries, a.checkLoadouts} {
+		a.checkTimers, a.checkAttributes, a.checkMasteries, a.checkLoadouts, a.checkTalents} {
 		if err := check(); err != nil {
 			return 0, err
 		}
@@ -539,8 +540,8 @@ func (a *apply) checkLedger() error {
 			case e.balanceAfter < 0 || e.balanceAfter > limit:
 				return checkError("S3", "la operación %d deja la moneda %d en %d (0–%d)", o.opID, e.currency,
 					e.balanceAfter, limit)
-			case e.refKind < 0 || e.refKind > maxRefKind:
-				return checkError("S3", "la operación %d: ref_kind fuera de rango (%d)", o.opID, e.refKind)
+			case e.refKind < 0 || e.refKind > maxRefKind || !validRefKind(e.refKind):
+				return checkError("S3", "la operación %d: ref_kind %d no es ninguno del registro", o.opID, e.refKind)
 			}
 			balances[e.currency] = e.balanceAfter
 		}
@@ -876,6 +877,100 @@ func (a *apply) checkLoadouts() error {
 		}
 	}
 	return nil
+}
+
+// checkTalents is S10 (INV-16, advancement.md §13.4): when the body carries talents, every family has a tree in
+// talent_trees and its nodes exist in it without repeats, at most the mastery level of the family (and max_points)
+// and at most one capstone; each node's row is open (the points of its branch in the rows under it and the
+// character's level) and, if it requires another node, that node is chosen too. The mastery level is the one of
+// the body's masteries for that family or, when the body leaves it out, of the stored row; a family with neither
+// is at level 0. Changing or dropping a family's tree is free out of combat: a family with stored rows that the
+// body leaves out simply loses them (S8 deletes its row), so there is no exception to allow it. A family with no
+// nodes is valid and written as no row. A body without the talents key leaves the stored rows alone.
+func (a *apply) checkTalents() error {
+	if !a.sec.hasTalents {
+		return nil
+	}
+	gates := a.s.rules.TalentTrees.Gates
+	level := a.sec.level
+	bodyMastery := map[string]int64{}
+	if a.sec.hasMasteries {
+		for _, m := range a.sec.masteries {
+			bodyMastery[m.family] = m.xp
+		}
+	}
+	for _, t := range a.sec.talents {
+		tree, ok := a.s.rules.talentTrees[t.family]
+		if !ok {
+			return checkError("S10", "la familia %q no tiene árbol en talent_trees", t.family)
+		}
+		limit := gates.MaxPoints
+		xp, known := bodyMastery[t.family]
+		if !known && a.db != nil {
+			xp, known = a.db.masteries[t.family]
+		}
+		if !known {
+			limit = 0
+		} else if mastery := a.s.rules.MasteryLevel(xp); mastery < limit {
+			limit = mastery
+		}
+		if len(t.nodes) > limit {
+			return checkError("S10", "el árbol de %s lleva %d nodos y caben %d", t.family, len(t.nodes), limit)
+		}
+		chosen := make(map[string]bool, len(t.nodes))
+		capstones := 0
+		for _, id := range t.nodes {
+			node, ok := tree[id]
+			if !ok {
+				return checkError("S10", "el nodo %q no existe en el árbol de %s", id, t.family)
+			}
+			if chosen[id] {
+				return checkError("S10", "el nodo %q está repetido en el árbol de %s", id, t.family)
+			}
+			chosen[id] = true
+			if node.Capstone {
+				capstones++
+			}
+		}
+		if capstones > 1 {
+			return checkError("S10", "el árbol de %s lleva %d piedras angulares y cabe 1", t.family, capstones)
+		}
+		for _, id := range t.nodes {
+			node := tree[id]
+			if node.Tier < 0 || node.Tier >= len(gates.Points) || node.Tier >= len(gates.Levels) {
+				return checkError("S10", "el nodo %s de %s tiene la fila %d fuera de rango", id, t.family, node.Tier)
+			}
+			points := 0
+			for _, other := range t.nodes {
+				if on := tree[other]; on.Branch == node.Branch && on.Tier < node.Tier {
+					points++
+				}
+			}
+			if points < gates.Points[node.Tier] {
+				return checkError("S10", "el nodo %s de %s: la fila %d pide %d puntos en la rama y hay %d", id, t.family,
+					node.Tier, gates.Points[node.Tier], points)
+			}
+			if level < int64(gates.Levels[node.Tier]) {
+				return checkError("S10", "el nodo %s de %s: la fila %d pide nivel %d y el personaje es %d", id, t.family,
+					node.Tier, gates.Levels[node.Tier], level)
+			}
+			if node.Requires != "" && !chosen[node.Requires] {
+				return checkError("S10", "el nodo %s de %s requiere el nodo %s", id, t.family, node.Requires)
+			}
+		}
+	}
+	return nil
+}
+
+// validRefKind says whether the ref_kind of a ledger entry is one of the registry's (progression.md §5.2 and
+// advancement.md §8.5): 0 none, 1 character, 2 NPC, 3 fortress, 4 operation, and the three respecs 7 attributes,
+// 8 talents and 9 specialization.
+func validRefKind(kind int64) bool {
+	switch kind {
+	case 0, 1, 2, 3, 4, 7, 8, 9:
+		return true
+	}
+	return false
 }
 
 func containsInt(list []int, v int) bool {

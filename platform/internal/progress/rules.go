@@ -92,6 +92,45 @@ type WeaponFamily struct {
 	Pool   []string `json:"pool"`
 }
 
+// TalentGates is the gates part of talent_trees (advancement.md §7.1 and §13.4): the points in a branch and the
+// level that open each row, the budget of a tree and the reset costs.
+type TalentGates struct {
+	Points              []int `json:"points"`
+	Levels              []int `json:"levels"`
+	MaxPoints           int   `json:"max_points"`
+	ResetCostPerLevel   int   `json:"reset_cost_per_level"`
+	ResetCostPerMastery int   `json:"reset_cost_per_mastery"`
+	FreeResetMastery    int   `json:"free_reset_mastery"`
+	FreeResetLevel      int   `json:"free_reset_level"`
+}
+
+// TalentNode is a node of a talent tree (advancement.md §7.1 and §13.4): its wire id, its branch and row, what it
+// requires, its kind, whether it is the capstone and the ids it names (the ability of an A or V node, the passives of
+// a P node).
+type TalentNode struct {
+	ID       string   `json:"id"`
+	Branch   int      `json:"branch"`
+	Tier     int      `json:"tier"`
+	Requires string   `json:"requires"`
+	Type     string   `json:"type"`
+	Capstone bool     `json:"capstone"`
+	Ability  string   `json:"ability"`
+	Passives []string `json:"passives"`
+}
+
+// TalentTree is the tree of a weapon family in talent_trees (advancement.md §7.1): its nodes in wire order.
+type TalentTree struct {
+	Family string       `json:"family"`
+	Nodes  []TalentNode `json:"nodes"`
+}
+
+// TalentTrees is the optional talent_trees section (advancement.md §7 and §13.4): the gates and the trees by family.
+// Without the section every family has no tree, so saves without talents keep working and a body with talents is S10.
+type TalentTrees struct {
+	Gates TalentGates  `json:"gates"`
+	Trees []TalentTree `json:"trees"`
+}
+
 // Currency is a currency in the currencies section (progression.md §5.1).
 type Currency struct {
 	Code int    `json:"code"`
@@ -194,10 +233,14 @@ type Rules struct {
 	Items          []Item            // in net id order (alphabetical)
 	Templates      []StarterTemplate // the EquipmentTemplate entries with selectable = true
 	WeaponFamilies []WeaponFamily    // in family order (alphabetical)
+	TalentTrees    TalentTrees       // empty when the section is absent
 
-	items       map[string]int             // id → position in Items
-	templates   map[string]int             // id → position in Templates
-	familyPools map[string]map[string]bool // family → pool of abilities (S10, INV-17)
+	items       map[string]int                   // id → position in Items
+	templates   map[string]int                   // id → position in Templates
+	familyPools map[string]map[string]bool       // family → pool of abilities (S10, INV-17)
+	talentTrees map[string]map[string]TalentNode // family → node id → node (S10, INV-16)
+
+	hasTalentTrees bool // whether progression_rules.json carried the optional talent_trees section
 
 	// What the store (P7) looks at, resolved by name in check: this way a reason or a type whose
 	// number changes in Godot changes here with the file.
@@ -213,9 +256,10 @@ type Rules struct {
 type opKinds struct{ player, gameplay, starterKit, gm, reversal, migration int }
 
 // kindReasonNames are the reasons of each operation type that S2 admits (progression.md §13.3,
-// the zone's EconomyOp.KIND_REASONS): PLAYER 64; GAMEPLAY 2–6, 8 and 65; STARTER_KIT 1; GM 7 and 66; REVERSAL 128.
+// the zone's EconomyOp.KIND_REASONS): PLAYER 64 and 69 (RESPEC); GAMEPLAY 2–6, 8 and 65; STARTER_KIT 1;
+// GM 7 and 66; REVERSAL 128.
 var kindReasonNames = map[string][]string{
-	"player":      {"player_destroy"},
+	"player":      {"player_destroy", "respec"},
 	"gameplay":    {"camp_refill", "pvp_kill", "pvp_assist", "objective", "npc_kill", "loot", "consume"},
 	"starter_kit": {"starter_kit"},
 	"gm":          {"gm_grant", "gm_remove"},
@@ -271,6 +315,13 @@ func LoadRules(raw []byte) (*Rules, error) {
 		if err := jsonx.DecodeBytes(v, s.dst); err != nil {
 			return nil, fmt.Errorf("progress: sección %q: %w", s.key, err)
 		}
+	}
+	// talent_trees is optional (PRG-19): an older file without it leaves every family without a tree.
+	if v, ok := top["talent_trees"]; ok {
+		if err := jsonx.DecodeBytes(v, &r.TalentTrees); err != nil {
+			return nil, fmt.Errorf("progress: sección %q: %w", "talent_trees", err)
+		}
+		r.hasTalentTrees = true
 	}
 	if err := r.check(); err != nil {
 		return nil, err
@@ -436,6 +487,7 @@ func (r *Rules) check() error {
 		fail("combat: health_max tiene que ser mayor que 0")
 	}
 	r.checkWeaponFamilies(fail)
+	r.checkTalentTrees(fail)
 	r.checkItems(fail)
 	r.resolveEconomy(fail)
 	return errors.Join(errs...)
@@ -471,6 +523,84 @@ func (r *Rules) checkWeaponFamilies(fail func(format string, args ...any)) {
 		}
 		if _, dup := r.familyPools[wf.Family]; !dup {
 			r.familyPools[wf.Family] = pool
+		}
+	}
+}
+
+// checkTalentTrees checks the optional talent_trees section (advancement.md §7.1 and §13.4, PRG-19) and fills in
+// the node lookups for S10 (INV-16). Absent, every family has no tree; present, the gates make sense, families are
+// unique, node ids are valid and unique per tree, branches are not negative, rows exist in the gates, requires point
+// to nodes of the same tree and each branch has at most one capstone (a tree has two: one per branch; that a
+// character takes at most one is S10's business).
+func (r *Rules) checkTalentTrees(fail func(format string, args ...any)) {
+	r.talentTrees = make(map[string]map[string]TalentNode)
+	if !r.hasTalentTrees {
+		return
+	}
+	g := r.TalentTrees.Gates
+	if len(g.Points) == 0 || len(g.Points) != len(g.Levels) {
+		fail("talent_trees: %d puntos y %d niveles para las filas", len(g.Points), len(g.Levels))
+	}
+	if g.MaxPoints < 1 {
+		fail("talent_trees: max_points tiene que ser mayor que 0")
+	}
+	for i, points := range g.Points {
+		if points < 0 || (i > 0 && points < g.Points[i-1]) {
+			fail("talent_trees: points[%d] = %d no es creciente o es negativo", i, points)
+		}
+	}
+	for i, level := range g.Levels {
+		if level < 1 || (r.LevelCurve.LevelCap > 0 && level > r.LevelCurve.LevelCap) {
+			fail("talent_trees: levels[%d] = %d fuera de 1–%d", i, level, r.LevelCurve.LevelCap)
+		}
+	}
+	if g.ResetCostPerLevel < 0 || g.ResetCostPerMastery < 0 || g.FreeResetMastery < 0 || g.FreeResetLevel < 0 {
+		fail("talent_trees: los costes de reinicio no pueden ser negativos")
+	}
+	for ti, tree := range r.TalentTrees.Trees {
+		if !idPattern.MatchString(tree.Family) {
+			fail("talent_trees.trees[%d]: el id de familia %q no tiene el formato %s", ti, tree.Family, idPattern)
+		}
+		if _, dup := r.talentTrees[tree.Family]; dup {
+			fail("talent_trees: la familia %q está repetida", tree.Family)
+		}
+		if len(tree.Nodes) == 0 {
+			fail("talent_trees: %s: el árbol no tiene nodos", tree.Family)
+		}
+		nodes := make(map[string]TalentNode, len(tree.Nodes))
+		for _, n := range tree.Nodes {
+			if !idPattern.MatchString(n.ID) {
+				fail("talent_trees: %s: el nodo %q no tiene el formato %s", tree.Family, n.ID, idPattern)
+			}
+			if _, dup := nodes[n.ID]; dup {
+				fail("talent_trees: %s: el nodo %q está repetido", tree.Family, n.ID)
+			}
+			if n.Branch < 0 {
+				fail("talent_trees: %s: el nodo %s tiene la rama %d negativa", tree.Family, n.ID, n.Branch)
+			}
+			if n.Tier < 0 || n.Tier >= len(g.Points) || n.Tier >= len(g.Levels) {
+				fail("talent_trees: %s: el nodo %s tiene la fila %d fuera de rango (0–%d)", tree.Family, n.ID, n.Tier,
+					len(g.Points)-1)
+			}
+			nodes[n.ID] = n
+		}
+		capstoneBranch := map[int]bool{}
+		for _, n := range tree.Nodes {
+			if n.Capstone {
+				if capstoneBranch[n.Branch] {
+					fail("talent_trees: %s: la rama %d tiene más de una piedra angular", tree.Family, n.Branch)
+				}
+				capstoneBranch[n.Branch] = true
+			}
+			if n.Requires != "" {
+				if _, ok := nodes[n.Requires]; !ok {
+					fail("talent_trees: %s: el nodo %s requiere %q, que no está en el árbol", tree.Family, n.ID,
+						n.Requires)
+				}
+			}
+		}
+		if _, dup := r.talentTrees[tree.Family]; !dup {
+			r.talentTrees[tree.Family] = nodes
 		}
 	}
 }
@@ -714,6 +844,21 @@ func (r *Rules) LevelFor(xpTotal int64) int {
 	for level < r.LevelCurve.LevelCap && level-1 < len(r.LevelCurve.XPToNext) {
 		total += r.LevelCurve.XPToNext[level-1]
 		if xpTotal < total {
+			break
+		}
+		level++
+	}
+	return level
+}
+
+// MasteryLevel is MasteryCurve.level_for (advancement.md §6, INV-15): the level of a weapon family whose XP is xp,
+// from 0 to MaxLevel.
+func (r *Rules) MasteryLevel(xp int64) int {
+	level := 0
+	var total int64
+	for level < r.MasteryCurve.MaxLevel && level < len(r.MasteryCurve.XPToNext) {
+		total += r.MasteryCurve.XPToNext[level]
+		if xp < total {
 			break
 		}
 		level++

@@ -72,6 +72,7 @@ type record struct {
 	RealmPoints       int64            `json:"realm_points"`
 	StarterGranted    bool             `json:"starter_granted"`
 	StarterTemplateID string           `json:"starter_template_id"`
+	Talents           []recordTalent   `json:"talents"`
 	Timers            []recordTimer    `json:"timers"`
 	Wallets           []recordWallet   `json:"wallets"`
 	XPTotal           int64            `json:"xp_total"`
@@ -98,6 +99,13 @@ type recordMastery struct {
 type recordLoadout struct {
 	Family    string   `json:"family"`
 	Abilities []string `json:"abilities"`
+}
+
+// recordTalent is the nodes chosen in the talent tree of a weapon family in the claim (advancement.md §13.1): the
+// list goes sorted by family, the nodes keep their wire order and a family with no row is not listed.
+type recordTalent struct {
+	Family string   `json:"family"`
+	Nodes  []string `json:"nodes"`
 }
 
 type recordPlace struct {
@@ -290,6 +298,26 @@ func (s *Store) loadRecord(ctx context.Context, q persistence.Querier, character
 		rec.Loadouts = []recordLoadout{}
 	}
 	sort.Slice(rec.Loadouts, func(i, j int) bool { return rec.Loadouts[i].Family < rec.Loadouts[j].Family })
+	rows, err = q.Query(ctx, `select family, nodes from character_talents where character_id = $1
+		order by family`, characterID)
+	if err != nil {
+		return nil, err
+	}
+	rec.Talents, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (recordTalent, error) {
+		var t recordTalent
+		err := row.Scan(&t.Family, &t.Nodes)
+		if t.Nodes == nil {
+			t.Nodes = []string{}
+		}
+		return t, err
+	})
+	if err != nil {
+		return nil, err
+	}
+	if rec.Talents == nil {
+		rec.Talents = []recordTalent{}
+	}
+	sort.Slice(rec.Talents, func(i, j int) bool { return rec.Talents[i].Family < rec.Talents[j].Family })
 	return rec, nil
 }
 
@@ -327,12 +355,12 @@ func (s *Store) Summaries(ctx context.Context, q persistence.Querier, characterI
 }
 
 // Purge implements persistence.ProgressStore (progression.md §3.5): it deletes the progress state
-// (progress, balances, live and retired objects, timers, masteries, loadouts) and leaves the append-only data, which
-// stays with the characters tombstone until retention. The platform calls it with the lease and
+// (progress, balances, live and retired objects, timers, masteries, loadouts, talents) and leaves the append-only
+// data, which stays with the characters tombstone until retention. The platform calls it with the lease and
 // the character's row locked (platform.md §11.2).
 func (s *Store) Purge(ctx context.Context, tx pgx.Tx, characterID int64) error {
-	for _, table := range []string{"character_timers", "character_loadouts", "character_masteries", "item_instances",
-		"character_wallets", "character_progress"} {
+	for _, table := range []string{"character_timers", "character_loadouts", "character_talents",
+		"character_masteries", "item_instances", "character_wallets", "character_progress"} {
 		if _, err := tx.Exec(ctx, "delete from "+table+" where character_id = $1", characterID); err != nil {
 			return err
 		}
