@@ -385,6 +385,12 @@ def area_habilidades(ctx):
         driver(ctx, "sc_habilidades.gd", "habilidades", name="Cronista")
 
 
+def area_talentos(ctx):
+    """UI-30 (PRG-19): the talent tree window after killing Hollows with the sword and shield, the points spent through it and the reset refused away from the Master of the Orders. Only with --steps talentos."""
+    with server(ctx, "talentos", bots=[]):
+        driver(ctx, "sc_talentos.gd", "talentos", name="Cronista", extra=["--loadout=marksman"])
+
+
 def area_nivel_video(ctx):
     """UI-71: a short video with sound (Movie Maker mixes the audio itself) of the own level up. Only with --steps nivel_video."""
     video = ctx.out / "video"
@@ -432,6 +438,8 @@ def area_interfaz(ctx):
         area_maestria(ctx)
     if "habilidades" in ctx.steps:
         area_habilidades(ctx)
+    if "talentos" in ctx.steps:
+        area_talentos(ctx)
     if "estados" in ctx.steps:
         # CMB-46: the new status effects on the HUD row (only with --steps estados).
         with server(ctx, "estados", bots=[]):
