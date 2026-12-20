@@ -865,17 +865,19 @@ removal without waiting for the timeout.
   6 ([abilities.md 5.1](abilities.md#51-inputs-and-cs-messages)), 13 `cooldowns_off`, 14
   `apply_status`, 15 `down` and 16 `refill` and, since version 7 ([progression.md](progression.md) §10), the
   progression GM ones, always on the player themself: 40 `item_give`, 41 `currency_add`, 42 `level_set` and 43
-  `xp_add`, and, since version 8, 44 `notice_test` (no data: a test NOTICE and a test system line for the bench). The data for 2 to 6 is defined by the server
+  `xp_add`, and, since version 8, 44 `notice_test` (no data: a test NOTICE and a test system line for the bench) and 45
+  `mastery_set` (`u16` weapon family and `u8` mastery level, PRG-18). The data for 2 to 6 is defined by the server
   ([combat.md 6](combat.md#6-protocol-tec-13-protocol_version--2)); `decode` only requires at most 64 B of
-  data. Those for 7 to 16 and 40 to 44 are validated by `decode`: 7, 8, 10, 15, 16 and 44, no data; 9, `u8` with the
+  data. Those for 7 to 16 and 40 to 45 are validated by `decode`: 7, 8, 10, 15, 16 and 44, no data; 9, `u8` with the
   realm (0 to 3); 11, `u8` with the factor (1 to 255); 12 and 13, `u8` (0 turns off, 1 turns on); 14, `u8
   status_id` (1 to 255) and `u16` ticks (0 = the duration from the data); v7: 40, `u16` item net id (from 1; whether
   it exists is checked by the server) and `u16` quantity (1 to 999); 41, `u8` currency (1 gold, 2 merits) and `s32` amount
-  (≠ 0; the `note` is "debug"); 42, `u8` level (1 to 60); 43, `u32` XP (1 to 10,000,000). A fixed id whose handler
+  (≠ 0; the `note` is "debug"); 42, `u8` level (1 to 60); 43, `u32` XP (1 to 10,000,000); 45, `u16` family and `u8` level
+  (0 to 20). A fixed id whose handler
   does not exist yet on the server is accepted without a warning and without effect (7 to 12 until F3 and F4 arrived; 13
   and 14 until H3a, 15 and 16 until H3c; 40 to 43 until progression.md P5d, which brings them). With `--platform`, the role that
-  each one requires is from progression.md §10 and platform.md §9.1: `admin` for 5, 13, 16 and 40 to 43 (they create or
-  keep value for the character itself or skip its equipment), `gm` for the rest; 16 and 40 to 43 then create
+  each one requires is from progression.md §10 and platform.md §9.1: `admin` for 5, 13, 16, 40 to 43 and 45 (they create or
+  keep value for the character itself or skip its equipment), `gm` for the rest; 16, 40 to 43 and 45 then create
   a GM operation with `note` "debug" and a critical save. `NetProtocol.DEBUG_COMMAND_IDS` is the
   name → id table with which the server's command registry checks that every network command
   has its id. `announce`, `kick` and `shutdown` have no id: they are console commands and, with the platform, of `/gm`

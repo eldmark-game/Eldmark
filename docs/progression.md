@@ -1020,7 +1020,7 @@ panel (SOC-37, phase 8).
 | `level_set` | character level | Level and `xp_total = curve.total_to(level)` | gm | 42: `u8 level` (1–40) |
 | `xp_add` | character quantity | As one more source | gm | 43: `u32 amount` (1–10 000 000) |
 | `item_take` | character uid [quantity] | Destroys (GM_REMOVE) | gm | — |
-| `mastery_set` | character weapon level | Reserved: "No disponible hasta la fase 6" (not available until phase 6) | gm | — |
+| `mastery_set` | character weapon level reason… | Mastery XP of the family = `mastery_curve.total_to(level)`; the owner gets its MASTERY_UPDATE at once and the talents the new level no longer allows are dropped from the record (INV-16) | gm, admin | 45: `u16 family`, `u8 level` (0–20); `note` = "debug" |
 | `inv_show` | character | Bag and equipment with uid, quantity and bound | gm | — |
 | `ledger_show` | character [n = 20] | Last n entries: the unconfirmed journal and, with platform, `GET /internal/v1/characters/{id}/ledger` | gm | — |
 | `op_show` | op_id | Entries and events of an operation (`GET /internal/v1/ops/{op_id}`) | gm | — |
