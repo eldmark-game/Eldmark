@@ -25,7 +25,7 @@ const SCREENS: Array[StringName] = [
 	# The session flow (UI-06, MUN-41): the game menu offline and online (with the stuck command channeling), the loading
 	# screen in its loading phase, and the connection notice, lost and leaving in combat.
 	&"game_menu", &"game_menu_online", &"loading_screen", &"connection_notice", &"connection_notice_leaving",
-	&"progress_hud", &"battle_report",
+	&"progress_hud", &"battle_report", &"talent_window",
 ]
 
 ## Screens that have their Spanish snapshot but are not migrated yet: only the snapshot test runs on them. An
@@ -95,6 +95,8 @@ func _build(id: StringName) -> Node:
 		return _build_session_screen(id)
 	if id == &"progress_hud" or id == &"battle_report":
 		return _build_progress(id)
+	if id == &"talent_window":
+		return _build_talent_window()
 	var confirm: UIConfirmDialog = UIConfirmDialog.new()
 	tree.root.add_child(confirm)
 	_nodes.append(confirm)
@@ -250,6 +252,29 @@ func _build_progress(id: StringName) -> Node:
 func _snapshot(id: StringName) -> PackedStringArray:
 	var root: Node = _build(id)
 	return L10nScreenProbe.collect(root)
+
+
+# The talent tree window (UI-30): the sword and shield's tree with two nodes taken, a mastery level of 3 and a
+# character of level 20.
+func _build_talent_window() -> Node:
+	var progress := ClientProgress.new()
+	var curve: LevelCurve = LevelCurve.shared()
+	progress.on_progress(ProgressMessages.ProgressUpdate.make(curve, 20, curve.total_to(20), 0,
+			ProgressMessages.XpSource.STATE, 0))
+	var talent_tree: TalentTree = TalentCatalog.tree(&"sword_shield")
+	progress.on_mastery_update(ProgressMessages.MasteryUpdate.make(CombatCatalog.family_id(&"sword_shield"),
+			MasteryCurve.shared().total_to(3), 0))
+	var state := ProgressMessages.BuildState.new()
+	state.level = 20
+	state.talents_1 = talent_tree.mask_of([&"ss_b0_bash_stun", &"ss_b0_solid_guard"])
+	progress.on_build_state(state)
+	var window := TalentWindow.new()
+	tree.root.add_child(window)
+	_nodes.append(window)
+	window.bind(progress)
+	window.set_weapons(CombatCatalog.weapon_id(&"sword_shield"), 0)
+	window.open()
+	return window
 
 
 func _golden_path(id: StringName) -> String:

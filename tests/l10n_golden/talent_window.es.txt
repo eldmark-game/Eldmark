@@ -1,0 +1,38 @@
+label	Talentos
+button	✕
+label	Espada y escudo
+label	Puntos: 2 / 3
+label	Baluarte
+button	Golpe de escudo
+button	Guardia sólida
+button	Embestida
+button	Dureza
+button	Represión
+button	Desafío
+button	Desafío
+button	Firmeza
+button	Muro de escudos
+button	Represalia
+button	Pies firmes
+button	Golpe rápido
+button	Bastión
+button	Desafío
+button	Irrompible
+label	Acero
+button	Tajo final
+button	Filo agudo
+button	Golpe de escudo
+button	Castigo
+button	Por la espalda
+button	Estocada desgarradora
+button	Estocada desgarradora
+button	Hemorragia
+button	Embestida
+button	Impulso
+button	Ejecución
+button	Golpe pesado
+button	Despiadado
+button	Estocada rápida
+button	Sed de acero
+button	Reiniciar árbol
+label	Reiniciar es gratis. Solo en el Maestro de las Órdenes.

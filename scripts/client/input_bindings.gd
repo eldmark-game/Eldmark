@@ -70,6 +70,8 @@ static func ensure_defaults() -> void:
 	# Inventory and character window (docs/progression.md §11.1, UI-26).
 	_ensure_key(&"open_inventory", KEY_I)
 	_ensure_key(&"open_character", KEY_C)
+	# Talent tree window (docs/advancement.md §7.1, UI-30).
+	_ensure_key(&"open_abilities", KEY_K)
 	# Space is jump: it does not press the button that has focus.
 	_erase_key(&"ui_accept", KEY_SPACE)
 

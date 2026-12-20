@@ -81,6 +81,7 @@ const NET_HINTS_EXTRA: Array[Dictionary] = [
 	{"action": &"social_menu", "text": "Jugador"},
 	{"action": &"open_inventory", "text": "Inventario"},
 	{"action": &"open_character", "text": "Personaje"},
+	{"action": &"open_abilities", "text": "Talentos"},
 ]
 ## Margin (px) of the inventory and character windows from the screen edge.
 const INVENTORY_WINDOW_MARGIN: int = 48
@@ -125,6 +126,7 @@ var _downed_notice: DownedNotice = null
 # Phase 5: inventory and character windows and their dialogs (null in the sandbox).
 var _inventory_window: InventoryWindow = null
 var _character_window: CharacterWindow = null
+var _talent_window: TalentWindow = null
 var _split_dialog: SplitDialog = null
 var _destroy_dialog: UIConfirmDialog = null
 
@@ -265,6 +267,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif InputMap.has_action(&"open_character") and event.is_action_pressed(&"open_character"):
 		if toggle_character_window():
 			get_viewport().set_input_as_handled()
+	elif InputMap.has_action(&"open_abilities") and event.is_action_pressed(&"open_abilities"):
+		if toggle_talent_window():
+			get_viewport().set_input_as_handled()
 
 
 ## Shows or hides the controls help line (F1) and remembers it in the Interface settings
@@ -397,6 +402,11 @@ func get_character_window() -> CharacterWindow:
 	return _character_window
 
 
+## Talent tree window, K (null offline).
+func get_talent_window() -> TalentWindow:
+	return _talent_window
+
+
 ## Dialog to split a stack (null offline).
 func get_split_dialog() -> SplitDialog:
 	return _split_dialog
@@ -421,6 +431,14 @@ func toggle_character_window() -> bool:
 	if not _can_toggle_inventory_windows():
 		return false
 	_character_window.toggle()
+	return true
+
+
+## Opens or closes the talent tree window (the same conditions as [method toggle_inventory_window]).
+func toggle_talent_window() -> bool:
+	if not _can_toggle_inventory_windows():
+		return false
+	_talent_window.toggle()
 	return true
 
 
@@ -636,10 +654,10 @@ func _setup_progress() -> void:
 
 # --- Inventory and character (phase 5) ----------------------------------------------------------
 
-# Creates (again, if there already was one) the inventory and character windows and their dialogs, below the death
-# screen (the dialogs above the windows), linked to the inventory, the progress and the camera.
+# Creates (again, if there already was one) the inventory, character and talent windows and their dialogs, below the
+# death screen (the dialogs above the windows), linked to the inventory, the progress and the camera.
 func _setup_inventory() -> void:
-	for node: Node in [_inventory_window, _character_window, _split_dialog, _destroy_dialog]:
+	for node: Node in [_inventory_window, _character_window, _talent_window, _split_dialog, _destroy_dialog]:
 		if is_instance_valid(node):
 			remove_child(node)
 			node.free()
@@ -648,6 +666,8 @@ func _setup_inventory() -> void:
 	_add_below_death(_character_window)
 	_character_window.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT, Control.PRESET_MODE_MINSIZE,
 			INVENTORY_WINDOW_MARGIN)
+	_talent_window = TalentWindow.new()
+	_add_below_death(_talent_window)
 	_inventory_window = InventoryWindow.new()
 	_inventory_window.centered = false
 	_add_below_death(_inventory_window)
@@ -663,14 +683,16 @@ func _setup_inventory() -> void:
 		item.grow_vertical = Control.GROW_DIRECTION_BOTH
 	_inventory_window.bind_camera(_camera_rig)
 	_character_window.bind_camera(_camera_rig)
+	_talent_window.bind_camera(_camera_rig)
 	_split_dialog.bind_camera(_camera_rig)
 	_destroy_dialog.bind_camera(_camera_rig)
-	for window: Node in [_inventory_window, _character_window, _split_dialog, _destroy_dialog]:
+	for window: Node in [_inventory_window, _character_window, _talent_window, _split_dialog, _destroy_dialog]:
 		_register_window(window, UIRoot.POLICY_WINDOW)
 	var inventory: ClientInventory = _client.get_inventory()
 	_inventory_window.bind(inventory, _client.get_progress(), _split_dialog, _destroy_dialog)
 	_character_window.bind(inventory, _client.get_progress(), _inventory_window)
 	_character_window.bind_client(_client)
+	_talent_window.bind(_client.get_progress(), _client)
 	var config: ClientConfig = _client.get_config()
 	_character_window.set_identity(config.display_name if config != null else "",
 			config.realm if config != null else NetProtocol.Realm.NONE, _client.get_own_appearance())
@@ -684,7 +706,8 @@ func _add_below_death(control: Control) -> void:
 
 
 func _can_toggle_inventory_windows() -> bool:
-	if not is_instance_valid(_inventory_window) or not is_instance_valid(_character_window) or _death.is_open():
+	if not is_instance_valid(_inventory_window) or not is_instance_valid(_character_window) \
+			or not is_instance_valid(_talent_window) or _death.is_open():
 		return false
 	# Not over the game menu, which is modal.
 	var ui: UIRoot = UIRoot.find(self)
@@ -694,10 +717,14 @@ func _can_toggle_inventory_windows() -> bool:
 
 
 # With the character window open, its figure carries the weapons from the character's state (those of the LOADOUT and the
-# weapon swap, not those of the inventory's optimistic view).
+# weapon swap, not those of the inventory's optimistic view); with the talent window open, its trees do the same.
 func _update_inventory_windows() -> void:
-	if is_instance_valid(_character_window) and _character_window.is_open() and is_instance_valid(_character):
+	if not is_instance_valid(_character):
+		return
+	if is_instance_valid(_character_window) and _character_window.is_open():
 		_character_window.set_weapons(_character.combat.weapon_id, _character.combat.alt_weapon_id)
+	if is_instance_valid(_talent_window) and _talent_window.is_open():
+		_talent_window.set_weapons(_character.combat.weapon_id, _character.combat.alt_weapon_id)
 
 
 # An inventory request that was not sent or that the server rejected: its notice, in the chat.

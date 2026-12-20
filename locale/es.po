@@ -342,6 +342,291 @@ msgctxt "npc_title"
 msgid "Pack Alpha"
 msgstr "Alfa de la manada"
 
+#: data/progression/talents/sword_shield.tres
+msgctxt "talent"
+msgid "Bastion"
+msgstr "Bastión"
+
+#: data/progression/talents/sword_shield.tres
+msgctxt "talent"
+msgid "Challenge"
+msgstr "Desafío"
+
+#: data/progression/talents/sword_shield.tres
+msgctxt "talent"
+msgid "Final Slash"
+msgstr "Tajo final"
+
+#: data/progression/talents/sword_shield.tres
+msgctxt "talent"
+msgid "Finisher"
+msgstr "Ejecución"
+
+#: data/progression/talents/sword_shield.tres
+msgctxt "talent"
+msgid "Firm Footing"
+msgstr "Pies firmes"
+
+#: data/progression/talents/sword_shield.tres
+msgctxt "talent"
+msgid "Firmness"
+msgstr "Firmeza"
+
+#: data/progression/talents/sword_shield.tres
+msgctxt "talent"
+msgid "From Behind"
+msgstr "Por la espalda"
+
+#: data/progression/talents/sword_shield.tres
+msgctxt "talent"
+msgid "Haemorrhage"
+msgstr "Hemorragia"
+
+#: data/progression/talents/sword_shield.tres
+msgctxt "talent"
+msgid "Hardness"
+msgstr "Dureza"
+
+#: data/progression/talents/sword_shield.tres
+msgctxt "talent"
+msgid "Heavy"
+msgstr "Golpe pesado"
+
+#: data/progression/talents/sword_shield.tres
+msgctxt "talent"
+msgid "Momentum"
+msgstr "Impulso"
+
+#: data/progression/talents/sword_shield.tres
+msgctxt "talent"
+msgid "Punish"
+msgstr "Castigo"
+
+#: data/progression/talents/sword_shield.tres
+msgctxt "talent"
+msgid "Quick Bash"
+msgstr "Golpe rápido"
+
+#: data/progression/talents/sword_shield.tres
+msgctxt "talent"
+msgid "Quick Thrust"
+msgstr "Estocada rápida"
+
+#: data/progression/talents/sword_shield.tres
+msgctxt "talent"
+msgid "Rending Thrust"
+msgstr "Estocada desgarradora"
+
+#: data/progression/talents/sword_shield.tres
+msgctxt "talent"
+msgid "Repression"
+msgstr "Represión"
+
+#: data/progression/talents/sword_shield.tres
+msgctxt "talent"
+msgid "Reprisal"
+msgstr "Represalia"
+
+#: data/progression/talents/sword_shield.tres
+msgctxt "talent"
+msgid "Ruthless"
+msgstr "Despiadado"
+
+#: data/progression/talents/sword_shield.tres
+msgctxt "talent"
+msgid "Sharp Edge"
+msgstr "Filo agudo"
+
+#: data/progression/talents/sword_shield.tres
+msgctxt "talent"
+msgid "Shield Bash"
+msgstr "Golpe de escudo"
+
+#: data/progression/talents/sword_shield.tres
+msgctxt "talent"
+msgid "Shield Rush"
+msgstr "Embestida"
+
+#: data/progression/talents/sword_shield.tres
+msgctxt "talent"
+msgid "Shield Wall"
+msgstr "Muro de escudos"
+
+#: data/progression/talents/sword_shield.tres
+msgctxt "talent"
+msgid "Solid Guard"
+msgstr "Guardia sólida"
+
+#: data/progression/talents/sword_shield.tres
+msgctxt "talent"
+msgid "Thirst for Steel"
+msgstr "Sed de acero"
+
+#: data/progression/talents/sword_shield.tres
+msgctxt "talent"
+msgid "Unbreakable"
+msgstr "Irrompible"
+
+#: data/progression/talents/sword_shield.tres
+msgctxt "talent_branch"
+msgid "Bulwark"
+msgstr "Baluarte"
+
+#: data/progression/talents/sword_shield.tres
+msgctxt "talent_branch"
+msgid "Steel"
+msgstr "Acero"
+
+#: data/progression/talents/sword_shield.tres
+msgctxt "talent_desc"
+msgid "+2 % damage per stack of bleed on the target (max +6 %)."
+msgstr "+2 % de daño por cada acumulación de sangrado en el objetivo (máx. +6 %)."
+
+#: data/progression/talents/sword_shield.tres
+msgctxt "talent_desc"
+msgid "+3 % damage of light attacks."
+msgstr "+3 % de daño de los ataques ligeros."
+
+#: data/progression/talents/sword_shield.tres
+msgctxt "talent_desc"
+msgid "+6 % damage to staggered or stunned enemies."
+msgstr "+6 % de daño a enemigos tambaleantes o aturdidos."
+
+#: data/progression/talents/sword_shield.tres
+msgctxt "talent_desc"
+msgid "+6 % mitigation with health above 50 %."
+msgstr "+6 % más de mitigación con la vida por encima del 50 %."
+
+#: data/progression/talents/sword_shield.tres
+msgctxt "talent_desc"
+msgid "+8 % damage to enemies under 30 % health."
+msgstr "+8 % más de daño a enemigos con menos del 30 % de vida."
+
+#: data/progression/talents/sword_shield.tres
+msgctxt "talent_desc"
+msgid "A fully charged heavy attack applies 2 stacks of bleed."
+msgstr "Un golpe pesado a carga completa aplica 2 acumulaciones de sangrado."
+
+#: data/progression/talents/sword_shield.tres
+msgctxt "talent_desc"
+msgid "After a dodge, +6 % damage for 3 s (8 s internal cooldown)."
+msgstr "Tras esquivar, +6 % de daño durante 3 s (8 s de reutilización interna)."
+
+#: data/progression/talents/sword_shield.tres
+msgctxt "talent_desc"
+msgid "After a parry, +15 % damage for 2 s (6 s internal cooldown)."
+msgstr "Tras una parada, +15 % de daño durante 2 s (6 s de reutilización interna)."
+
+#: data/progression/talents/sword_shield.tres
+msgctxt "talent_desc"
+msgid "Blocking a hit returns 30 blunt damage to the attacker (6 s internal cooldown)."
+msgstr "Bloquear un golpe devuelve 30 de daño contundente a quien ataca (6 s de reutilización interna)."
+
+#: data/progression/talents/sword_shield.tres
+msgctxt "talent_desc"
+msgid "Blocking costs 10 % less stamina."
+msgstr "Bloquear cuesta un 10 % menos de resistencia."
+
+#: data/progression/talents/sword_shield.tres
+msgctxt "talent_desc"
+msgid "Challenge taunts for 2 s longer."
+msgstr "Desafío provoca durante 2 s más."
+
+#: data/progression/talents/sword_shield.tres
+msgctxt "talent_desc"
+msgid "Controls on you last 10 % less."
+msgstr "Los controles que sufres duran un 10 % menos."
+
+#: data/progression/talents/sword_shield.tres
+msgctxt "talent_desc"
+msgid "If a hit leaves you under 30 % health, 25 % less damage taken for 4 s (45 s internal cooldown)."
+msgstr "Si un golpe te deja con la vida por debajo del 30 %, recibes un 25 % menos de daño durante 4 s (45 s de reutilización interna)."
+
+#: data/progression/talents/sword_shield.tres
+msgctxt "talent_desc"
+msgid "Knocking down or killing an enemy gives +12 % damage for 6 s (20 s internal cooldown)."
+msgstr "Derribar o matar a un enemigo da +12 % de daño durante 6 s (20 s de reutilización interna)."
+
+#: data/progression/talents/sword_shield.tres
+msgctxt "talent_desc"
+msgid "Opens Challenge: it taunts the enemies around you and fortifies you."
+msgstr "Abre Desafío: provoca a los enemigos que te rodean y te fortifica."
+
+#: data/progression/talents/sword_shield.tres
+msgctxt "talent_desc"
+msgid "Opens Rending Thrust: a piercing thrust that makes its target vulnerable."
+msgstr "Abre Estocada desgarradora: una estocada perforante que vuelve vulnerable a su objetivo."
+
+#: data/progression/talents/sword_shield.tres
+msgctxt "talent_desc"
+msgid "Rending Thrust recharges in 10 s instead of 12 s."
+msgstr "Estocada desgarradora se recarga en 10 s en vez de 12 s."
+
+#: data/progression/talents/sword_shield.tres
+msgctxt "talent_desc"
+msgid "Shield Bash and Shield Rush deal 8 % more damage."
+msgstr "Golpe de escudo y Embestida hacen un 8 % más de daño."
+
+#: data/progression/talents/sword_shield.tres
+msgctxt "talent_desc"
+msgid "Shield Bash deals 20 more damage."
+msgstr "Golpe de escudo hace 20 más de daño."
+
+#: data/progression/talents/sword_shield.tres
+msgctxt "talent_desc"
+msgid "Shield Bash recharges in 10 s instead of 12 s."
+msgstr "Golpe de escudo se recarga en 10 s en vez de 12 s."
+
+#: data/progression/talents/sword_shield.tres
+msgctxt "talent_desc"
+msgid "Shield Bash stuns for 0.2 s longer."
+msgstr "Golpe de escudo aturde 0,2 s más."
+
+#: data/progression/talents/sword_shield.tres
+msgctxt "talent_desc"
+msgid "Shield Rush deals 25 more damage and slows for 2 s."
+msgstr "Embestida hace 25 más de daño y ralentiza durante 2 s."
+
+#: data/progression/talents/sword_shield.tres
+msgctxt "talent_desc"
+msgid "Shield Rush pushes 2 m/s further."
+msgstr "Embestida empuja 2 m/s más lejos."
+
+#: data/progression/talents/sword_shield.tres
+msgctxt "talent_desc"
+msgid "The bleed you apply lasts 2 s longer."
+msgstr "El sangrado que aplicas dura 2 s más."
+
+#: data/progression/talents/sword_shield.tres
+msgctxt "talent_desc"
+msgid "The fortified that Challenge gives you is 5 % stronger."
+msgstr "La fortificación que te da Desafío es un 5 % superior."
+
+#: data/progression/talents/sword_shield.tres
+msgctxt "talent_desc"
+msgid "The third light attack applies 1 stack of bleed."
+msgstr "El tercer ataque ligero aplica 1 acumulación de sangrado."
+
+#: data/progression/talents/sword_shield.tres
+msgctxt "talent_desc"
+msgid "The vulnerable that Rending Thrust applies is 5 % stronger."
+msgstr "La vulnerabilidad que aplica Estocada desgarradora es un 5 % superior."
+
+#: data/progression/talents/sword_shield.tres
+msgctxt "talent_desc"
+msgid "The wall costs 15 % less per blocked point and is 0.4 m wider."
+msgstr "El muro cuesta un 15 % menos por punto bloqueado y es 0,4 m más ancho."
+
+#: data/progression/talents/sword_shield.tres
+msgctxt "talent_desc"
+msgid "While blocking, the knockback you take is halved."
+msgstr "Mientras bloqueas, el empujón que recibes se reduce a la mitad."
+
+#: data/progression/talents/sword_shield.tres
+msgctxt "talent_desc"
+msgid "Your blows from behind deal 6.7 % more."
+msgstr "Tus golpes por la espalda hacen un 6,7 % más."
+
 #: data/zones/amber_fields.tres
 msgctxt "place"
 msgid "Amber Fields"
@@ -1815,6 +2100,136 @@ msgstr "Cerrar"
 msgctxt "window_title"
 msgid "Settings"
 msgstr "Ajustes"
+
+#: scripts/client/ui/talent_window.gd
+msgctxt "talent_window"
+msgid "Bow"
+msgstr "Arco"
+
+#: scripts/client/ui/talent_window.gd
+msgctxt "talent_window"
+msgid "Improves an ability or an attack"
+msgstr "Mejora una habilidad o un ataque"
+
+#: scripts/client/ui/talent_window.gd
+msgctxt "talent_window"
+msgid "Needs another node first."
+msgstr "Necesita otro nodo antes."
+
+#: scripts/client/ui/talent_window.gd
+msgctxt "talent_window"
+msgid "Needs level {level}."
+msgstr "Necesita el nivel {level}."
+
+#: scripts/client/ui/talent_window.gd
+msgctxt "talent_window"
+msgid "Needs {points} points in the branch."
+msgstr "Necesita {points} puntos en la rama."
+
+#: scripts/client/ui/talent_window.gd
+msgctxt "talent_window"
+msgid "No connection to the server"
+msgstr "Sin conexión con el servidor"
+
+#: scripts/client/ui/talent_window.gd
+msgctxt "talent_window"
+msgid "No points left."
+msgstr "No quedan puntos."
+
+#: scripts/client/ui/talent_window.gd
+msgctxt "talent_window"
+msgid "No weapon with a talent tree is equipped."
+msgstr "No llevas ningún arma con árbol de talentos."
+
+#: scripts/client/ui/talent_window.gd
+msgctxt "talent_window"
+msgid "Not in combat."
+msgstr "No se puede en combate."
+
+#: scripts/client/ui/talent_window.gd
+msgctxt "talent_window"
+msgid "Not in the middle of an action."
+msgstr "No se puede en plena acción."
+
+#: scripts/client/ui/talent_window.gd
+msgctxt "talent_window"
+msgid "Only at the Master of the Orders."
+msgstr "Solo en el Maestro de las Órdenes."
+
+#: scripts/client/ui/talent_window.gd
+msgctxt "talent_window"
+msgid "Only one capstone per tree."
+msgstr "Solo un remate por árbol."
+
+#: scripts/client/ui/talent_window.gd
+msgctxt "talent_window"
+msgid "Opens an ability"
+msgstr "Abre una habilidad"
+
+#: scripts/client/ui/talent_window.gd
+msgctxt "talent_window"
+msgid "Passive"
+msgstr "Pasiva"
+
+#: scripts/client/ui/talent_window.gd
+msgctxt "talent_window"
+msgid "Points: {spent} / {available}"
+msgstr "Puntos: {spent} / {available}"
+
+#: scripts/client/ui/talent_window.gd
+msgctxt "talent_window"
+msgid "Puts the improved version of an ability on the bar"
+msgstr "Pone la versión mejorada de una habilidad en la barra"
+
+#: scripts/client/ui/talent_window.gd
+msgctxt "talent_window"
+msgid "Reset tree"
+msgstr "Reiniciar árbol"
+
+#: scripts/client/ui/talent_window.gd
+msgctxt "talent_window"
+msgid "Resetting a tree is done at the Master of the Orders."
+msgstr "El árbol se reinicia en el Maestro de las Órdenes."
+
+#: scripts/client/ui/talent_window.gd
+msgctxt "talent_window"
+msgid "Resetting costs {cost} gold."
+msgstr "Reiniciar cuesta {cost} de oro."
+
+#: scripts/client/ui/talent_window.gd
+msgctxt "talent_window"
+msgid "Resetting is free."
+msgstr "Reiniciar es gratis."
+
+#: scripts/client/ui/talent_window.gd
+msgctxt "talent_window"
+msgid "Sword and Shield"
+msgstr "Espada y escudo"
+
+#: scripts/client/ui/talent_window.gd
+msgctxt "talent_window"
+msgid "Taken."
+msgstr "Adquirido."
+
+#: scripts/client/ui/talent_window.gd
+msgctxt "talent_window"
+msgid "Talents"
+msgstr "Talentos"
+
+#: scripts/client/ui/talent_window.gd
+msgctxt "talent_window"
+msgid "That tree is not valid."
+msgstr "Ese árbol no es válido."
+
+#: scripts/client/ui/talent_window.gd
+msgctxt "talent_window"
+msgid "Too many requests, wait a moment."
+msgstr "Demasiadas peticiones, espera un momento."
+
+#: scripts/client/ui/talent_window.gd
+msgctxt "talent_window"
+msgid "Waiting for the server's mastery level."
+msgstr "Esperando el nivel de maestría del servidor."
 
 #: scripts/client/ui/title_screen.gd
 msgid "Checking the server…"

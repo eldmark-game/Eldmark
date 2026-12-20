@@ -522,6 +522,25 @@ id = "iron_sword"
 """
 
 
+TREE_RESOURCE = """[gd_resource type="Resource" script_class="TalentTree" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/shared/progression/talent_tree.gd" id="1_t"]
+[ext_resource type="Script" path="res://scripts/shared/progression/talent_node.gd" id="2_n"]
+
+[sub_resource type="Resource" id="Resource_a"]
+script = ExtResource("2_n")
+id = &"ss_b0_bash_stun"
+display_name = "Shield Bash"
+description = "Shield Bash stuns for 0.2 s longer."
+
+[resource]
+script = ExtResource("1_t")
+family = &"sword_shield"
+branch_names = PackedStringArray("Bulwark", "Steel")
+nodes = Array[ExtResource("2_n")]([SubResource("Resource_a")])
+"""
+
+
 class ResourceExtraction(unittest.TestCase):
 	def test_fields_of_a_known_resource_script(self):
 		with tempfile.TemporaryDirectory() as tmp:
@@ -531,6 +550,19 @@ class ResourceExtraction(unittest.TestCase):
 			t = X.Template()
 			X.extract_tres("data/items/sword.tres", RESOURCE, t, root, {})
 		self.assertEqual(sorted(t.entries), [("item", "Iron Sword"), ("item_desc", "A plain blade.")])
+
+	def test_text_fields_of_a_tree_and_of_its_nodes(self):
+		with tempfile.TemporaryDirectory() as tmp:
+			root = Path(tmp)
+			(root / "scripts/shared/progression").mkdir(parents=True)
+			(root / "scripts/shared/progression/talent_tree.gd").write_text("class_name TalentTree\nextends Resource\n", encoding="utf-8")
+			(root / "scripts/shared/progression/talent_node.gd").write_text("class_name TalentNode\nextends Resource\n", encoding="utf-8")
+			t = X.Template()
+			X.extract_tres("data/progression/talents/sword_shield.tres", TREE_RESOURCE, t, root, {})
+		self.assertEqual(sorted(t.entries), [
+			("talent", "Shield Bash"), ("talent_branch", "Bulwark"), ("talent_branch", "Steel"),
+			("talent_desc", "Shield Bash stuns for 0.2 s longer."),
+		])
 
 
 class TemplateBuild(unittest.TestCase):

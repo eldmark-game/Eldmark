@@ -52,3 +52,6 @@ data/npcs/forsworn/*.tres
 data/npcs/hollow/hollow_*.tres
 # CMB-46: the titles and tooltips of the new status effects.
 scripts/client/l10n/status_text.gd
+# UI-30 (PRG-19): the talent tree window and the texts of the trees.
+scripts/client/ui/talent_window.gd
+data/progression/talents/*.tres

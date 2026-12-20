@@ -79,9 +79,13 @@ RESOURCE_FIELDS: dict[str, dict[str, str]] = {
 	"LayoutPlace": {"name_msgid": "place"},
 	"DialogueNode": {"text": "dialogue"},
 	"DialogueOption": {"text": "dialogue_option"},
+	"TalentNode": {"display_name": "talent", "description": "talent_desc"},
+	"TalentTree": {"branch_names": "talent_branch"},
 }
 
 MARKER_RE = re.compile(r"^\s*l10n(?:\s+(.*))?$")
+# The strings of a PackedStringArray("a", "b") property of a resource.
+_ARRAY_STRING_RE = re.compile(r'"((?:[^"\\]|\\.)*)"')
 
 
 class ExtractError(Exception):
@@ -538,6 +542,17 @@ def scene_string(value: str, where: str) -> str | None:
 	return None
 
 
+def scene_strings(value: str, where: str = "") -> list[str]:
+	"""The texts of a property value: the one of a plain string, or each one of a PackedStringArray of plain
+	strings (the branch names of a talent tree). Empty for anything else."""
+	text = value.strip()
+	if text.startswith("PackedStringArray(") and text.endswith(")"):
+		inner = text[len("PackedStringArray("):-1]
+		return [decode_escapes(found, where) for found in _ARRAY_STRING_RE.findall(inner)]
+	single = scene_string(text, where)
+	return [single] if single else []
+
+
 def extract_tscn(ref: str, text: str, template: Template) -> None:
 	for section in parse_sections(text, ref):
 		if section.kind != "node":
@@ -589,8 +604,7 @@ def extract_tres(ref: str, text: str, template: Template, root: Path, cache: dic
 		note = scene_string(section.props["translator_note"], where) if "translator_note" in section.props else ""
 		for name, ctx in fields.items():
 			if name in section.props:
-				value = scene_string(section.props[name], where)
-				if value:
+				for value in scene_strings(section.props[name], where):
 					template.add(Occurrence(value, ctx, ref, comments=[note] if note else []))
 
 
