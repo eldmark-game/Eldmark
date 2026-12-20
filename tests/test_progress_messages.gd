@@ -94,8 +94,9 @@ func test_protocol_constants() -> void:
 	assert_eq(ProgressMessages.InventoryFull.MAX_SIZE, 1089, "INVENTORY_FULL ≤ 1089 B")
 	assert_eq(ProgressMessages.NO_SLOT, 0xFF, "destination of DESTROY")
 	assert_eq(NetMessages.PLAYER_SPAWN_TAIL_SIZE, 9, "+9 B of the PLAYER SPAWN")
-	assert_eq(NetProtocol.PROTOCOL_VERSION, 9, "protocol 9 (the build messages) came after the 8 of the server messages")
-	assert_eq([NetProtocol.MSG_BUILD_REQUEST, NetProtocol.MSG_BUILD_STATE], [0x60, 0x61], "the build messages")
+	assert_eq(NetProtocol.PROTOCOL_VERSION, 10, "protocol 10 (MASTERY_UPDATE) came after the 9 of the build messages")
+	assert_eq([NetProtocol.MSG_BUILD_REQUEST, NetProtocol.MSG_BUILD_STATE, NetProtocol.MSG_MASTERY_UPDATE],
+			[0x60, 0x61, 0x62], "the build and mastery messages")
 
 
 # --- INVENTORY_REQUEST ------------------------------------------------------------------------
@@ -970,3 +971,36 @@ func test_build_state_layout_and_round_trip() -> void:
 	assert_eq(state.encode(), PackedByteArray(), "a point that does not fit in u8 is not encoded")
 	assert_null(ProgressMessages.BuildState.decode(PackedByteArray([0x61, 0, 0, 0, 0, 9])), "an unknown code")
 	assert_null(ProgressMessages.BuildState.decode(bytes.slice(0, 22)), "22 B")
+
+
+# --- MASTERY_UPDATE -------------------------------------------------------------------------------
+
+func test_mastery_update_layout_and_round_trip() -> void:
+	var update: ProgressMessages.MasteryUpdate = ProgressMessages.MasteryUpdate.make(2, 600, 60)
+	assert_eq([update.level, update.xp_in_level, update.xp_to_next], [2, 60, 350], "600 XP: level 2, 60 into it")
+	var bytes: PackedByteArray = update.encode()
+	assert_eq(bytes.size(), 16, "16 B")
+	assert_eq([bytes[0], bytes.decode_u16(1), bytes[3]], [0x62, 2, 2], "type, family and level")
+	assert_eq([bytes.decode_u32(4), bytes.decode_u32(8), bytes.decode_u32(12)], [60, 350, 60],
+			"xp_in_level, xp_to_next and gained")
+	var back: ProgressMessages.MasteryUpdate = ProgressMessages.MasteryUpdate.decode(bytes)
+	if assert_not_null(back, "decode"):
+		assert_eq([back.family, back.level, back.xp_in_level, back.xp_to_next, back.gained], [2, 2, 60, 350, 60],
+				"fields")
+	var capped: ProgressMessages.MasteryUpdate = ProgressMessages.MasteryUpdate.make(1, MasteryRules.total_xp(), 0)
+	assert_eq([capped.level, capped.xp_in_level, capped.xp_to_next], [20, 0, 0], "at the cap: level 20 and nothing left")
+	assert_not_null(ProgressMessages.MasteryUpdate.decode(capped.encode()), "the cap is encoded")
+	var none: ProgressMessages.MasteryUpdate = ProgressMessages.MasteryUpdate.make(1, 0, 0)
+	assert_eq([none.level, none.xp_in_level, none.xp_to_next], [0, 0, 250], "a family with no XP: level 0")
+	none.family = 0
+	assert_eq(none.encode(), PackedByteArray(), "there is no family 0")
+	assert_null(ProgressMessages.MasteryUpdate.decode(bytes.slice(0, 15)), "15 B")
+	assert_null(ProgressMessages.MasteryUpdate.decode(PackedByteArray([0x61, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])),
+			"another type")
+	var wrong: PackedByteArray = bytes.duplicate()
+	wrong.encode_u32(8, 60)
+	assert_null(ProgressMessages.MasteryUpdate.decode(wrong), "xp_in_level is never as much as xp_to_next")
+	wrong = bytes.duplicate()
+	wrong.encode_u32(8, 0)
+	assert_null(ProgressMessages.MasteryUpdate.decode(wrong), "xp_to_next 0 with xp_in_level above 0")
+	assert_eq(NetProtocol.channel_for_type(NetProtocol.MSG_MASTERY_UPDATE), NetProtocol.CH_RELIABLE, "reliable")

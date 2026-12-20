@@ -1,0 +1,23 @@
+# Weapon mastery curve (docs/advancement.md section 6, PRG-18). One row per mastery level: the XP needed to go
+# from it to the next one (the last row is the cap, 21,110 XP in total).
+level,xp_to_next
+0,250
+1,290
+2,350
+3,420
+4,490
+5,570
+6,660
+7,750
+8,850
+9,950
+10,1050
+11,1150
+12,1260
+13,1370
+14,1490
+15,1600
+16,1720
+17,1840
+18,1960
+19,2090

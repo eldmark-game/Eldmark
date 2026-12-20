@@ -54,16 +54,29 @@ func test_names_section() -> void:
 
 # --- Sections of progression.md (P3) ---------------------------------------------------------------
 
-## The sections of progression.md §13.4, all since P1 ([code]items[/code] and [code]starter_templates[/code]).
+## The sections of progression.md §13.4, all since P1 ([code]items[/code] and [code]starter_templates[/code]), and
+## [code]mastery_curve[/code] since PRG-18.
 func test_progression_sections_present() -> void:
 	var data: Dictionary = ProgressionRulesExport.build()
-	for section: String in ["races", "appearance", "level_curve", "currencies", "reasons", "containers", "combat",
-			"items", "starter_templates"]:
+	for section: String in ["races", "appearance", "level_curve", "mastery_curve", "currencies", "reasons", "containers",
+			"combat", "items", "starter_templates"]:
 		assert_true(data.has(section), "section %s (progression.md §13.4)" % section)
 	var keys: Array = data.keys()
 	keys.sort()
-	assert_eq(keys, ["appearance", "combat", "containers", "currencies", "items", "level_curve", "names",
+	assert_eq(keys, ["appearance", "combat", "containers", "currencies", "items", "level_curve", "mastery_curve", "names",
 			"protocol_version", "races", "reasons", "starter_templates"], "no more and no fewer sections")
+
+
+## The mastery curve (docs/advancement.md §6 and §13.4): the table as is and its total.
+func test_mastery_curve_section() -> void:
+	var section: Dictionary = ProgressionRulesExport.build()["mastery_curve"]
+	var keys: Array = section.keys()
+	keys.sort()
+	assert_eq(keys, ["max_level", "total", "xp_to_next"], "the keys of the section")
+	var curve: MasteryCurve = MasteryCurve.shared()
+	assert_eq(section["max_level"], curve.max_level, "max_level")
+	assert_eq(section["xp_to_next"], Array(curve.xp_to_next), "xp_to_next")
+	assert_eq(section["total"], 21_110, "the total of the curve")
 
 
 ## The three races, in catalog order, with the realm as a code and the entire appearance rule.

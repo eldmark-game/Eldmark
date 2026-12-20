@@ -1,0 +1,30 @@
+# XP sources (docs/advancement.md section 2). One row per value: the table, its key and the value.
+# npc_rank_mastery: the mastery XP of an NPC by rank (0 minion, 1 normal, 2 strong, 3 elite, 4 named, 5 boss,
+# 6 dungeon boss, 7 world boss), section 2.2.
+# level_diff_factor: the factor of the level difference (NPC level - player level) from -8 to 5, section 2.3;
+# -8 and below is gray and gives nothing, above 5 takes the last one.
+# mastery_xp_per_merit: the mastery XP of a war merit (PvP and objectives), section 6.
+table,key,value
+npc_rank_mastery,0,3
+npc_rank_mastery,1,10
+npc_rank_mastery,2,20
+npc_rank_mastery,3,60
+npc_rank_mastery,4,120
+npc_rank_mastery,5,250
+npc_rank_mastery,6,400
+npc_rank_mastery,7,600
+level_diff_factor,-8,0
+level_diff_factor,-7,0.4
+level_diff_factor,-6,0.4
+level_diff_factor,-5,0.4
+level_diff_factor,-4,0.7
+level_diff_factor,-3,0.7
+level_diff_factor,-2,0.9
+level_diff_factor,-1,0.9
+level_diff_factor,0,1
+level_diff_factor,1,1.08
+level_diff_factor,2,1.08
+level_diff_factor,3,1.15
+level_diff_factor,4,1.15
+level_diff_factor,5,1.2
+mastery_xp_per_merit,0,3

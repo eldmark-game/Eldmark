@@ -40,6 +40,9 @@ enum Attribute { NONE = -1, STR = 0, DEX = 1, INT = 2, FOC = 3, CON = 4 }
 
 ## Role bits ([enum Role]).
 @export_flags("Tank:1", "Melee:2", "Ranged:4", "Magic:8", "Healer:16", "Support:32", "Crowd control:64") var roles: int = 0
+## Weapon family (docs/advancement.md §6, PRG-18): every weapon of a family shares its mastery and its talent tree
+## ([code]sword_shield[/code], [code]bow[/code], [code]hatchet[/code]…). Empty = the weapon's own id.
+@export var family: StringName = &""
 ## Tag bits ([enum Tag]).
 @export_flags("Melee:1", "Ranged:2", "Magic:4", "Shield:8", "One handed:16", "Two handed:32",
 		"Staff:64", "Polearm:128", "Elemental:256", "Healing:512", "Thrown:1024", "Siege:2048",

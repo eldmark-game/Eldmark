@@ -78,6 +78,28 @@ func test_ids_are_alphabetical_from_one() -> void:
 			"the default weapon is sword and shield")
 
 
+## The weapon families (PRG-18) and their IDs: only the families a player can wield, in alphabetical order by String
+## (the order has to be the same in every process: it is what travels in MASTERY_UPDATE).
+func test_weapon_family_ids_are_alphabetical_and_stable() -> void:
+	var tables: CombatTables = CombatCatalog.build_from_directory(DATA_DIR)
+	assert_eq(tables.families, [&"bow", &"sword_shield"], "the two families of today, in alphabetical order")
+	assert_eq([CombatCatalog.family_id(&"bow"), CombatCatalog.family_id(&"sword_shield")], [1, 2], "IDs from 1")
+	assert_eq([CombatCatalog.family_name(1), CombatCatalog.family_name(2)], [&"bow", &"sword_shield"], "and back")
+	assert_eq(CombatCatalog.family_id(&"npc_guard"), 0, "an NPC weapon is not a family")
+	assert_eq(CombatCatalog.family_id(&"hatchet"), 0, "a family no weapon belongs to has no ID")
+	assert_eq(CombatCatalog.family_name(0), &"", "and no name")
+	assert_eq(CombatCatalog.family_of(CombatCatalog.weapon_id(&"sword_shield")), &"sword_shield", "the sword and shield")
+	assert_eq(CombatCatalog.family_of(CombatCatalog.weapon_id(&"bow")), &"bow", "the bow")
+	assert_eq(CombatCatalog.family_of(0), &"", "no weapon, no family")
+	# A weapon without a declared family is its own family; one that declares it shares it.
+	var a: WeaponDefinition = _weapon(&"espada_larga", &"a")
+	var b: WeaponDefinition = _weapon(&"espada_corta", &"b")
+	b.family = &"sword_shield"
+	var custom: CombatTables = CombatCatalog.build_from_resources([CombatRules.new(), a, b])
+	assert_eq(custom.families, [&"espada_larga", &"sword_shield"], "each family once, in alphabetical order")
+	assert_eq(custom.weapon(custom.weapon_ids[&"espada_corta"]).family, &"sword_shield", "the declared one")
+
+
 func test_ids_do_not_depend_on_the_order_the_resources_come_in() -> void:
 	var a: AttackDefinition = _attack(&"b_attack")
 	var b: AttackDefinition = _attack(&"a_attack")

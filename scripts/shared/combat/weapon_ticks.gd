@@ -28,6 +28,8 @@ var default_picks: PackedInt32Array = PackedInt32Array()
 ## Catalog v2, tools and server only.
 var roles: int = 0
 var tags: int = 0
+## Weapon family (PRG-18): the definition's [member WeaponDefinition.family] or, when it has none, its id.
+var family: StringName = &""
 var balance_band: StringName = &""
 var primary_attribute: int = -1
 var secondary_attribute: int = -1

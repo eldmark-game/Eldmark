@@ -34,6 +34,10 @@ var template_weapon_ids: Array[PackedInt32Array] = []
 var template_charges: PackedInt32Array = PackedInt32Array()
 var attack_ids: Dictionary[StringName, int] = {}
 var weapon_ids: Dictionary[StringName, int] = {}
+## Weapon families (PRG-18) in alphabetical order: [code]families[id - 1][/code] is the one with that ID, and
+## [member family_ids] gives the ID of each one (1..n). The ID is what travels in MASTERY_UPDATE.
+var families: Array[StringName] = []
+var family_ids: Dictionary[StringName, int] = {}
 var ability_ids: Dictionary[StringName, int] = {}
 var status_ids: Dictionary[StringName, int] = {}
 var projectile_ids: Dictionary[StringName, int] = {}
@@ -95,6 +99,13 @@ func template(id: int) -> EquipmentTemplate:
 	if id < 1 or id > templates.size():
 		return null
 	return templates[id - 1]
+
+
+## The weapon family with that ID, or an empty name if it does not exist.
+func family(id: int) -> StringName:
+	if id < 1 or id > families.size():
+		return &""
+	return families[id - 1]
 
 
 ## IDs of the weapons of template [param id] in slot order (empty if it does not exist).

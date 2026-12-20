@@ -130,6 +130,31 @@ static func weapon_id(name: StringName) -> int:
 	return tables().weapon_ids.get(name, 0)
 
 
+## Family of the weapon with ID [param id] (PRG-18); an empty name if the weapon does not exist. It does not
+## count as a lookup of [method weapon].
+static func family_of(id: int) -> StringName:
+	var all: Array[WeaponTicks] = tables().weapons
+	if id < 1 or id > all.size():
+		return &""
+	return all[id - 1].family
+
+
+## ID of the weapon family [param family] (1..n in alphabetical order; what travels in MASTERY_UPDATE), or 0 if
+## no weapon belongs to it.
+static func family_id(family: StringName) -> int:
+	return tables().family_ids.get(family, 0)
+
+
+## Name of the weapon family with ID [param id]; an empty name if it does not exist.
+static func family_name(id: int) -> StringName:
+	return tables().family(id)
+
+
+## Every weapon family, in ID order.
+static func families() -> Array[StringName]:
+	return tables().families
+
+
 ## IDs of the abilities in the pool of weapon [param weapon_id], in pool order (empty if it has none).
 static func ability_pool(weapon_id: int) -> PackedInt32Array:
 	var weapon_ticks: WeaponTicks = tables().weapon(weapon_id)
@@ -398,6 +423,18 @@ static func build_from_resources(resources: Array[Resource]) -> CombatTables:
 	for i: int in named_weapons.size():
 		tables_out.weapons.append(_convert_weapon(named_weapons[i] as WeaponDefinition, i + 1,
 				attack_by_def, ability_by_def, rules_value, errors))
+	# Weapon families (PRG-18): the ID of each one is its position in alphabetical order, starting at 1. Only the
+	# families a player can wield count (not the npc_* weapons), and the order is by String: sorting StringNames
+	# would depend on the order in which each process first interned them, and client and server run in different
+	# processes.
+	var family_names: Array[StringName] = []
+	for weapon: WeaponTicks in tables_out.weapons:
+		if not weapon.name.begins_with(NPC_PREFIX) and not family_names.has(weapon.family):
+			family_names.append(weapon.family)
+	family_names.sort_custom(func(a: StringName, b: StringName) -> bool: return String(a) < String(b))
+	tables_out.families = family_names
+	for i: int in tables_out.families.size():
+		tables_out.family_ids[tables_out.families[i]] = i + 1
 
 	for i: int in named_templates.size():
 		var template_def: EquipmentTemplate = named_templates[i] as EquipmentTemplate
@@ -1071,6 +1108,7 @@ static func _convert_weapon_v2(definition: WeaponDefinition, ticks: WeaponTicks,
 	ticks.uses_mana = definition.uses_mana
 	ticks.roles = definition.roles
 	ticks.tags = definition.tags
+	ticks.family = definition.family if not definition.family.is_empty() else definition.id
 	ticks.balance_band = definition.balance_band
 	ticks.primary_attribute = definition.primary_attribute
 	ticks.secondary_attribute = definition.secondary_attribute
@@ -1193,6 +1231,12 @@ static func _compute_hash(tables_in: CombatTables) -> int:
 			projectile_ticks.radius_m, projectile_ticks.lifetime_ticks,
 		])
 	parts.append(projectiles_part)
+	# The weapon families in ID order (PRG-18): nothing in the simulation depends on them, but their IDs travel
+	# in MASTERY_UPDATE, so a client and a server with different families must not connect.
+	var families_part: Array = []
+	for family: StringName in tables_in.families:
+		families_part.append(String(family))
+	parts.append(families_part)
 	var context := HashingContext.new()
 	context.start(HashingContext.HASH_SHA256)
 	context.update(var_to_bytes(parts))

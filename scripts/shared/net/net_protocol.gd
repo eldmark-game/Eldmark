@@ -29,7 +29,8 @@ extends RefCounted
 ## the [code]sim_hash[/code].
 ## [br]- 9: the build messages (docs/advancement.md §14, PRG-48): BUILD_REQUEST (0x60) and BUILD_STATE (0x61), with the
 ## split of the attribute points and the derived sheet.
-const PROTOCOL_VERSION: int = 9
+## [br]- 10: MASTERY_UPDATE (0x62, PRG-18): the level and the XP of a weapon family.
+const PROTOCOL_VERSION: int = 10
 ## First 4 bytes of authentication messages (the bytes "ELDM").
 const MAGIC: int = 0x4D444C45
 const DEFAULT_PORT: int = 24600
@@ -135,9 +136,11 @@ const MSG_INVENTORY_SYNC_REQUEST: int = 0x53
 const MSG_WALLET_UPDATE: int = 0x54
 const MSG_PROGRESS_UPDATE: int = 0x55
 ## The build (protocol 9, docs/advancement.md §14; formats in [ProgressMessages]): the client asks to spend or reset
-## the attribute points and the server answers with the whole build and its sheet.
+## the attribute points and the server answers with the whole build and its sheet. MASTERY_UPDATE (protocol 10) is
+## the level and the XP of a weapon family.
 const MSG_BUILD_REQUEST: int = 0x60
 const MSG_BUILD_STATE: int = 0x61
+const MSG_MASTERY_UPDATE: int = 0x62
 
 # Debug commands (byte 1 of a DEBUG_COMMAND, only with --debug-commands). The ids are
 # fixed: they are not reused or reordered (docs/combat.md, section 6).
@@ -250,7 +253,7 @@ static func channel_for_type(msg_type: int) -> int:
 				MSG_PARTY_LEAVE, MSG_PARTY_KICK, MSG_PARTY_LEADER, MSG_PARTY_INVITATION, \
 				MSG_PARTY_ROSTER, MSG_PARTY_STATUS, MSG_INVENTORY_REQUEST, MSG_INVENTORY_DELTA, \
 				MSG_INVENTORY_FULL, MSG_INVENTORY_SYNC_REQUEST, MSG_WALLET_UPDATE, MSG_PROGRESS_UPDATE, \
-				MSG_BUILD_STATE:
+				MSG_BUILD_STATE, MSG_MASTERY_UPDATE:
 			return CH_RELIABLE
 	return CH_RELIABLE
 

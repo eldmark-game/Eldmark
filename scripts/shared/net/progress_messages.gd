@@ -745,6 +745,76 @@ class BuildState:
 		return true
 
 
+## MASTERY_UPDATE (S→C, 16 B, protocol 10; docs/advancement.md §14): [code]u8 type, u16 family, u8 level,
+## u32 xp_in_level, u32 xp_to_next, u32 gained[/code]. [member family] is the ID of the weapon family
+## ([method CombatCatalog.family_id]), [member xp_in_level] the XP since the start of its mastery level and
+## [member xp_to_next] what the next one requires (0 at the cap, where [member xp_in_level] is also 0);
+## [member gained], what that family gained since the previous message (0 in the initial state, on entry). At most
+## one every 10 ticks per family.
+class MasteryUpdate:
+	const SIZE: int = 16
+
+	var family: int = 0
+	var level: int = 0
+	var xp_in_level: int = 0
+	var xp_to_next: int = 0
+	var gained: int = 0
+
+
+	## The state of the family [param family_id] with [param xp] mastery XP ([method MasteryCurve.xp_in_level],
+	## [method MasteryCurve.xp_for_next] and [method MasteryCurve.level_for]) and what it gained since the previous
+	## message. If the XP were not inside its level, it is clamped so the message can be encoded.
+	static func make(family_id: int, xp: int, amount: int) -> MasteryUpdate:
+		var curve: MasteryCurve = MasteryCurve.shared()
+		var update := MasteryUpdate.new()
+		update.family = family_id
+		update.level = curve.level_for(xp)
+		update.xp_to_next = curve.xp_for_next(update.level)
+		update.xp_in_level = mini(maxi(xp - curve.total_to(update.level), 0), maxi(update.xp_to_next - 1, 0))
+		update.gained = clampi(amount, 0, 0xFFFFFFFF)
+		return update
+
+
+	## Empty if any field would not be accepted by [method decode].
+	func encode() -> PackedByteArray:
+		if not _fields_valid():
+			return PackedByteArray()
+		var bytes := PackedByteArray()
+		bytes.resize(SIZE)
+		bytes[0] = NetProtocol.MSG_MASTERY_UPDATE
+		bytes.encode_u16(1, family)
+		bytes[3] = level
+		bytes.encode_u32(4, xp_in_level)
+		bytes.encode_u32(8, xp_to_next)
+		bytes.encode_u32(12, gained)
+		return bytes
+
+
+	## null if it is not 16 B of type 0x62, there is no family, or a value does not fit in its field (with
+	## [member xp_in_level] always below [member xp_to_next], or both 0 at the cap).
+	static func decode(bytes: PackedByteArray) -> MasteryUpdate:
+		if bytes.size() != SIZE or bytes[0] != NetProtocol.MSG_MASTERY_UPDATE:
+			return null
+		var update := MasteryUpdate.new()
+		update.family = bytes.decode_u16(1)
+		update.level = bytes[3]
+		update.xp_in_level = bytes.decode_u32(4)
+		update.xp_to_next = bytes.decode_u32(8)
+		update.gained = bytes.decode_u32(12)
+		if not update._fields_valid():
+			return null
+		return update
+
+
+	func _fields_valid() -> bool:
+		if family < 1 or family > 0xFFFF:
+			return false
+		if xp_in_level < 0 or xp_in_level > 0xFFFFFFFF or xp_to_next < 0 or xp_to_next > 0xFFFFFFFF \
+				or gained < 0 or gained > 0xFFFFFFFF:
+			return false
+		return xp_in_level < xp_to_next if xp_to_next > 0 else xp_in_level == 0
+
+
 ## true if slot [param slot] of [param container] can travel: container from 0 to
 ## [constant MAX_CONTAINER]; in the bag, below [param bag_slots]; in equipment, below
 ## [constant InventoryState.EQUIPMENT_SLOTS]; in the others, below

@@ -279,7 +279,7 @@ func test_each_coherence_rule() -> void:
 ## A folder with something that is not an ItemDefinition, or that does not exist.
 func test_directory_errors() -> void:
 	var stray: ItemDatabase = ItemDatabase.build_from_directory("res://data/progression")
-	assert_eq(stray.errors.size(), 2, "the curve and the level rewards are not objects")
+	assert_eq(stray.errors.size(), 4, "the curve, the level rewards, the mastery curve and the XP sources are not objects")
 	for message: String in stray.errors:
 		assert_true(message.contains("no es una ItemDefinition"), "it says so")
 	var missing: ItemDatabase = ItemDatabase.build_from_directory("res://data/no_existe")

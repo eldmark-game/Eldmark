@@ -13,6 +13,7 @@
 [resource]
 script = ExtResource("1_weapon")
 id = &"bow"
+family = &"bow"
 light_combo = Array[ExtResource("2_attack")]([ExtResource("4_quick")])
 heavy_attack = ExtResource("5_drawn")
 block_angle_deg = 120.0

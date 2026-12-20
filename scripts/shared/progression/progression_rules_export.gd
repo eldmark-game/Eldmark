@@ -15,7 +15,7 @@ extends RefCounted
 ## Sections from docs/platform.md: [code]protocol_version[/code] (the default
 ## [code]ELDMARK_MIN_PROTOCOL[/code] in dev and test) and [code]names[/code]. From
 ## docs/progression.md: [code]races[/code] and [code]appearance[/code] ([AppearanceCatalog]),
-## [code]level_curve[/code] ([LevelCurve]), [code]currencies[/code] ([Currency]),
+## [code]level_curve[/code] ([LevelCurve]), [code]mastery_curve[/code] ([MasteryCurve]), [code]currencies[/code] ([Currency]),
 ## [code]reasons[/code] ([EconomyReason] and [constant OP_KINDS]), [code]containers[/code]
 ## ([InventoryState]) and [code]combat[/code] ([CombatRules]), from P3 (P2 made them read from
 ## their classes without changing the file); [code]items[/code] ([ItemDatabase]) and
@@ -41,6 +41,7 @@ static func build() -> Dictionary:
 		"races": _races(),
 		"appearance": _appearance(),
 		"level_curve": _level_curve(),
+		"mastery_curve": _mastery_curve(),
 		"currencies": _currencies(),
 		"reasons": _reasons(),
 		"containers": _containers(),
@@ -119,6 +120,17 @@ static func _level_curve() -> Dictionary:
 		"level_cap": curve.level_cap,
 		"xp_to_next": _ints(curve.xp_to_next),
 		"attribute_points_per_level": curve.attribute_points_per_level,
+	}
+
+
+## [code]mastery_curve[/code] section (docs/advancement.md §6 and §13.4): the table as is and its total, with which
+## the platform checks the mastery of each save (S10).
+static func _mastery_curve() -> Dictionary:
+	var curve: MasteryCurve = MasteryCurve.shared()
+	return {
+		"max_level": curve.max_level,
+		"xp_to_next": _ints(curve.xp_to_next),
+		"total": curve.total(),
 	}
 
 

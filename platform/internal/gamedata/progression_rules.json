@@ -158,6 +158,32 @@
 			49460
 		]
 	},
+	"mastery_curve": {
+		"max_level": 20,
+		"total": 21110,
+		"xp_to_next": [
+			250,
+			290,
+			350,
+			420,
+			490,
+			570,
+			660,
+			750,
+			850,
+			950,
+			1050,
+			1150,
+			1260,
+			1370,
+			1490,
+			1600,
+			1720,
+			1840,
+			1960,
+			2090
+		]
+	},
 	"names": {
 		"folded": {
 			"á": "a",
@@ -224,7 +250,7 @@
 		],
 		"upper_letters": "ABCDEFGHIJKLMNOPQRSTUVWXYZÁÉÍÓÚÜÑ"
 	},
-	"protocol_version": 9,
+	"protocol_version": 10,
 	"races": [
 		{
 			"allows_no_beard": false,
