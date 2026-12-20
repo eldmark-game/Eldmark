@@ -58,13 +58,34 @@ func test_names_section() -> void:
 ## [code]mastery_curve[/code] since PRG-18 and [code]weapon_families[/code] since CMB-45.
 func test_progression_sections_present() -> void:
 	var data: Dictionary = ProgressionRulesExport.build()
-	for section: String in ["races", "appearance", "level_curve", "mastery_curve", "weapon_families", "currencies",
-			"reasons", "containers", "combat", "items", "starter_templates"]:
+	for section: String in ["races", "appearance", "level_curve", "mastery_curve", "weapon_families", "talent_trees",
+			"currencies", "reasons", "containers", "combat", "items", "starter_templates"]:
 		assert_true(data.has(section), "section %s (progression.md §13.4)" % section)
 	var keys: Array = data.keys()
 	keys.sort()
 	assert_eq(keys, ["appearance", "combat", "containers", "currencies", "items", "level_curve", "mastery_curve", "names",
-			"protocol_version", "races", "reasons", "starter_templates", "weapon_families"], "no more and no fewer sections")
+			"protocol_version", "races", "reasons", "starter_templates", "talent_trees", "weapon_families"],
+			"no more and no fewer sections")
+
+
+## The talent trees (PRG-19): the gates and, for each family that has one, its nodes in wire order.
+func test_talent_trees_section() -> void:
+	var section: Dictionary = ProgressionRulesExport.build()["talent_trees"]
+	assert_eq(section["gates"], {"points": [0, 2, 4, 6, 8, 10], "levels": [1, 1, 8, 14, 20, 25], "max_points": 20,
+			"reset_cost_per_level": 4, "reset_cost_per_mastery": 10, "free_reset_mastery": 5, "free_reset_level": 15},
+			"the gates of docs/advancement.md section 7.1")
+	var trees: Array = section["trees"]
+	assert_eq(trees.map(func(t: Dictionary) -> String: return t["family"]), ["sword_shield"], "the tree of today")
+	var nodes: Array = trees[0]["nodes"]
+	assert_eq(nodes.size(), 30, "30 nodes")
+	assert_eq(nodes[0], {"id": "ss_b0_bash_stun", "branch": 0, "tier": 0, "requires": "", "type": "M", "capstone": false,
+			"ability": "", "passives": []}, "the first one, an M node")
+	assert_eq(nodes[1]["passives"], ["solid_guard"], "the second one is Solid Guard")
+	assert_eq(nodes[5], {"id": "ss_b2_challenge", "branch": 0, "tier": 2, "requires": "", "type": "A", "capstone": false,
+			"ability": "sword_challenge", "passives": []}, "the A node opens Challenge")
+	assert_eq(nodes[6]["requires"], "ss_b2_challenge", "and its modifier asks for it")
+	assert_eq(nodes[11]["ability"], "shield_bash_2", "the V node puts Quick Bash on the bar")
+	assert_eq(nodes[14]["capstone"], true, "the capstone of the first branch")
 
 
 ## The weapon families (CMB-45): each one with the ids of the abilities of its pool, in ID order.

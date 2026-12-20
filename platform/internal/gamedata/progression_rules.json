@@ -455,6 +455,368 @@
 			]
 		}
 	],
+	"talent_trees": {
+		"gates": {
+			"free_reset_level": 15,
+			"free_reset_mastery": 5,
+			"levels": [
+				1,
+				1,
+				8,
+				14,
+				20,
+				25
+			],
+			"max_points": 20,
+			"points": [
+				0,
+				2,
+				4,
+				6,
+				8,
+				10
+			],
+			"reset_cost_per_level": 4,
+			"reset_cost_per_mastery": 10
+		},
+		"trees": [
+			{
+				"family": "sword_shield",
+				"nodes": [
+					{
+						"ability": "",
+						"branch": 0,
+						"capstone": false,
+						"id": "ss_b0_bash_stun",
+						"passives": [],
+						"requires": "",
+						"tier": 0,
+						"type": "M"
+					},
+					{
+						"ability": "",
+						"branch": 0,
+						"capstone": false,
+						"id": "ss_b0_solid_guard",
+						"passives": [
+							"solid_guard"
+						],
+						"requires": "",
+						"tier": 0,
+						"type": "P"
+					},
+					{
+						"ability": "",
+						"branch": 0,
+						"capstone": false,
+						"id": "ss_b1_rush_knockback",
+						"passives": [],
+						"requires": "",
+						"tier": 1,
+						"type": "M"
+					},
+					{
+						"ability": "",
+						"branch": 0,
+						"capstone": false,
+						"id": "ss_b1_hardness",
+						"passives": [],
+						"requires": "",
+						"tier": 1,
+						"type": "M"
+					},
+					{
+						"ability": "",
+						"branch": 0,
+						"capstone": false,
+						"id": "ss_b1_repression",
+						"passives": [
+							"repression"
+						],
+						"requires": "",
+						"tier": 1,
+						"type": "P"
+					},
+					{
+						"ability": "sword_challenge",
+						"branch": 0,
+						"capstone": false,
+						"id": "ss_b2_challenge",
+						"passives": [],
+						"requires": "",
+						"tier": 2,
+						"type": "A"
+					},
+					{
+						"ability": "",
+						"branch": 0,
+						"capstone": false,
+						"id": "ss_b2_challenge_fortified",
+						"passives": [],
+						"requires": "ss_b2_challenge",
+						"tier": 2,
+						"type": "M"
+					},
+					{
+						"ability": "",
+						"branch": 0,
+						"capstone": false,
+						"id": "ss_b2_firmness",
+						"passives": [
+							"firmness"
+						],
+						"requires": "",
+						"tier": 2,
+						"type": "P"
+					},
+					{
+						"ability": "",
+						"branch": 0,
+						"capstone": false,
+						"id": "ss_b3_wall_cost",
+						"passives": [],
+						"requires": "",
+						"tier": 3,
+						"type": "M"
+					},
+					{
+						"ability": "",
+						"branch": 0,
+						"capstone": false,
+						"id": "ss_b3_reprisal",
+						"passives": [
+							"reprisal"
+						],
+						"requires": "",
+						"tier": 3,
+						"type": "P"
+					},
+					{
+						"ability": "",
+						"branch": 0,
+						"capstone": false,
+						"id": "ss_b3_firm_footing",
+						"passives": [
+							"firm_footing"
+						],
+						"requires": "",
+						"tier": 3,
+						"type": "P"
+					},
+					{
+						"ability": "shield_bash_2",
+						"branch": 0,
+						"capstone": false,
+						"id": "ss_b4_quick_bash",
+						"passives": [],
+						"requires": "",
+						"tier": 4,
+						"type": "V"
+					},
+					{
+						"ability": "",
+						"branch": 0,
+						"capstone": false,
+						"id": "ss_b4_bastion",
+						"passives": [
+							"bastion"
+						],
+						"requires": "",
+						"tier": 4,
+						"type": "P"
+					},
+					{
+						"ability": "",
+						"branch": 0,
+						"capstone": false,
+						"id": "ss_b4_challenge_taunt",
+						"passives": [],
+						"requires": "",
+						"tier": 4,
+						"type": "M"
+					},
+					{
+						"ability": "",
+						"branch": 0,
+						"capstone": true,
+						"id": "ss_b5_unbreakable",
+						"passives": [
+							"unbreakable"
+						],
+						"requires": "",
+						"tier": 5,
+						"type": "P"
+					},
+					{
+						"ability": "",
+						"branch": 1,
+						"capstone": false,
+						"id": "ss_s0_final_slash",
+						"passives": [],
+						"requires": "",
+						"tier": 0,
+						"type": "M"
+					},
+					{
+						"ability": "",
+						"branch": 1,
+						"capstone": false,
+						"id": "ss_s0_sharp_edge",
+						"passives": [
+							"sharp_edge"
+						],
+						"requires": "",
+						"tier": 0,
+						"type": "P"
+					},
+					{
+						"ability": "",
+						"branch": 1,
+						"capstone": false,
+						"id": "ss_s1_bash_damage",
+						"passives": [],
+						"requires": "",
+						"tier": 1,
+						"type": "M"
+					},
+					{
+						"ability": "",
+						"branch": 1,
+						"capstone": false,
+						"id": "ss_s1_punish",
+						"passives": [
+							"punish"
+						],
+						"requires": "",
+						"tier": 1,
+						"type": "P"
+					},
+					{
+						"ability": "",
+						"branch": 1,
+						"capstone": false,
+						"id": "ss_s1_from_behind",
+						"passives": [
+							"from_behind"
+						],
+						"requires": "",
+						"tier": 1,
+						"type": "P"
+					},
+					{
+						"ability": "sword_rending_thrust",
+						"branch": 1,
+						"capstone": false,
+						"id": "ss_s2_rending_thrust",
+						"passives": [],
+						"requires": "",
+						"tier": 2,
+						"type": "A"
+					},
+					{
+						"ability": "",
+						"branch": 1,
+						"capstone": false,
+						"id": "ss_s2_thrust_vulnerable",
+						"passives": [],
+						"requires": "ss_s2_rending_thrust",
+						"tier": 2,
+						"type": "M"
+					},
+					{
+						"ability": "",
+						"branch": 1,
+						"capstone": false,
+						"id": "ss_s2_haemorrhage",
+						"passives": [
+							"haemorrhage"
+						],
+						"requires": "",
+						"tier": 2,
+						"type": "P"
+					},
+					{
+						"ability": "",
+						"branch": 1,
+						"capstone": false,
+						"id": "ss_s3_rush_slow",
+						"passives": [],
+						"requires": "",
+						"tier": 3,
+						"type": "M"
+					},
+					{
+						"ability": "",
+						"branch": 1,
+						"capstone": false,
+						"id": "ss_s3_momentum",
+						"passives": [
+							"momentum"
+						],
+						"requires": "",
+						"tier": 3,
+						"type": "P"
+					},
+					{
+						"ability": "",
+						"branch": 1,
+						"capstone": false,
+						"id": "ss_s3_finisher",
+						"passives": [
+							"finisher"
+						],
+						"requires": "",
+						"tier": 3,
+						"type": "P"
+					},
+					{
+						"ability": "",
+						"branch": 1,
+						"capstone": false,
+						"id": "ss_s4_heavy_bleed",
+						"passives": [],
+						"requires": "",
+						"tier": 4,
+						"type": "M"
+					},
+					{
+						"ability": "",
+						"branch": 1,
+						"capstone": false,
+						"id": "ss_s4_ruthless",
+						"passives": [
+							"ruthless"
+						],
+						"requires": "",
+						"tier": 4,
+						"type": "P"
+					},
+					{
+						"ability": "sword_rending_thrust_2",
+						"branch": 1,
+						"capstone": false,
+						"id": "ss_s4_quick_thrust",
+						"passives": [],
+						"requires": "",
+						"tier": 4,
+						"type": "V"
+					},
+					{
+						"ability": "",
+						"branch": 1,
+						"capstone": true,
+						"id": "ss_s5_thirst_for_steel",
+						"passives": [
+							"thirst_for_steel"
+						],
+						"requires": "",
+						"tier": 5,
+						"type": "P"
+					}
+				]
+			}
+		]
+	},
 	"weapon_families": [
 		{
 			"family": "bow",

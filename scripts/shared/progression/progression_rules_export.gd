@@ -19,7 +19,8 @@ extends RefCounted
 ## [code]reasons[/code] ([EconomyReason] and [constant OP_KINDS]), [code]containers[/code]
 ## ([InventoryState]) and [code]combat[/code] ([CombatRules]), from P3 (P2 made them read from
 ## their classes without changing the file); [code]items[/code] ([ItemDatabase]) and
-## [code]starter_templates[/code] (the selectable [EquipmentTemplate]s), from P1. No state, clock
+## [code]starter_templates[/code] (the selectable [EquipmentTemplate]s), from P1; [code]weapon_families[/code]
+## (CMB-45) and [code]talent_trees[/code] (PRG-19). No state, clock
 ## or randomness: two calls give the same result.
 
 ## Path of the file, relative to the project root.
@@ -43,6 +44,7 @@ static func build() -> Dictionary:
 		"level_curve": _level_curve(),
 		"mastery_curve": _mastery_curve(),
 		"weapon_families": _weapon_families(),
+		"talent_trees": _talent_trees(),
 		"currencies": _currencies(),
 		"reasons": _reasons(),
 		"containers": _containers(),
@@ -147,6 +149,47 @@ static func _weapon_families() -> Array:
 				pool.append(String(CombatCatalog.ability(ability_id).name))
 		result.append({"family": String(family), "pool": pool})
 	return result
+
+
+## [code]talent_trees[/code] section (PRG-19, INV-18): the gates of the rows and, for each family that has a
+## tree (alphabetical order), its nodes in wire order with their id, branch, row, what they require, their type
+## and the ids of what they name (the ability a node A opens or a node V puts on the bar, the passives of a
+## node P). With it the platform checks the talents of a save (S10).
+static func _talent_trees() -> Dictionary:
+	var gates: Dictionary = {
+		"points": TalentRules.TIER_POINTS.duplicate(),
+		"levels": TalentRules.TIER_LEVELS.duplicate(),
+		"max_points": TalentRules.MAX_POINTS,
+		"reset_cost_per_level": TalentRules.RESET_COST_PER_LEVEL,
+		"reset_cost_per_mastery": TalentRules.RESET_COST_PER_MASTERY,
+		"free_reset_mastery": TalentRules.FREE_RESET_MASTERY,
+		"free_reset_level": TalentRules.FREE_RESET_LEVEL,
+	}
+	var families: Array[StringName] = []
+	for family: StringName in TalentCatalog.trees():
+		families.append(family)
+	# By String: the order of StringNames depends on when each one was interned.
+	families.sort_custom(func(a: StringName, b: StringName) -> bool: return String(a) < String(b))
+	var trees: Array = []
+	for family: StringName in families:
+		var nodes: Array = []
+		for node: TalentNode in TalentCatalog.tree(family).nodes:
+			var named: AbilityDefinition = node.unlock_ability if node.unlock_ability != null else node.variant
+			var passives: Array = []
+			for passive: PassiveDefinition in node.passives:
+				passives.append(String(passive.id))
+			nodes.append({
+				"id": String(node.id),
+				"branch": node.branch,
+				"tier": node.tier,
+				"requires": String(node.requires),
+				"type": node.type_letter(),
+				"capstone": node.capstone,
+				"ability": String(named.id) if named != null else "",
+				"passives": passives,
+			})
+		trees.append({"family": String(family), "nodes": nodes})
+	return {"gates": gates, "trees": trees}
 
 
 ## [code]currencies[/code] section (§5.1): code, id and cap of each currency ([Currency]).
