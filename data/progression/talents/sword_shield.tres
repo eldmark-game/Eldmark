@@ -1,0 +1,376 @@
+[gd_resource type="Resource" script_class="TalentTree" format=3]
+
+[ext_resource type="Script" path="res://scripts/shared/progression/talent_node.gd" id="1_r061x"]
+[ext_resource type="Script" path="res://scripts/shared/progression/action_modifier.gd" id="2_6r3wh"]
+[ext_resource type="Resource" path="res://data/combat/sword_shield/abilities/shield_bash.tres" id="3_88wn2"]
+[ext_resource type="Script" path="res://scripts/shared/progression/passive_definition.gd" id="4_xmbn2"]
+[ext_resource type="Resource" path="res://data/progression/passives/solid_guard.tres" id="5_wpt4f"]
+[ext_resource type="Resource" path="res://data/combat/sword_shield/abilities/shield_rush.tres" id="6_8sbia"]
+[ext_resource type="Resource" path="res://data/progression/passives/repression.tres" id="7_q2le1"]
+[ext_resource type="Resource" path="res://data/combat/sword_shield/abilities/sword_challenge.tres" id="8_40v5m"]
+[ext_resource type="Resource" path="res://data/progression/passives/firmness.tres" id="9_b4ll0"]
+[ext_resource type="Resource" path="res://data/combat/sword_shield/abilities/shield_wall.tres" id="10_mooig"]
+[ext_resource type="Resource" path="res://data/progression/passives/reprisal.tres" id="11_ooukq"]
+[ext_resource type="Resource" path="res://data/progression/passives/firm_footing.tres" id="12_pfwpv"]
+[ext_resource type="Resource" path="res://data/combat/sword_shield/abilities/shield_bash_2.tres" id="13_i0mpm"]
+[ext_resource type="Resource" path="res://data/progression/passives/bastion.tres" id="14_cmukp"]
+[ext_resource type="Resource" path="res://data/progression/passives/unbreakable.tres" id="15_dcy5c"]
+[ext_resource type="Resource" path="res://data/combat/sword_shield/sword_light_3.tres" id="16_p6tfy"]
+[ext_resource type="Resource" path="res://data/combat/shared/status/bleed.tres" id="17_a8tlo"]
+[ext_resource type="Resource" path="res://data/progression/passives/sharp_edge.tres" id="18_nya23"]
+[ext_resource type="Resource" path="res://data/progression/passives/punish.tres" id="19_db75i"]
+[ext_resource type="Resource" path="res://data/progression/passives/from_behind.tres" id="20_pacjn"]
+[ext_resource type="Resource" path="res://data/combat/sword_shield/abilities/sword_rending_thrust.tres" id="21_xah6y"]
+[ext_resource type="Resource" path="res://data/progression/passives/haemorrhage.tres" id="22_8tn5w"]
+[ext_resource type="Resource" path="res://data/combat/shared/status/slowed.tres" id="23_luoh7"]
+[ext_resource type="Resource" path="res://data/progression/passives/momentum.tres" id="24_iybwj"]
+[ext_resource type="Resource" path="res://data/progression/passives/finisher.tres" id="25_m73ob"]
+[ext_resource type="Resource" path="res://data/combat/sword_shield/sword_heavy.tres" id="26_m0q4s"]
+[ext_resource type="Resource" path="res://data/progression/passives/ruthless.tres" id="27_x210m"]
+[ext_resource type="Resource" path="res://data/combat/sword_shield/abilities/sword_rending_thrust_2.tres" id="28_u387k"]
+[ext_resource type="Resource" path="res://data/progression/passives/thirst_for_steel.tres" id="29_6wmjs"]
+[ext_resource type="Script" path="res://scripts/shared/progression/talent_tree.gd" id="30_7pw3v"]
+
+[sub_resource type="Resource" id="Resource_6f7tr"]
+script = ExtResource("2_6r3wh")
+ability = ExtResource("3_88wn2")
+stun_add_s = 0.2
+
+[sub_resource type="Resource" id="Resource_g8hqa"]
+script = ExtResource("1_r061x")
+id = &"ss_b0_bash_stun"
+display_name = "Shield Bash"
+description = "Shield Bash stuns for 0.2 s longer."
+modifiers = Array[ExtResource("2_6r3wh")]([SubResource("Resource_6f7tr")])
+
+[sub_resource type="Resource" id="Resource_y66pl"]
+script = ExtResource("1_r061x")
+id = &"ss_b0_solid_guard"
+column = 1
+display_name = "Solid Guard"
+description = "Blocking costs 10 % less stamina."
+passives = Array[ExtResource("4_xmbn2")]([ExtResource("5_wpt4f")])
+
+[sub_resource type="Resource" id="Resource_dj6xx"]
+script = ExtResource("2_6r3wh")
+ability = ExtResource("6_8sbia")
+knockback_add = 2.0
+
+[sub_resource type="Resource" id="Resource_q0gl5"]
+script = ExtResource("1_r061x")
+id = &"ss_b1_rush_knockback"
+tier = 1
+display_name = "Shield Rush"
+description = "Shield Rush pushes 2 m/s further."
+modifiers = Array[ExtResource("2_6r3wh")]([SubResource("Resource_dj6xx")])
+
+[sub_resource type="Resource" id="Resource_rc388"]
+script = ExtResource("2_6r3wh")
+ability = ExtResource("3_88wn2")
+damage_scale = 1.08
+
+[sub_resource type="Resource" id="Resource_rlb4r"]
+script = ExtResource("2_6r3wh")
+ability = ExtResource("6_8sbia")
+damage_scale = 1.08
+
+[sub_resource type="Resource" id="Resource_1qrft"]
+script = ExtResource("1_r061x")
+id = &"ss_b1_hardness"
+tier = 1
+column = 1
+display_name = "Hardness"
+description = "Shield Bash and Shield Rush deal 8 % more damage."
+modifiers = Array[ExtResource("2_6r3wh")]([SubResource("Resource_rc388"), SubResource("Resource_rlb4r")])
+
+[sub_resource type="Resource" id="Resource_fdnso"]
+script = ExtResource("1_r061x")
+id = &"ss_b1_repression"
+tier = 1
+column = 2
+display_name = "Repression"
+description = "After a parry, +15 % damage for 2 s (6 s internal cooldown)."
+passives = Array[ExtResource("4_xmbn2")]([ExtResource("7_q2le1")])
+
+[sub_resource type="Resource" id="Resource_aqqli"]
+script = ExtResource("1_r061x")
+id = &"ss_b2_challenge"
+tier = 2
+display_name = "Challenge"
+description = "Opens Challenge: it taunts the enemies around you and fortifies you."
+unlock_ability = ExtResource("8_40v5m")
+
+[sub_resource type="Resource" id="Resource_f61wx"]
+script = ExtResource("2_6r3wh")
+ability = ExtResource("8_40v5m")
+status_magnitude_add = 0.05
+
+[sub_resource type="Resource" id="Resource_pg8xc"]
+script = ExtResource("1_r061x")
+id = &"ss_b2_challenge_fortified"
+tier = 2
+column = 1
+requires = &"ss_b2_challenge"
+display_name = "Challenge"
+description = "The fortified that Challenge gives you is 5 % stronger."
+modifiers = Array[ExtResource("2_6r3wh")]([SubResource("Resource_f61wx")])
+
+[sub_resource type="Resource" id="Resource_2q5o8"]
+script = ExtResource("1_r061x")
+id = &"ss_b2_firmness"
+tier = 2
+column = 2
+display_name = "Firmness"
+description = "Controls on you last 10 % less."
+passives = Array[ExtResource("4_xmbn2")]([ExtResource("9_b4ll0")])
+
+[sub_resource type="Resource" id="Resource_w6l0d"]
+script = ExtResource("2_6r3wh")
+ability = ExtResource("10_mooig")
+block_stamina_scale = 0.85
+wall_half_extents_add = Vector3(0.4, 0, 0)
+
+[sub_resource type="Resource" id="Resource_5wtfe"]
+script = ExtResource("1_r061x")
+id = &"ss_b3_wall_cost"
+tier = 3
+display_name = "Shield Wall"
+description = "The wall costs 15 % less per blocked point and is 0.4 m wider."
+modifiers = Array[ExtResource("2_6r3wh")]([SubResource("Resource_w6l0d")])
+
+[sub_resource type="Resource" id="Resource_b003b"]
+script = ExtResource("1_r061x")
+id = &"ss_b3_reprisal"
+tier = 3
+column = 1
+display_name = "Reprisal"
+description = "Blocking a hit returns 30 blunt damage to the attacker (6 s internal cooldown)."
+passives = Array[ExtResource("4_xmbn2")]([ExtResource("11_ooukq")])
+
+[sub_resource type="Resource" id="Resource_kqof1"]
+script = ExtResource("1_r061x")
+id = &"ss_b3_firm_footing"
+tier = 3
+column = 2
+display_name = "Firm Footing"
+description = "While blocking, the knockback you take is halved."
+passives = Array[ExtResource("4_xmbn2")]([ExtResource("12_pfwpv")])
+
+[sub_resource type="Resource" id="Resource_emteh"]
+script = ExtResource("1_r061x")
+id = &"ss_b4_quick_bash"
+tier = 4
+display_name = "Quick Bash"
+description = "Shield Bash recharges in 10 s instead of 12 s."
+variant = ExtResource("13_i0mpm")
+
+[sub_resource type="Resource" id="Resource_ruj62"]
+script = ExtResource("1_r061x")
+id = &"ss_b4_bastion"
+tier = 4
+column = 1
+display_name = "Bastion"
+description = "+6 % mitigation with health above 50 %."
+passives = Array[ExtResource("4_xmbn2")]([ExtResource("14_cmukp")])
+
+[sub_resource type="Resource" id="Resource_1lr4d"]
+script = ExtResource("2_6r3wh")
+ability = ExtResource("8_40v5m")
+taunt_add_s = 2.0
+
+[sub_resource type="Resource" id="Resource_nyqhq"]
+script = ExtResource("1_r061x")
+id = &"ss_b4_challenge_taunt"
+tier = 4
+column = 2
+display_name = "Challenge"
+description = "Challenge taunts for 2 s longer."
+modifiers = Array[ExtResource("2_6r3wh")]([SubResource("Resource_1lr4d")])
+
+[sub_resource type="Resource" id="Resource_f4pvq"]
+script = ExtResource("1_r061x")
+id = &"ss_b5_unbreakable"
+tier = 5
+display_name = "Unbreakable"
+description = "If a hit leaves you under 30 % health, 25 % less damage taken for 4 s (45 s internal cooldown)."
+passives = Array[ExtResource("4_xmbn2")]([ExtResource("15_dcy5c")])
+capstone = true
+
+[sub_resource type="Resource" id="Resource_kwf6a"]
+script = ExtResource("2_6r3wh")
+attack = ExtResource("16_p6tfy")
+target_status = ExtResource("17_a8tlo")
+
+[sub_resource type="Resource" id="Resource_pjfve"]
+script = ExtResource("1_r061x")
+id = &"ss_s0_final_slash"
+branch = 1
+display_name = "Final Slash"
+description = "The third light attack applies 1 stack of bleed."
+modifiers = Array[ExtResource("2_6r3wh")]([SubResource("Resource_kwf6a")])
+
+[sub_resource type="Resource" id="Resource_jdby1"]
+script = ExtResource("1_r061x")
+id = &"ss_s0_sharp_edge"
+branch = 1
+column = 1
+display_name = "Sharp Edge"
+description = "+3 % damage of light attacks."
+passives = Array[ExtResource("4_xmbn2")]([ExtResource("18_nya23")])
+
+[sub_resource type="Resource" id="Resource_tvu1l"]
+script = ExtResource("2_6r3wh")
+ability = ExtResource("3_88wn2")
+damage_add = 20
+
+[sub_resource type="Resource" id="Resource_0r01p"]
+script = ExtResource("1_r061x")
+id = &"ss_s1_bash_damage"
+branch = 1
+tier = 1
+display_name = "Shield Bash"
+description = "Shield Bash deals 20 more damage."
+modifiers = Array[ExtResource("2_6r3wh")]([SubResource("Resource_tvu1l")])
+
+[sub_resource type="Resource" id="Resource_txrse"]
+script = ExtResource("1_r061x")
+id = &"ss_s1_punish"
+branch = 1
+tier = 1
+column = 1
+display_name = "Punish"
+description = "+6 % damage to staggered or stunned enemies."
+passives = Array[ExtResource("4_xmbn2")]([ExtResource("19_db75i")])
+
+[sub_resource type="Resource" id="Resource_o1e2k"]
+script = ExtResource("1_r061x")
+id = &"ss_s1_from_behind"
+branch = 1
+tier = 1
+column = 2
+display_name = "From Behind"
+description = "Your blows from behind deal 6.7 % more."
+passives = Array[ExtResource("4_xmbn2")]([ExtResource("20_pacjn")])
+
+[sub_resource type="Resource" id="Resource_au320"]
+script = ExtResource("1_r061x")
+id = &"ss_s2_rending_thrust"
+branch = 1
+tier = 2
+display_name = "Rending Thrust"
+description = "Opens Rending Thrust: a piercing thrust that makes its target vulnerable."
+unlock_ability = ExtResource("21_xah6y")
+
+[sub_resource type="Resource" id="Resource_3ac7x"]
+script = ExtResource("2_6r3wh")
+ability = ExtResource("21_xah6y")
+status_magnitude_add = 0.05
+
+[sub_resource type="Resource" id="Resource_l7ele"]
+script = ExtResource("1_r061x")
+id = &"ss_s2_thrust_vulnerable"
+branch = 1
+tier = 2
+column = 1
+requires = &"ss_s2_rending_thrust"
+display_name = "Rending Thrust"
+description = "The vulnerable that Rending Thrust applies is 5 % stronger."
+modifiers = Array[ExtResource("2_6r3wh")]([SubResource("Resource_3ac7x")])
+
+[sub_resource type="Resource" id="Resource_kmdsk"]
+script = ExtResource("1_r061x")
+id = &"ss_s2_haemorrhage"
+branch = 1
+tier = 2
+column = 2
+display_name = "Haemorrhage"
+description = "The bleed you apply lasts 2 s longer."
+passives = Array[ExtResource("4_xmbn2")]([ExtResource("22_8tn5w")])
+
+[sub_resource type="Resource" id="Resource_lk75c"]
+script = ExtResource("2_6r3wh")
+ability = ExtResource("6_8sbia")
+damage_add = 25
+target_status = ExtResource("23_luoh7")
+target_status_duration_s = 2.0
+
+[sub_resource type="Resource" id="Resource_ngq16"]
+script = ExtResource("1_r061x")
+id = &"ss_s3_rush_slow"
+branch = 1
+tier = 3
+display_name = "Shield Rush"
+description = "Shield Rush deals 25 more damage and slows for 2 s."
+modifiers = Array[ExtResource("2_6r3wh")]([SubResource("Resource_lk75c")])
+
+[sub_resource type="Resource" id="Resource_8olma"]
+script = ExtResource("1_r061x")
+id = &"ss_s3_momentum"
+branch = 1
+tier = 3
+column = 1
+display_name = "Momentum"
+description = "After a dodge, +6 % damage for 3 s (8 s internal cooldown)."
+passives = Array[ExtResource("4_xmbn2")]([ExtResource("24_iybwj")])
+
+[sub_resource type="Resource" id="Resource_sgws2"]
+script = ExtResource("1_r061x")
+id = &"ss_s3_finisher"
+branch = 1
+tier = 3
+column = 2
+display_name = "Finisher"
+description = "+8 % damage to enemies under 30 % health."
+passives = Array[ExtResource("4_xmbn2")]([ExtResource("25_m73ob")])
+
+[sub_resource type="Resource" id="Resource_s06c3"]
+script = ExtResource("2_6r3wh")
+attack = ExtResource("26_m0q4s")
+target_status = ExtResource("17_a8tlo")
+target_status_stacks = 2
+full_charge_only = true
+
+[sub_resource type="Resource" id="Resource_vj8cm"]
+script = ExtResource("1_r061x")
+id = &"ss_s4_heavy_bleed"
+branch = 1
+tier = 4
+display_name = "Heavy"
+description = "A fully charged heavy attack applies 2 stacks of bleed."
+modifiers = Array[ExtResource("2_6r3wh")]([SubResource("Resource_s06c3")])
+
+[sub_resource type="Resource" id="Resource_oeils"]
+script = ExtResource("1_r061x")
+id = &"ss_s4_ruthless"
+branch = 1
+tier = 4
+column = 1
+display_name = "Ruthless"
+description = "+2 % damage per stack of bleed on the target (max +6 %)."
+passives = Array[ExtResource("4_xmbn2")]([ExtResource("27_x210m")])
+
+[sub_resource type="Resource" id="Resource_eivab"]
+script = ExtResource("1_r061x")
+id = &"ss_s4_quick_thrust"
+branch = 1
+tier = 4
+column = 2
+display_name = "Quick Thrust"
+description = "Rending Thrust recharges in 10 s instead of 12 s."
+variant = ExtResource("28_u387k")
+
+[sub_resource type="Resource" id="Resource_5lyeo"]
+script = ExtResource("1_r061x")
+id = &"ss_s5_thirst_for_steel"
+branch = 1
+tier = 5
+display_name = "Thirst for Steel"
+description = "Knocking down or killing an enemy gives +12 % damage for 6 s (20 s internal cooldown)."
+passives = Array[ExtResource("4_xmbn2")]([ExtResource("29_6wmjs")])
+capstone = true
+
+[resource]
+script = ExtResource("30_7pw3v")
+family = &"sword_shield"
+branch_names = PackedStringArray("Bulwark", "Steel")
+nodes = Array[ExtResource("1_r061x")]([SubResource("Resource_g8hqa"), SubResource("Resource_y66pl"), SubResource("Resource_q0gl5"), SubResource("Resource_1qrft"), SubResource("Resource_fdnso"), SubResource("Resource_aqqli"), SubResource("Resource_pg8xc"), SubResource("Resource_2q5o8"), SubResource("Resource_5wtfe"), SubResource("Resource_b003b"), SubResource("Resource_kqof1"), SubResource("Resource_emteh"), SubResource("Resource_ruj62"), SubResource("Resource_nyqhq"), SubResource("Resource_f4pvq"), SubResource("Resource_pjfve"), SubResource("Resource_jdby1"), SubResource("Resource_0r01p"), SubResource("Resource_txrse"), SubResource("Resource_o1e2k"), SubResource("Resource_au320"), SubResource("Resource_l7ele"), SubResource("Resource_kmdsk"), SubResource("Resource_ngq16"), SubResource("Resource_8olma"), SubResource("Resource_sgws2"), SubResource("Resource_vj8cm"), SubResource("Resource_oeils"), SubResource("Resource_eivab"), SubResource("Resource_5lyeo")])

@@ -535,6 +535,28 @@ The earlier cooldown nodes (Shield Bash 12 → 10 s, Rush 16 → 14 s, Volley 10
 the later weapons (hatchet, life staff, fire staff, crossbow, frost gauntlet, hammer, greatsword, spear) arrive with a tree of the
 same shape, 2 new abilities and 30 nodes each, which the validator accepts or rejects.
 
+**As implemented (20 December 2026, PRG-19: the data and its rules; CMB-52 for the sword's abilities):**
+
+- Shared: `ActionModifier`, `TalentNode`, `TalentTree`, `TalentRules`, `TalentSet` and `TalentCatalog`, and the tree of the sword and
+  shield in `data/progression/talents/sword_shield.tres`: 30 nodes in wire order (branch 0, rows 0 to 5, then branch 1), each of one
+  type: A (opens an ability), V (its catalog variant), M (one or two `ActionModifier`s of an ability or an attack of the weapon) or
+  P (passives of the closed set). The catalog validates the shape (2 + 3 + 3 + 3 + 3 + 1 nodes per branch), the ids, the types, the
+  requirements and that everything it names exists and belongs to the weapon.
+- The gates: a row opens with the points its branch has in the rows under it (`[0, 2, 4, 6, 8, 10]`) and with the level
+  (`[1, 1, 8, 14, 20, 25]`); what a node requires must be in; at most `points` nodes (the mastery level of the family, 20 at most)
+  and one capstone. Changing talents only adds nodes; resetting costs `4 · L + 10 · mastery` gold (free with mastery < 5 or
+  level < 15).
+- The branch abilities of the sword and shield (CMB-52): Challenge (`sword_challenge`: 360° and 6 m, the cap of V9 instead of the 8 m
+  of the table; `fortified` 15 % for 4 s; taunt 4 s, which waits for the threat table of MUN-54) and Rending Thrust
+  (`sword_rending_thrust`: 3 m, 40°, 110 piercing, `vulnerable` +10 % for 6 s), with the catalog variants `shield_bash_2` and
+  `sword_rending_thrust_2` (cooldown 12 → 10 s, `upgrade_of`): the weapon's pool has 7 entries and the default bar is still the base
+  triple. A variant differs from its base in a predicted field and in no server field; there are at most two per weapon.
+- The nodes the closed set did not cover: Hardness is an M (it improves two abilities), Haemorrhage adds 2 s to the bleed it applies
+  (a flat addition of the closed set), Ruthless gives +2 % per stack of bleed on the target, Firm Footing halves the knockback
+  received while blocking and Reprisal returns 30 blunt damage to whoever hits the block.
+- What is missing: the server (SET_TALENTS and RESET_TALENTS, applying the passives and the modifiers, the unlock of the abilities),
+  the platform's `character_talents`, the window K (UI-30) and the validator of PRG-51; then the bow's tree and its two abilities (N7).
+
 ### 7.3 Passives: a closed set (`PassiveDefinition`)
 
 Shared by talents, specialization ranks and attribute thresholds.
