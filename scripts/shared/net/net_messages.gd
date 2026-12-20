@@ -2401,9 +2401,12 @@ class ObjectState:
 ## [member op] 1 applied or renewed and 2 removed ([enum StatusOp]) and [member until_tick] the end (exclusive).
 ## [br]- [code]HEAL[/code] (15 B): [code]u16 healer, u16 amount, u16 source[/code]. [member net_id] is the
 ## healed one, [member healer] whoever heals (0 = themselves) and the source goes in [member attack_id].
-## [br]- [code]LOADOUT[/code] (15 B): [code]u8 template_id, u16 weapon_1, u16 weapon_2, u8 charges[/code].
+## [br]- [code]LOADOUT[/code] (20 B): [code]u8 template_id, u16 weapon_1, u16 weapon_2, u8 charges, u8[3]
+## ability_picks, u16 ultimate_id[/code] (v2, CMB-45; v1 was 15 B without the last two).
 ## [member net_id] is the player; the weapons, in slot order (0 = none); [member charges], those of the
-## two potions (bits 0-3 and 4-7; 0 for whoever is not the owner).
+## two potions (bits 0-3 and 4-7; 0 for whoever is not the owner); [member picks], the six picks of the bar as
+## [method CombatState.picks_bytes] (the active weapon first; 0 for whoever is not the owner) and
+## [member ultimate_id], the id of the ultimate (0 for whoever is not the owner, and while nobody has one).
 ## [br]- [code]DOWNED[/code] (13 B): [code]u16 attacker, u16 source[/code]. [member net_id] is the knocked down one;
 ## the source goes in [member attack_id].
 ## [br]- [code]INTERACT[/code] (16 B): [code]u16 actor, u8 op, u32 end_tick[/code]. [member net_id] is the
@@ -2437,7 +2440,7 @@ class EntityEvent:
 	const TELEGRAPH_DATA_SIZE: int = 17
 	const STATUS_DATA_SIZE: int = 9
 	const HEAL_DATA_SIZE: int = 6
-	const LOADOUT_DATA_SIZE: int = 6
+	const LOADOUT_DATA_SIZE: int = 11
 	const DOWNED_DATA_SIZE: int = 4
 	const INTERACT_DATA_SIZE: int = 7
 	const LEVEL_UP_DATA_SIZE: int = 1
@@ -2519,6 +2522,11 @@ class EntityEvent:
 	var weapon_2: int = 0
 	## LOADOUT: charges of the two potions (bits 0-3 and 4-7); 0 if the receiver is not the owner.
 	var charges: int = 0
+	## LOADOUT (v2): the six picks of the bar as [method CombatState.picks_bytes] (the active weapon first); 0 if the
+	## receiver is not the owner.
+	var picks: int = 0
+	## LOADOUT (v2): id of the ultimate (0 = none, or the receiver is not the owner).
+	var ultimate_id: int = 0
 	## INTERACT: net_id of whoever revives or executes.
 	var actor: int = 0
 	## INTERACT: tick at which the revive or execute would end.
@@ -2633,10 +2641,12 @@ class EntityEvent:
 		return created
 
 
-	## Loadout of [param player_id]: the template, its weapons in slot order and the potion charges
-	## (0 for whoever is not the owner).
+	## Loadout of [param player_id]: the template, its weapons in slot order, the potion charges
+	## (0 for whoever is not the owner) and, since v2 (CMB-45), the six picks of the bar packed as
+	## [member CombatState.ability_picks] ([param picks]; 0 for whoever is not the owner) and the id of the
+	## ultimate ([param ultimate_id]; 0 for whoever is not the owner).
 	static func loadout(player_id: int, event_tick: int, id_of_template: int, first_weapon: int,
-			second_weapon: int, consumable_charges: int) -> EntityEvent:
+			second_weapon: int, consumable_charges: int, picks: int = 0, ultimate_id: int = 0) -> EntityEvent:
 		var created := EntityEvent.new()
 		created.event = Kind.LOADOUT
 		created.net_id = player_id
@@ -2645,6 +2655,8 @@ class EntityEvent:
 		created.weapon_1 = first_weapon
 		created.weapon_2 = second_weapon
 		created.charges = consumable_charges
+		created.picks = picks
+		created.ultimate_id = ultimate_id
 		return created
 
 
@@ -2789,6 +2801,10 @@ class EntityEvent:
 				bytes.encode_u16(10, weapon_1 & 0xFFFF)
 				bytes.encode_u16(12, weapon_2 & 0xFFFF)
 				bytes.encode_u8(14, charges & 0xFF)
+				bytes.encode_u8(15, picks & 0xFF)
+				bytes.encode_u8(16, (picks >> 8) & 0xFF)
+				bytes.encode_u8(17, (picks >> 16) & 0xFF)
+				bytes.encode_u16(18, ultimate_id & 0xFFFF)
 			Kind.DOWNED:
 				bytes.encode_u16(9, attacker & 0xFFFF)
 				bytes.encode_u16(11, attack_id & 0xFFFF)
@@ -2890,6 +2906,8 @@ class EntityEvent:
 				parsed.weapon_1 = bytes.decode_u16(10)
 				parsed.weapon_2 = bytes.decode_u16(12)
 				parsed.charges = bytes.decode_u8(14)
+				parsed.picks = bytes.decode_u8(15) | (bytes.decode_u8(16) << 8) | (bytes.decode_u8(17) << 16)
+				parsed.ultimate_id = bytes.decode_u16(18)
 			Kind.DOWNED:
 				if declared != DOWNED_DATA_SIZE:
 					return null

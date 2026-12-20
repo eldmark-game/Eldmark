@@ -94,7 +94,7 @@ func test_protocol_constants() -> void:
 	assert_eq(ProgressMessages.InventoryFull.MAX_SIZE, 1089, "INVENTORY_FULL ≤ 1089 B")
 	assert_eq(ProgressMessages.NO_SLOT, 0xFF, "destination of DESTROY")
 	assert_eq(NetMessages.PLAYER_SPAWN_TAIL_SIZE, 9, "+9 B of the PLAYER SPAWN")
-	assert_eq(NetProtocol.PROTOCOL_VERSION, 10, "protocol 10 (MASTERY_UPDATE) came after the 9 of the build messages")
+	assert_eq(NetProtocol.PROTOCOL_VERSION, 11, "protocol 11 (the picked abilities) came after the 10 of MASTERY_UPDATE")
 	assert_eq([NetProtocol.MSG_BUILD_REQUEST, NetProtocol.MSG_BUILD_STATE, NetProtocol.MSG_MASTERY_UPDATE],
 			[0x60, 0x61, 0x62], "the build and mastery messages")
 
@@ -951,17 +951,23 @@ func test_build_state_layout_and_round_trip() -> void:
 	state.max_health = 1015
 	state.damage_factor_milli = 1015
 	state.physical_taken_milli = 1178
+	state.picks_1 = PackedInt32Array([1, 2, 3])
+	state.picks_2 = PackedInt32Array([3, 2, 1])
 	var bytes: PackedByteArray = state.encode()
-	assert_eq(bytes.size(), 23, "23 B")
+	assert_eq(bytes.size(), 29, "29 B")
 	assert_eq([bytes[0], bytes[5], bytes[6], bytes[7]], [0x61, 0, 6, 1], "type, code, level and flags")
 	assert_eq([bytes[8], bytes[9], bytes[10], bytes[11], bytes[12]], [4, 2, 0, 0, 4], "5 × u8 at 8")
 	assert_eq([bytes.decode_u32(13), bytes.decode_u16(17), bytes.decode_u16(19), bytes.decode_u16(21)],
 			[1015, 1015, 1178, 1000], "u32 max_health at 13 and the three u16 of the sheet")
+	assert_eq([bytes[23], bytes[24], bytes[25], bytes[26], bytes[27], bytes[28]], [1, 2, 3, 3, 2, 1],
+			"the picks of the weapon in slot 1 at 23 and of the one in slot 2 at 26")
 	var back: ProgressMessages.BuildState = ProgressMessages.BuildState.decode(bytes)
 	if assert_not_null(back, "decode"):
 		assert_eq([back.request_id, back.code, back.level, back.normalized, back.spent, back.max_health,
 				back.damage_factor_milli, back.physical_taken_milli, back.elemental_taken_milli],
 				[7, 0, 6, true, PackedInt32Array([4, 2, 0, 0, 4]), 1015, 1015, 1178, 1000], "fields")
+		assert_eq([back.picks_1, back.picks_2], [PackedInt32Array([1, 2, 3]), PackedInt32Array([3, 2, 1])],
+				"and the picks")
 	state.code = ProgressMessages.BuildState.Result.RATE
 	assert_eq(ProgressMessages.BuildState.decode(state.encode()).code, 4, "the RATE code")
 	state.level = 61
@@ -969,8 +975,30 @@ func test_build_state_layout_and_round_trip() -> void:
 	state.level = 6
 	state.spent = PackedInt32Array([256, 0, 0, 0, 0])
 	assert_eq(state.encode(), PackedByteArray(), "a point that does not fit in u8 is not encoded")
+	state.spent = PackedInt32Array([4, 2, 0, 0, 4])
+	state.picks_1 = PackedInt32Array([16, 0, 0])
+	assert_eq(state.encode(), PackedByteArray(), "a pick that does not fit in a nibble is not encoded")
 	assert_null(ProgressMessages.BuildState.decode(PackedByteArray([0x61, 0, 0, 0, 0, 9])), "an unknown code")
-	assert_null(ProgressMessages.BuildState.decode(bytes.slice(0, 22)), "22 B")
+	assert_null(ProgressMessages.BuildState.decode(bytes.slice(0, 28)), "28 B")
+
+
+## SET_ABILITIES (protocol 11, CMB-45): the weapon family and three pool indices.
+func test_build_request_set_abilities_layout_and_round_trip() -> void:
+	var request: ProgressMessages.BuildRequest = ProgressMessages.BuildRequest.set_abilities(9, 2,
+			PackedInt32Array([3, 1, 2]))
+	var bytes: PackedByteArray = request.encode()
+	assert_eq(bytes.size(), 14, "14 B")
+	assert_eq([bytes[0], bytes[1]], [0x60, 5], "type and op")
+	assert_eq([bytes.decode_u32(2), bytes.decode_u16(6)], [9, 2], "request_id and family")
+	assert_eq([bytes.decode_u16(8), bytes.decode_u16(10), bytes.decode_u16(12)], [3, 1, 2], "the three picks")
+	var back: ProgressMessages.BuildRequest = ProgressMessages.BuildRequest.decode(bytes)
+	if assert_not_null(back, "decode"):
+		assert_eq([back.op, back.family, back.picks], [ProgressMessages.BuildRequest.Op.SET_ABILITIES, 2,
+				PackedInt32Array([3, 1, 2])], "fields")
+	assert_null(ProgressMessages.BuildRequest.decode(bytes.slice(0, 13)), "13 B")
+	assert_null(ProgressMessages.BuildRequest.decode(PackedByteArray([0x60, 3, 1, 0, 0, 0])), "an unknown op")
+	assert_eq(ProgressMessages.BuildRequest.set_abilities(0, 1, PackedInt32Array([1, 2, 3])).encode(),
+			PackedByteArray(), "without a request id nothing is encoded")
 
 
 # --- MASTERY_UPDATE -------------------------------------------------------------------------------

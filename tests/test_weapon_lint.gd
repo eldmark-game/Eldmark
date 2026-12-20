@@ -46,7 +46,11 @@ func test_player_weapons_declare_roles_tags_band_and_attributes() -> void:
 	assert_true(bow.roles & WeaponDefinition.Role.RANGED != 0, "the bow is ranged")
 	assert_near(sword.block_magic_mitigation, 0.5, 0.0001, "the shield stops half of magic")
 	assert_false(sword.uses_mana or bow.uses_mana, "neither uses mana")
-	assert_eq(CombatCatalog.ability_pool(CombatCatalog.weapon_id(&"bow")).size(), 0, "no pool yet")
+	# CMB-45: the three base abilities are the pool until PRG-19 writes the five actives of each weapon.
+	var bow_id: int = CombatCatalog.weapon_id(&"bow")
+	assert_eq(CombatCatalog.ability_pool(bow_id), bow.ability_ids, "the pool is the base triple")
+	assert_eq(CombatCatalog.default_picks(bow_id), PackedInt32Array([1, 2, 3]),
+			"the default bar is the base triple (1-based pool indices)")
 
 
 func test_bands_are_data_and_every_weapon_band_exists() -> void:
@@ -87,12 +91,11 @@ func test_predicted_v2_fields_change_the_fingerprint() -> void:
 	assert_true(_hash_with(func(w: WeaponDefinition) -> void: w.uses_mana = true) != base_hash,
 			"uses_mana is predicted")
 	var with_pool: int = _hash_with(func(w: WeaponDefinition) -> void:
-		w.ability_pool = w.abilities.duplicate())
+		w.ability_pool.reverse())
 	assert_true(with_pool != base_hash, "the ability pool is predicted")
 	var with_picks: int = _hash_with(func(w: WeaponDefinition) -> void:
-		w.ability_pool = w.abilities.duplicate()
-		w.default_picks = PackedInt32Array([2, 1, 0]))
-	assert_true(with_picks != with_pool, "the default picks are predicted")
+		w.default_picks = PackedInt32Array([2, 1, 3]))
+	assert_true(with_picks != base_hash, "the default picks are predicted")
 
 
 func test_v2_validation_errors() -> void:
@@ -198,12 +201,22 @@ func test_seeded_violations_fail_the_rule_they_break() -> void:
 			func(t: CombatTables) -> void:
 				var bow: WeaponTicks = _weapon(t, &"bow")
 				bow.ability_pool_ids = PackedInt32Array([bow.ability_ids[0], bow.ability_ids[1]])
-				bow.default_picks = PackedInt32Array([0, 1, 0])},
+				bow.default_picks = PackedInt32Array([1, 2, 1])},
+		{"rule": "V1", "what": "a pool of three that is not the base triple", "mutate":
+			func(t: CombatTables) -> void:
+				var bow: WeaponTicks = _weapon(t, &"bow")
+				bow.ability_pool_ids = PackedInt32Array([bow.ability_ids[0], bow.ability_ids[1],
+						_weapon(t, &"sword_shield").ability_ids[0]])
+				bow.default_picks = PackedInt32Array([1, 2, 3])},
 		{"rule": "V1", "what": "a pick outside the pool", "mutate":
 			func(t: CombatTables) -> void:
 				var bow: WeaponTicks = _weapon(t, &"bow")
 				bow.ability_pool_ids = PackedInt32Array([1, 2, 3, 4, 5])
-				bow.default_picks = PackedInt32Array([0, 1, 9])},
+				bow.default_picks = PackedInt32Array([1, 2, 9])},
+		{"rule": "V1", "what": "a pick of 0 (picks are 1-based)", "mutate":
+			func(t: CombatTables) -> void:
+				var bow: WeaponTicks = _weapon(t, &"bow")
+				bow.default_picks = PackedInt32Array([0, 1, 2])},
 	]
 	for entry: Dictionary in cases:
 		var tables: CombatTables = CombatCatalog.build_from_directory("res://data/combat")
@@ -226,10 +239,10 @@ func test_a_weapon_that_is_fine_after_a_harmless_change_still_passes() -> void:
 func test_a_pool_of_five_with_three_picks_passes_the_structure_rules() -> void:
 	var tables: CombatTables = CombatCatalog.build_from_directory("res://data/combat")
 	var bow: WeaponTicks = _weapon(tables, &"bow")
-	# The three slot abilities plus two more of the catalog stand in for the pool until CMB-45 writes the real one.
+	# The three slot abilities plus two more of the catalog stand in for the pool until PRG-19 writes the real one.
 	bow.ability_pool_ids = PackedInt32Array([bow.ability_ids[0], bow.ability_ids[1], bow.ability_ids[2],
 			_weapon(tables, &"sword_shield").ability_ids[0], _weapon(tables, &"sword_shield").ability_ids[1]])
-	bow.default_picks = PackedInt32Array([0, 1, 2])
+	bow.default_picks = PackedInt32Array([1, 2, 3])
 	var by_weapon: Dictionary = WeaponValidator.validate_all(tables)
 	var structure := PackedStringArray()
 	for error: String in by_weapon[&"bow"]:
@@ -239,7 +252,7 @@ func test_a_pool_of_five_with_three_picks_passes_the_structure_rules() -> void:
 	# Two weapons may not share a pool ability.
 	var sword: WeaponTicks = _weapon(tables, &"sword_shield")
 	sword.ability_pool_ids = PackedInt32Array(bow.ability_pool_ids)
-	sword.default_picks = PackedInt32Array([0, 1, 2])
+	sword.default_picks = PackedInt32Array([1, 2, 3])
 	var shared: bool = false
 	for error: String in WeaponValidator.all_errors(tables):
 		if error.contains("is in the pool of"):

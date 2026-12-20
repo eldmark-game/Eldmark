@@ -7,15 +7,16 @@ extends RefCounted
 ## and checks that what is measured is what is computed here.
 ## [br][br]
 ## [b]Rules checked today[/b]: V1 (structure: lights, heavy, three slot abilities, the pool when it has entries
-## and its default picks), V2 (mana flag against mana costs), V3 (cooldowns), V4 (band), V5 (abilities against the
-## light), V6 (control), V7 (burst), V8 (healing) and the shape part of V9 (reach of the hit and warning of a heavy
-## hit). Rules that need data that does not exist yet are listed in [constant PENDING] and are checked as the
-## data arrives: variants with [code]upgrade_of[/code] (CMB-52), mana costs (CMB-48), ground areas (CMB-49),
-## ultimates (CMB-54), display texts (V10), clip sets (V11, client) and passives (V12, CMB-55).
+## and its 1-based default picks), V2 (mana flag against mana costs), V3 (cooldowns), V4 (band), V5 (abilities
+## against the light), V6 (control), V7 (burst), V8 (healing) and the shape part of V9 (reach of the hit and
+## warning of a heavy hit). Rules that need data that does not exist yet are listed in [constant PENDING] and
+## are checked as the data arrives: variants with [code]upgrade_of[/code] (CMB-52), mana costs (CMB-48), ground
+## areas (CMB-49), ultimates (CMB-54), display texts (V10), clip sets (V11, client) and passives (V12, CMB-55).
 
 ## Rules the data cannot express yet, with the package that brings it.
 const PENDING: Dictionary[String, String] = {
 	"V1 variants": "upgrade_of and the 2-variant limit wait for CMB-52",
+	"V1 pool size": "a pool of only the three base abilities is accepted until PRG-19 writes the five actives",
 	"V2 costs": "mana_cost and mana_per_s wait for CMB-48",
 	"V3 ultimates": "ultimates (>= 120 s) wait for CMB-54",
 	"V9 ground areas": "GroundAreaDefinition waits for CMB-49",
@@ -243,7 +244,9 @@ static func _check_structure(weapon: WeaponTicks, tables: CombatTables, errors: 
 	var pool: PackedInt32Array = weapon.ability_pool_ids
 	if pool.is_empty():
 		return
-	if pool.size() < MIN_POOL or pool.size() > MAX_POOL:
+	# Until PRG-19 writes the real pools (five actives and their variants), a weapon may declare as its pool
+	# its own three base abilities, which are also its default bar (CMB-45).
+	if not _is_base_pool(weapon) and (pool.size() < MIN_POOL or pool.size() > MAX_POOL):
 		errors.append("V1: the pool has %d abilities (%d-%d)" % [pool.size(), MIN_POOL, MAX_POOL])
 	var seen: Dictionary = {}
 	for ability_id: int in pool:
@@ -260,7 +263,8 @@ static func _check_structure(weapon: WeaponTicks, tables: CombatTables, errors: 
 		errors.append("V1: %d default picks (%d)" % [picks.size(), PICKS])
 	var chosen: Dictionary = {}
 	for pick: int in picks:
-		if pick < 0 or pick >= pool.size():
+		# A pick is a 1-based pool index, like the nibbles of [member CombatState.ability_picks] (0 = empty).
+		if pick < 1 or pick > pool.size():
 			errors.append("V1: pick %d is outside the pool" % pick)
 		if chosen.has(pick):
 			errors.append("V1: pick %d twice" % pick)
@@ -356,6 +360,17 @@ static func _abilities_of(ids: PackedInt32Array, tables: CombatTables) -> Array[
 		if ability != null:
 			result.append(ability)
 	return result
+
+
+# True when the pool of [param weapon] is exactly its own slot abilities: the transitional pool of CMB-45, which
+# stays until PRG-19 writes the five actives of each weapon.
+static func _is_base_pool(weapon: WeaponTicks) -> bool:
+	if weapon.ability_pool_ids.size() != weapon.ability_ids.size():
+		return false
+	for ability_id: int in weapon.ability_pool_ids:
+		if not weapon.ability_ids.has(ability_id):
+			return false
+	return true
 
 
 # The three pool abilities that add the most DPS (the default triple if the weapon has no pool yet).

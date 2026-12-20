@@ -335,15 +335,18 @@ func test_heal_loadout_and_downed_layouts() -> void:
 	var marksman: int = CombatCatalog.template_id(&"marksman")
 	var charges: int = CombatState.pack_charges(2, 3)
 	var loadout: NetMessages.EntityEvent = NetMessages.EntityEvent.loadout(41, 1001, marksman, bow, sword,
-			charges)
+			charges, 0x005432, 0)
 	var loadout_bytes: PackedByteArray = loadout.encode()
-	assert_eq(loadout_bytes.size(), 15, "LOADOUT: 15 B")
+	assert_eq(loadout_bytes.size(), 20, "LOADOUT: 20 B (v2)")
 	assert_eq(loadout_bytes.decode_u8(7), 9, "u8 event: LOADOUT")
-	assert_eq(loadout_bytes.decode_u8(8), 6, "u8 len")
+	assert_eq(loadout_bytes.decode_u8(8), 11, "u8 len")
 	assert_eq(loadout_bytes.decode_u8(9), marksman, "u8 template_id at 9")
 	assert_eq(loadout_bytes.decode_u16(10), bow, "u16 weapon_1 at 10")
 	assert_eq(loadout_bytes.decode_u16(12), sword, "u16 weapon_2 at 12")
 	assert_eq(loadout_bytes.decode_u8(14), charges, "u8 charges at 14")
+	assert_eq([loadout_bytes.decode_u8(15), loadout_bytes.decode_u8(16), loadout_bytes.decode_u8(17)],
+			[0x32, 0x54, 0x00], "u8[3] ability_picks at 15 (one nibble per bar slot, the active weapon first)")
+	assert_eq(loadout_bytes.decode_u16(18), 0, "u16 ultimate_id at 18 (nobody has one yet)")
 	var loadout_back: NetMessages.EntityEvent = NetMessages.EntityEvent.decode(loadout_bytes)
 	if assert_not_null(loadout_back, "decode of the LOADOUT"):
 		assert_eq(loadout_back.template_id, marksman, "template_id")
@@ -351,12 +354,15 @@ func test_heal_loadout_and_downed_layouts() -> void:
 		assert_eq(loadout_back.weapon_2, sword, "weapon_2")
 		assert_eq(loadout_back.charges & 0x0F, 2, "charges of potion 1 (bits 0-3)")
 		assert_eq(loadout_back.charges >> 4, 3, "charges of potion 2 (bits 4-7)")
+		assert_eq(loadout_back.picks, 0x005432, "the six picks")
+		assert_eq(loadout_back.ultimate_id, 0, "the ultimate")
 		assert_eq(loadout_back.encode(), loadout_bytes, "re-encoding gives the same bytes")
 	var others: NetMessages.EntityEvent = NetMessages.EntityEvent.decode(
 			NetMessages.EntityEvent.loadout(41, 1001, marksman, bow, 0, 0).encode())
 	if assert_not_null(others, "someone else's LOADOUT, without a second weapon"):
 		assert_eq(others.weapon_2, 0, "0 = none")
 		assert_eq(others.charges, 0, "for whoever is not the owner, charges 0")
+		assert_eq(others.picks, 0, "and picks 0 (they are private)")
 
 	var bash: int = CombatSource.make(CombatSource.Kind.ABILITY, CombatCatalog.ability_id(&"shield_bash"))
 	var downed: NetMessages.EntityEvent = NetMessages.EntityEvent.downed(42, 1002, 77, bash)
@@ -516,7 +522,7 @@ func test_snapshot_status_bit_3_is_downed() -> void:
 	snapshot.status = NetMessages.STATUS_DOWNED | NetMessages.STATUS_IN_COMBAT
 	var bytes: PackedByteArray = snapshot.encode()
 	var extra_offset: int = 13 + PlayerState.ENCODED_SIZE
-	assert_eq(extra_offset, 124, "the extra block starts at 124 with the 111 B state")
+	assert_eq(extra_offset, 137, "the extra block starts at 137 with the 124 B state")
 	assert_eq(bytes.decode_u16(extra_offset), 250, "u16 health: the knocked-down health")
 	assert_eq(bytes.decode_u16(extra_offset + 2), 400, "u16 max_health: the knocked-down one")
 	assert_eq(bytes.decode_u8(extra_offset + 4), 0b1001, "u8 status: bit 3 knocked down and bit 0 in combat")
@@ -550,6 +556,10 @@ func test_player_spawn_carries_the_whole_v6_state() -> void:
 	combat.consumable_charges = CombatState.pack_charges(2, 3)
 	combat.move_effect_ids = PackedInt32Array([CombatCatalog.status_id(&"slowed"), 0])
 	combat.move_effect_until = PackedInt64Array([9999, 0])
+	combat.ability_picks = 0x005432
+	combat.ultimate_ready = 777
+	combat.mana = 1000 | (1 << 10)
+	combat.mana_regen_tick = 888
 	var spawn := NetMessages.EntitySpawn.new()
 	spawn.net_id = 12
 	spawn.spawn_tick = 100
@@ -557,13 +567,16 @@ func test_player_spawn_carries_the_whole_v6_state() -> void:
 	spawn.state = state
 	spawn.display_name = "Ana"
 	var bytes: PackedByteArray = spawn.encode()
-	assert_eq(bytes.size(), 10 + 111 + 1 + 3 + 9,
-			"player SPAWN: 10 B + 111 B of state + name + 9 B of level and appearance (v7)")
+	assert_eq(bytes.size(), 10 + 124 + 1 + 3 + 9,
+			"player SPAWN: 10 B + 124 B of state + name + 9 B of level and appearance (v7)")
 	var back: NetMessages.EntitySpawn = NetMessages.EntitySpawn.decode(bytes)
 	if assert_not_null(back, "decode") and assert_not_null(back.state, "with state"):
-		assert_true(back.state.equals_exact(state), "the 111 B state arrives exact")
+		assert_true(back.state.equals_exact(state), "the 124 B state arrives exact")
 		assert_eq(back.state.combat.alt_weapon_id, combat.alt_weapon_id, "the weapon pair")
 		assert_true(back.state.combat.is_second_slot(), "and the active slot")
+		assert_eq([back.state.combat.ability_picks, back.state.combat.ultimate_ready, back.state.combat.mana,
+				back.state.combat.mana_regen_tick], [0x005432, 777, 1000 | (1 << 10), 888],
+				"the picks, the ultimate's cooldown, the mana word and its tick (v6)")
 		assert_true(EntityRecord.from_state(12, back.kind, back.state, 0).is_second_slot(),
 				"the remote takes bit 3 from its first sample of the SPAWN")
 

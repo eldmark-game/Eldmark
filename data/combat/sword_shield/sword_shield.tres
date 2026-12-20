@@ -34,3 +34,5 @@ secondary_attribute = 1
 secondary_weight = 0.5
 block_magic_mitigation = 0.5
 backstab_multiplier = 1.5
+ability_pool = Array[ExtResource("8_ability")]([ExtResource("9_bash"), ExtResource("10_rush"), ExtResource("11_wall")])
+default_picks = PackedInt32Array(1, 2, 3)

@@ -14,13 +14,13 @@ extends RefCounted
 ## 28      u8       flags: bit 0 = grounded, bits 1-3 = coyote_ticks, bits 4-7 = jump_buffer_ticks
 ## 29      u16      prev_buttons
 ## 31      u32      last_input_tick
-## 35      76 B     combat (CombatState v5, see docs/combat.md section 3.1 and docs/abilities.md
+## 35      89 B     combat (CombatState v6, see docs/combat.md section 3.1 and docs/abilities.md
 ##                  section 3.1)
 ## [/codeblock]
 
 ## Size in bytes of an encoded state (35 for movement and [constant CombatState.ENCODED_SIZE] for
 ## combat).
-const ENCODED_SIZE: int = 111
+const ENCODED_SIZE: int = 124
 ## Offset of the combat state inside the encoded state.
 const COMBAT_OFFSET: int = 35
 ## Maximum value of [member coyote_ticks] (takes 3 bits of the flags).

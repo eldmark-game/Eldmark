@@ -1,8 +1,8 @@
 extends TestCase
-## Tests for version 5 of [CombatState] (docs/abilities.md, section 3.1): 76 B inside a 111 B
-## [PlayerState], each new field at its offset, round trip, the new format of
-## [member CombatState.buffered] (bits 0-3 type, 4-7 ticks), the charges, the active slot, the array
-## copy and that the reconciliation comparison notices each new field.
+## Tests for the version 5 fields of [CombatState] (docs/abilities.md, section 3.1), each one at its
+## offset, round trip, the new format of [member CombatState.buffered] (bits 0-3 type, 4-7 ticks), the
+## charges, the active slot, the array copy and that the reconciliation comparison notices each one.
+## They keep their offsets inside version 6: 89 B in a 124 B [PlayerState] (test_combat_state_v6.gd).
 
 const Action = CombatState.Action
 
@@ -31,11 +31,11 @@ func _full_state() -> CombatState:
 
 
 func test_sizes() -> void:
-	assert_eq(CombatState.ENCODED_SIZE, 76, "the v5 combat state takes 76 B")
-	assert_eq(PlayerState.ENCODED_SIZE, 111, "the player state takes 111 B")
+	assert_eq(CombatState.ENCODED_SIZE, 89, "the combat state takes 89 B (version 6 keeps the v5 fields)")
+	assert_eq(PlayerState.ENCODED_SIZE, 124, "the player state takes 124 B")
 	assert_eq(PlayerState.ENCODED_SIZE, PlayerState.COMBAT_OFFSET + CombatState.ENCODED_SIZE,
-			"35 + 76")
-	assert_eq(PlayerState.new().encode().size(), 111, "encode() gives 111 B")
+			"35 + 89")
+	assert_eq(PlayerState.new().encode().size(), 124, "encode() gives 124 B")
 	assert_eq(CombatState.ABILITY_SLOTS, 3, "3 ability slots")
 	assert_eq(CombatState.MOVE_EFFECT_SLOTS, 2, "2 movement effect slots")
 
@@ -55,7 +55,7 @@ func test_every_new_field_is_at_its_offset() -> void:
 	var state := PlayerState.new()
 	state.combat = _full_state()
 	var bytes: PackedByteArray = state.encode()
-	if not assert_eq(bytes.size(), 111, "size"):
+	if not assert_eq(bytes.size(), 124, "size"):
 		return
 	assert_eq(bytes.decode_u8(35), Action.ABILITY, "u8 action at 35")
 	assert_eq(bytes.decode_u16(36), 0x0203, "u16 action_id at 36 (the ability)")
@@ -80,7 +80,7 @@ func test_every_new_field_is_at_its_offset() -> void:
 func test_roundtrip_of_the_new_fields() -> void:
 	var original: CombatState = _full_state()
 	var decoded: PlayerState = PlayerState.decode(_with_combat(original).encode())
-	if not assert_not_null(decoded, "decode() of 111 B"):
+	if not assert_not_null(decoded, "decode() of 124 B"):
 		return
 	var c: CombatState = decoded.combat
 	assert_eq(c.alt_weapon_id, original.alt_weapon_id, "alt_weapon_id")

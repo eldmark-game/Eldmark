@@ -30,7 +30,9 @@ extends RefCounted
 ## [br]- 9: the build messages (docs/advancement.md §14, PRG-48): BUILD_REQUEST (0x60) and BUILD_STATE (0x61), with the
 ## split of the attribute points and the derived sheet.
 ## [br]- 10: MASTERY_UPDATE (0x62, PRG-18): the level and the XP of a weapon family.
-const PROTOCOL_VERSION: int = 10
+## [br]- 11: the picked abilities (CMB-45): `CombatState` v6 (the picks, the ultimate's cooldown, mana and load
+## class: +13 B) and LOADOUT v2 (the picks and the id of the ultimate).
+const PROTOCOL_VERSION: int = 11
 ## First 4 bytes of authentication messages (the bytes "ELDM").
 const MAGIC: int = 0x4D444C45
 const DEFAULT_PORT: int = 24600

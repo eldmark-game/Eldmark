@@ -1233,7 +1233,7 @@ func _decide_bow_action(tick: int, state: CombatState, distance: float) -> void:
 # Uses the ability in slot [param slot] of the active weapon: the wall is held; the rest, a tap.
 func _use_ability(tick: int, state: CombatState, slot: int) -> void:
 	var data: CombatTables = CombatCatalog.tables()
-	var ability: AbilityTicks = data.ability(data.weapon(state.weapon_id).ability_id(slot))
+	var ability: AbilityTicks = data.ability(AbilityRules.bar_ability_id(state, data.weapon(state.weapon_id), slot))
 	var button: int = [PlayerInput.ABILITY_1, PlayerInput.ABILITY_2, PlayerInput.ABILITY_3][slot]
 	if kit_role(ability) == KitRole.GUARD:
 		var held: int = mini(_rng.randi_range(KIT_GUARD_HOLD_TICKS.x, KIT_GUARD_HOLD_TICKS.y),
@@ -1258,7 +1258,7 @@ func _ready_roles(state: CombatState, tick: int) -> Dictionary[int, int]:
 	for slot: int in CombatState.ABILITY_SLOTS:
 		if not _slot_ready(state, slot, tick):
 			continue
-		var role: int = kit_role(CombatCatalog.ability(weapon.ability_id(slot)))
+		var role: int = kit_role(CombatCatalog.ability(AbilityRules.bar_ability_id(state, weapon, slot)))
 		if _siege_on_walkway_now and (role == KitRole.GAP_CLOSER or role == KitRole.ESCAPE):
 			continue
 		if role != KitRole.NONE and not roles.has(role):
@@ -1274,7 +1274,7 @@ func _ready_shot_slots(state: CombatState, tick: int) -> Array[int]:
 		return found
 	for slot: int in CombatState.ABILITY_SLOTS:
 		if _slot_ready(state, slot, tick) \
-				and kit_role(CombatCatalog.ability(weapon.ability_id(slot))) == KitRole.SHOT:
+				and kit_role(CombatCatalog.ability(AbilityRules.bar_ability_id(state, weapon, slot))) == KitRole.SHOT:
 			found.append(slot)
 	return found
 

@@ -40,26 +40,54 @@ const _EXECUTE: int = CombatState.Action.EXECUTE
 
 # --- Queries ----------------------------------------------------------------------------------
 
-## Button that holds [param ability]: ABILITY_1-3 according to its slot or CONSUMABLE_1-2 if it is a
-## consumable (0 if it has none: no weapon carries it).
-static func button_of(ability: AbilityTicks) -> int:
+## ID of the ability in bar slot [param slot] (0-2) of [param weapon] for [param c] (CMB-45): the pool entry its
+## pick points at ([method CombatState.pick]) or, for a weapon without a pool, its fixed slot.
+static func bar_ability_id(c: CombatState, weapon: WeaponTicks, slot: int) -> int:
+	if weapon == null or slot < 0 or slot >= CombatState.ABILITY_SLOTS:
+		return 0
+	return weapon.slot_ability_id(slot, c.pick(slot))
+
+
+## Button that holds [param ability] in [param c]: ABILITY_1-3 according to the bar slot it is picked into, or
+## CONSUMABLE_1-2 if it is a consumable (0 if it is in neither bar: no weapon carries it).
+static func button_of(c: CombatState, ability: AbilityTicks) -> int:
 	if ability.is_consumable():
 		return PlayerInput.CONSUMABLE_1 << ability.consumable_index
-	if ability.slot >= 0:
-		return PlayerInput.ABILITY_1 << ability.slot
+	var slot: int = slot_of(c, ability)
+	if slot >= 0 and slot < CombatState.ABILITY_SLOTS:
+		return PlayerInput.ABILITY_1 << slot
 	return 0
 
 
-## Index into [member CombatState.ability_ready] of [param ability] in [param c]: its slot if it belongs to the
-## active weapon, the slot + 3 if it belongs to the other one, and -1 if it belongs to neither (or is a
-## consumable).
-static func ready_index(c: CombatState, ability: AbilityTicks) -> int:
-	if ability.slot < 0:
+## Bar slot (0-2) of the active weapon where [param ability] is picked in [param c], or -1 if it is not in the
+## active weapon's bar (a consumable, an ability of the other weapon or one nobody carries).
+static func slot_of(c: CombatState, ability: AbilityTicks) -> int:
+	if ability == null or ability.is_consumable():
 		return -1
-	if ability.weapon_id == c.weapon_id:
-		return ability.slot
-	if ability.weapon_id == c.alt_weapon_id:
-		return ability.slot + CombatState.ABILITY_SLOTS
+	var weapon: WeaponTicks = CombatCatalog.tables().weapon(c.weapon_id)
+	if weapon == null:
+		return -1
+	for slot: int in CombatState.ABILITY_SLOTS:
+		if bar_ability_id(c, weapon, slot) == ability.id:
+			return slot
+	return -1
+
+
+## Index into [member CombatState.ability_ready] of [param ability] in [param c]: the bar slot it is picked into
+## if it belongs to the active weapon, the slot + 3 if it belongs to the other one, and -1 if it belongs to
+## neither (or is a consumable). The cooldown is the slot's, not the ability's (CMB-45).
+static func ready_index(c: CombatState, ability: AbilityTicks) -> int:
+	if ability == null or ability.is_consumable():
+		return -1
+	var data: CombatTables = CombatCatalog.tables()
+	var active: WeaponTicks = data.weapon(c.weapon_id)
+	for slot: int in CombatState.ABILITY_SLOTS:
+		if active != null and bar_ability_id(c, active, slot) == ability.id:
+			return slot
+	var other: WeaponTicks = data.weapon(c.alt_weapon_id)
+	for slot: int in CombatState.ABILITY_SLOTS:
+		if other != null and other.slot_ability_id(slot, c.pick(slot + CombatState.ABILITY_SLOTS)) == ability.id:
+			return slot + CombatState.ABILITY_SLOTS
 	return -1
 
 
@@ -132,8 +160,8 @@ static func status_of(c: CombatState, slot: int, tick: int) -> int:
 	var ready_tick: int = 0
 	if slot >= 0 and slot < CombatState.ABILITY_SLOTS:
 		var weapon: WeaponTicks = data.weapon(c.weapon_id)
-		if weapon != null and weapon.ability_id(slot) != 0:
-			ability = data.ability(weapon.ability_id(slot))
+		if weapon != null and bar_ability_id(c, weapon, slot) != 0:
+			ability = data.ability(bar_ability_id(c, weapon, slot))
 		ready_tick = c.ability_ready[slot]
 	elif slot == ActionMachine.STATUS_SLOT_CONSUMABLE_1 \
 			or slot == ActionMachine.STATUS_SLOT_CONSUMABLE_2:
@@ -246,7 +274,7 @@ static func end_by_input(c: CombatState, input: PlayerInput, data: CombatTables,
 			if ability == null or not ability.channel \
 					or input.tick - c.action_tick < ability.cast_ticks:
 				return
-			var released: bool = ability.channel_hold and (down & button_of(ability)) == 0
+			var released: bool = ability.channel_hold and (down & button_of(c, ability)) == 0
 			var moved: bool = ability.channel_breaks_on_move \
 					and input.move.length() >= CHANNEL_MOVE_BREAK
 			if released or moved:
@@ -264,7 +292,7 @@ static func end_by_input(c: CombatState, input: PlayerInput, data: CombatTables,
 ## [constant DROPPED].
 static func try_ability(c: CombatState, input: PlayerInput, data: CombatTables,
 		weapon: WeaponTicks, grounded: bool, slot: int, down: int, from_buffer: bool) -> int:
-	var id: int = weapon.ability_id(slot)
+	var id: int = bar_ability_id(c, weapon, slot)
 	if id == 0:
 		return DROPPED
 	var ability: AbilityTicks = data.ability(id)
@@ -324,6 +352,10 @@ static func try_swap(c: CombatState, data: CombatTables, weapon: WeaponTicks, t:
 		var ready: int = c.ability_ready[i]
 		c.ability_ready[i] = c.ability_ready[i + CombatState.ABILITY_SLOTS]
 		c.ability_ready[i + CombatState.ABILITY_SLOTS] = ready
+		# The picks go with their weapon (CMB-45): nibbles 0-2 and 3-5 are exchanged.
+		var pick: int = c.pick(i)
+		c.set_pick(i, c.pick(i + CombatState.ABILITY_SLOTS))
+		c.set_pick(i + CombatState.ABILITY_SLOTS, pick)
 	c.combat_flags2 ^= CombatState.FLAG2_SECOND_SLOT
 	return STARTED
 
@@ -339,7 +371,7 @@ static func _try_start(c: CombatState, input: PlayerInput, data: CombatTables, w
 		c.combat_flags |= CombatState.FLAG_NO_STAMINA
 		return DROPPED
 	if from_buffer and ability.channel and ability.channel_hold \
-			and (down & button_of(ability)) == 0:
+			and (down & button_of(c, ability)) == 0:
 		# A channel that is held does not come out of the buffer with its button already released.
 		return DROPPED
 	if t < ready_tick and not has_no_cooldowns(c):

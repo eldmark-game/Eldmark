@@ -433,8 +433,8 @@ func test_entity_record_interpolate() -> void:
 # --- NetProtocol ------------------------------------------------------------------------------
 
 func test_protocol_constants_and_helpers() -> void:
-	assert_eq(NetProtocol.PROTOCOL_VERSION, 10,
-			"version (4 the fort, 5 chat and parties, 6 abilities, 7 phase 5, 8 server messages, 9 the build, 10 mastery)")
+	assert_eq(NetProtocol.PROTOCOL_VERSION, 11,
+			"version (4 the fort, 5 chat and parties, 6 abilities, 7 phase 5, 8 server messages, 9 the build, 10 mastery, 11 the picked abilities)")
 	assert_eq(NetTransport.AUTH_TIMEOUT_SECONDS, 10.0, "auth_timeout of 10 s since protocol 7")
 	assert_eq(NetProtocol.MAGIC, 0x4D444C45, "magic")
 	assert_eq(PackedByteArray([0x45, 0x4C, 0x44, 0x4D]).decode_u32(0), NetProtocol.MAGIC,

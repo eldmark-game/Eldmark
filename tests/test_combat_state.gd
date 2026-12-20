@@ -1,11 +1,11 @@
 extends TestCase
 ## Tests for [CombatState] (docs/combat.md section 3.1) and its place inside [PlayerState]:
 ## offsets, round trip, copy and comparison of the phase 3 fields (bytes 35-68). The
-## version 5 fields (76 B inside a 111 B PlayerState, docs/abilities.md section 3.1)
-## are tested in test_combat_state_v5.gd.
+## version 5 fields (test_combat_state_v5.gd) and the version 6 fields (test_combat_state_v6.gd) are
+## tested apart: the state takes 89 B inside a 124 B PlayerState (docs/abilities.md section 3.1).
 
-const COMBAT_SIZE: int = 76
-const PLAYER_STATE_SIZE: int = 111
+const COMBAT_SIZE: int = 89
+const PLAYER_STATE_SIZE: int = 124
 ## Offset of combat inside the encoded player state.
 const COMBAT_AT: int = 35
 
@@ -31,10 +31,10 @@ func _full_state() -> CombatState:
 
 
 func test_sizes() -> void:
-	assert_eq(CombatState.ENCODED_SIZE, COMBAT_SIZE, "the combat state takes 76 bytes")
-	assert_eq(PlayerState.ENCODED_SIZE, PLAYER_STATE_SIZE, "the player state takes 111 bytes")
+	assert_eq(CombatState.ENCODED_SIZE, COMBAT_SIZE, "the combat state takes 89 bytes")
+	assert_eq(PlayerState.ENCODED_SIZE, PLAYER_STATE_SIZE, "the player state takes 124 bytes")
 	assert_eq(PlayerState.COMBAT_OFFSET, COMBAT_AT, "combat starts at byte 35")
-	assert_eq(PlayerState.ENCODED_SIZE, 35 + CombatState.ENCODED_SIZE, "35 + 76")
+	assert_eq(PlayerState.ENCODED_SIZE, 35 + CombatState.ENCODED_SIZE, "35 + 89")
 
 
 func test_offsets_match_the_table() -> void:
@@ -69,7 +69,7 @@ func test_combat_roundtrip() -> void:
 	bytes.resize(COMBAT_SIZE)
 	original.encode_into(bytes, 0)
 	var decoded: CombatState = CombatState.decode_from(bytes, 0)
-	if not assert_not_null(decoded, "decode_from of 76 bytes"):
+	if not assert_not_null(decoded, "decode_from of 89 bytes"):
 		return
 	assert_eq(decoded.action, original.action, "action")
 	assert_eq(decoded.action_id, original.action_id, "action_id")
@@ -109,9 +109,9 @@ func test_encode_into_respects_the_offset() -> void:
 func test_decode_from_rejects_short_buffers() -> void:
 	var bytes := PackedByteArray()
 	bytes.resize(COMBAT_SIZE - 1)
-	assert_null(CombatState.decode_from(bytes, 0), "75 bytes are not enough")
+	assert_null(CombatState.decode_from(bytes, 0), "88 bytes are not enough")
 	bytes.resize(COMBAT_SIZE + 5)
-	assert_not_null(CombatState.decode_from(bytes, 5), "76 bytes fit exactly from offset 5")
+	assert_not_null(CombatState.decode_from(bytes, 5), "89 bytes fit exactly from offset 5")
 	assert_null(CombatState.decode_from(bytes, 6), "from offset 6 they no longer fit")
 	assert_null(CombatState.decode_from(bytes, -1), "negative offset")
 
@@ -225,7 +225,7 @@ func test_player_state_roundtrip_keeps_the_combat() -> void:
 	state.last_input_tick = 12345
 	state.combat = _full_state()
 	var decoded: PlayerState = PlayerState.decode(state.encode())
-	if not assert_not_null(decoded, "decode() of 111 bytes"):
+	if not assert_not_null(decoded, "decode() of 124 bytes"):
 		return
 	assert_true(decoded.combat.equals(state.combat), "combat survives")
 	assert_true(decoded.equals_exact(state), "and the whole state is equal byte for byte")
@@ -245,4 +245,6 @@ func test_player_state_decode_rejects_old_size() -> void:
 	old.resize(69)
 	assert_null(PlayerState.decode(old), "69 bytes (phase 3) neither")
 	old.resize(111)
-	assert_not_null(PlayerState.decode(old), "111 bytes are")
+	assert_null(PlayerState.decode(old), "111 bytes (v5) neither")
+	old.resize(124)
+	assert_not_null(PlayerState.decode(old), "124 bytes are")

@@ -604,18 +604,25 @@ class ProgressUpdate:
 		return in_level < to_next if to_next > 0 else in_level == 0
 
 
-## BUILD_REQUEST (C→S, protocol 9; docs/advancement.md §14): [code]u8 type, u8 op, u32 request_id[/code] and, for
-## [constant Op.SPEND_ATTRIBUTES], five [code]u8[/code] with the points spent in each attribute, in the order of
-## [constant AttributeRules.IDS]. Whether the split is valid is the server's (INV-14), not the wire's.
+## BUILD_REQUEST (C→S, protocol 9; docs/advancement.md §14): [code]u8 type, u8 op, u32 request_id[/code] and its
+## body: for [constant Op.SPEND_ATTRIBUTES], five [code]u8[/code] with the points spent in each attribute, in the
+## order of [constant AttributeRules.IDS]; for [constant Op.SET_ABILITIES] (protocol 11, CMB-45), [code]u16
+## family[/code] (the ID of the weapon family, [method CombatCatalog.family_id]) and three [code]u16[/code] with
+## the pool index (1-15) of the ability in each bar slot. Whether the split or the picks are valid is the
+## server's (INV-14, INV-17), not the wire's.
 class BuildRequest:
-	enum Op { SPEND_ATTRIBUTES = 1, RESET_ATTRIBUTES = 2 }
+	enum Op { SPEND_ATTRIBUTES = 1, RESET_ATTRIBUTES = 2, SET_ABILITIES = 5 }
 
 	const HEADER_SIZE: int = 6
 	const SPEND_SIZE: int = 11
+	const ABILITIES_SIZE: int = 14
 
 	var op: int = Op.RESET_ATTRIBUTES
 	var request_id: int = 0
 	var spent: PackedInt32Array = PackedInt32Array([0, 0, 0, 0, 0])
+	## SET_ABILITIES: the weapon family and the pool index of each bar slot.
+	var family: int = 0
+	var picks: PackedInt32Array = PackedInt32Array([0, 0, 0])
 
 
 	## Spend [param spent] (five values, one per attribute).
@@ -636,22 +643,43 @@ class BuildRequest:
 		return message
 
 
+	## Carry [param picks] (three pool indices, one per bar slot) in the bar of the weapon family [param family_id].
+	static func set_abilities(request_id: int, family_id: int, picks: PackedInt32Array) -> BuildRequest:
+		var message := BuildRequest.new()
+		message.op = Op.SET_ABILITIES
+		message.request_id = request_id
+		message.family = family_id
+		if picks.size() == CombatState.ABILITY_SLOTS:
+			message.picks = picks.duplicate()
+		return message
+
+
 	## Empty if [member request_id] is 0 or does not fit in u32.
 	func encode() -> PackedByteArray:
 		if request_id <= 0 or request_id > 0xFFFFFFFF:
 			return PackedByteArray()
 		var bytes := PackedByteArray()
-		bytes.resize(SPEND_SIZE if op == Op.SPEND_ATTRIBUTES else HEADER_SIZE)
+		if op == Op.SPEND_ATTRIBUTES:
+			bytes.resize(SPEND_SIZE)
+		elif op == Op.SET_ABILITIES:
+			bytes.resize(ABILITIES_SIZE)
+		else:
+			bytes.resize(HEADER_SIZE)
 		bytes[0] = NetProtocol.MSG_BUILD_REQUEST
 		bytes[1] = op
 		bytes.encode_u32(2, request_id)
 		if op == Op.SPEND_ATTRIBUTES:
 			for index: int in AttributeRules.COUNT:
 				bytes[HEADER_SIZE + index] = spent[index]
+		elif op == Op.SET_ABILITIES:
+			bytes.encode_u16(HEADER_SIZE, family & 0xFFFF)
+			for index: int in CombatState.ABILITY_SLOTS:
+				bytes.encode_u16(HEADER_SIZE + 2 + 2 * index, picks[index] & 0xFFFF)
 		return bytes
 
 
-	## null if it is not a BUILD_REQUEST of 6 B (reset) or 11 B (spend) with a request id other than 0.
+	## null if it is not a BUILD_REQUEST of 6 B (reset), 11 B (spend) or 14 B (abilities) with a request id other
+	## than 0.
 	static func decode(bytes: PackedByteArray) -> BuildRequest:
 		if bytes.size() < HEADER_SIZE or bytes[0] != NetProtocol.MSG_BUILD_REQUEST:
 			return null
@@ -662,21 +690,30 @@ class BuildRequest:
 			return null
 		if message.op == Op.RESET_ATTRIBUTES:
 			return message if bytes.size() == HEADER_SIZE else null
-		if message.op != Op.SPEND_ATTRIBUTES or bytes.size() != SPEND_SIZE:
+		if message.op == Op.SPEND_ATTRIBUTES:
+			if bytes.size() != SPEND_SIZE:
+				return null
+			for index: int in AttributeRules.COUNT:
+				message.spent[index] = bytes[HEADER_SIZE + index]
+			return message
+		if message.op != Op.SET_ABILITIES or bytes.size() != ABILITIES_SIZE:
 			return null
-		for index: int in AttributeRules.COUNT:
-			message.spent[index] = bytes[HEADER_SIZE + index]
+		message.family = bytes.decode_u16(HEADER_SIZE)
+		for index: int in CombatState.ABILITY_SLOTS:
+			message.picks[index] = bytes.decode_u16(HEADER_SIZE + 2 + 2 * index)
 		return message
 
 
-## BUILD_STATE (S→C, 23 B, protocol 9; docs/advancement.md §14): [code]u8 type, u32 request_id[/code] (0 = not an
+## BUILD_STATE (S→C, 29 B, protocol 11; docs/advancement.md §14): [code]u8 type, u32 request_id[/code] (0 = not an
 ## answer), [code]u8 code, u8 level, u8 flags[/code] (bit 0: normalized zone), five [code]u8[/code] with the points
 ## spent, [code]u32 max_health, u16 damage_factor_milli, u16 physical_taken_milli, u16 elemental_taken_milli[/code]
-## (the sheet; thousandths, 1000 = the reference).
+## (the sheet; thousandths, 1000 = the reference) and, since protocol 11 (CMB-45), three [code]u8[/code] with the
+## pool index of each bar slot of the weapon in slot 1 and three more for the one in slot 2 (0 = an empty slot or
+## a weapon without a pool).
 class BuildState:
-	enum Result { OK = 0, INVALID = 1, IN_COMBAT = 2, LOCKED = 3, RATE = 4 }
+	enum Result { OK = 0, INVALID = 1, IN_COMBAT = 2, LOCKED = 3, RATE = 4, BUSY = 5 }
 
-	const SIZE: int = 23
+	const SIZE: int = 29
 	const FLAG_NORMALIZED: int = 1
 
 	var request_id: int = 0
@@ -688,6 +725,9 @@ class BuildState:
 	var damage_factor_milli: int = 1000
 	var physical_taken_milli: int = 1000
 	var elemental_taken_milli: int = 1000
+	## Pool index of each bar slot of the weapon in slot 1 and in slot 2 (0 = none).
+	var picks_1: PackedInt32Array = PackedInt32Array([0, 0, 0])
+	var picks_2: PackedInt32Array = PackedInt32Array([0, 0, 0])
 
 
 	## Empty if a field is out of what [method decode] accepts.
@@ -707,10 +747,13 @@ class BuildState:
 		bytes.encode_u16(17, damage_factor_milli)
 		bytes.encode_u16(19, physical_taken_milli)
 		bytes.encode_u16(21, elemental_taken_milli)
+		for index: int in CombatState.ABILITY_SLOTS:
+			bytes[23 + index] = picks_1[index]
+			bytes[26 + index] = picks_2[index]
 		return bytes
 
 
-	## null if it is not 23 B of type 0x61, the code is not a [enum Result], the level is not between 1 and
+	## null if it is not 29 B of type 0x61, the code is not a [enum Result], the level is not between 1 and
 	## [constant MAX_LEVEL] or a value does not fit in its field.
 	static func decode(bytes: PackedByteArray) -> BuildState:
 		if bytes.size() != SIZE or bytes[0] != NetProtocol.MSG_BUILD_STATE:
@@ -726,13 +769,16 @@ class BuildState:
 		state.damage_factor_milli = bytes.decode_u16(17)
 		state.physical_taken_milli = bytes.decode_u16(19)
 		state.elemental_taken_milli = bytes.decode_u16(21)
+		for index: int in CombatState.ABILITY_SLOTS:
+			state.picks_1[index] = bytes[23 + index]
+			state.picks_2[index] = bytes[26 + index]
 		if not state._fields_valid():
 			return null
 		return state
 
 
 	func _fields_valid() -> bool:
-		if code < Result.OK or code > Result.RATE or level < 1 or level > MAX_LEVEL:
+		if code < Result.OK or code > Result.BUSY or level < 1 or level > MAX_LEVEL:
 			return false
 		if max_health < 0 or max_health > 0xFFFFFFFF or damage_factor_milli < 0 or damage_factor_milli > 0xFFFF:
 			return false
@@ -741,6 +787,9 @@ class BuildState:
 			return false
 		for value: int in spent:
 			if value < 0 or value > 0xFF:
+				return false
+		for value: int in picks_1 + picks_2:
+			if value < 0 or value > CombatState.MAX_PICK:
 				return false
 		return true
 

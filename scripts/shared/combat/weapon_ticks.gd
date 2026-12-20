@@ -50,6 +50,29 @@ func ability_id(slot: int) -> int:
 	return ability_ids[slot]
 
 
+## ID of the ability in bar slot [param slot] (0-2) with the pool pick [param pick] (CMB-45): from the pool when
+## the weapon has one ([param pick] is its 1-based index, 0 = an empty slot), from the fixed slots otherwise.
+func slot_ability_id(slot: int, pick: int) -> int:
+	if ability_pool_ids.is_empty():
+		return ability_id(slot)
+	if pick < 1 or pick > ability_pool_ids.size():
+		return 0
+	return ability_pool_ids[pick - 1]
+
+
+## The default pick of bar slot [param slot] (0-2): a 1-based index into the pool, or 0 when the weapon has no
+## pool (its fixed slots are used) or no default for that slot.
+func default_pick(slot: int) -> int:
+	if ability_pool_ids.is_empty() or slot < 0 or slot >= default_picks.size():
+		return 0
+	return default_picks[slot]
+
+
+## true if [param pick] (1-based) is one of the pool's and the weapon has a pool.
+func has_pick(pick: int) -> bool:
+	return not ability_pool_ids.is_empty() and pick >= 1 and pick <= ability_pool_ids.size()
+
+
 ## Position of [param attack_id] in the light combo (0..n-1), or -1 if it is not one of the weapon's light attacks.
 func light_index(attack_id: int) -> int:
 	return light_ids.find(attack_id)

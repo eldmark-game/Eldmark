@@ -354,7 +354,7 @@ static func action_byte(c: CombatState, tick: int) -> int:
 	elif c.action == _ABILITY:
 		var ability: AbilityTicks = CombatCatalog.ability(c.action_id)
 		if ability != null:
-			step_bits = 3 if ability.is_consumable() else clampi(ability.slot, 0, 2)
+			step_bits = 3 if ability.is_consumable() else clampi(AbilityRules.slot_of(c, ability), 0, 2)
 	return (c.action & 15) | (phase(c, tick) << 4) | (step_bits << 6)
 
 
@@ -515,6 +515,7 @@ static func set_loadout(c: CombatState, weapon_1: int, weapon_2: int, charges: i
 	c.weapon_id = weapon_1
 	c.alt_weapon_id = weapon_2
 	c.combat_flags2 &= ~CombatState.FLAG2_SECOND_SLOT
+	c.ability_picks = CombatCatalog.packed_default_picks(weapon_1, weapon_2)
 	reset_cooldowns(c)
 	set_charges(c, charges)
 	clear_move_effects(c)
@@ -541,10 +542,30 @@ static func set_weapons(c: CombatState, weapon_1: int, weapon_2: int, second_act
 	for i: int in CombatState.ABILITY_SLOTS:
 		c.ability_ready[i] = active_ready[i] if i < active_ready.size() else 0
 		c.ability_ready[i + CombatState.ABILITY_SLOTS] = other_ready[i] if i < other_ready.size() else 0
+	# The picks belong to the weapons: the new ones start with their defaults (CMB-45).
+	c.ability_picks = CombatCatalog.packed_default_picks(weapon_1, weapon_2, second_active)
 	if second_active:
 		c.combat_flags2 |= CombatState.FLAG2_SECOND_SLOT
 	else:
 		c.combat_flags2 &= ~CombatState.FLAG2_SECOND_SLOT
+
+
+## Sets the three picks of the bar of [param weapon_id] (CMB-45), out of combat: those of the active weapon go to
+## slots 0-2 and those of the other to 3-5. It does not touch the cooldowns (they are the slots'), the action or
+## anything else. Only with [code]action[/code] NONE and with a weapon that is in the loadout: otherwise it does
+## nothing and logs the error.
+static func set_picks(c: CombatState, weapon_id: int, picks: PackedInt32Array) -> void:
+	if c.action != _NONE:
+		push_error("[Eldmark] set_picks con la acción %d en curso: no cambia nada" % c.action)
+		return
+	var offset: int = 0
+	if weapon_id != c.weapon_id:
+		if weapon_id != c.alt_weapon_id:
+			push_error("[Eldmark] set_picks: el arma %d no está en el equipo" % weapon_id)
+			return
+		offset = CombatState.ABILITY_SLOTS
+	for i: int in CombatState.ABILITY_SLOTS:
+		c.set_pick(offset + i, picks[i] if i < picks.size() else 0)
 
 
 ## Leaves combat as on first spawn (full stamina, no action, control,

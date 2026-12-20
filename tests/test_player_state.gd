@@ -1,11 +1,11 @@
 extends TestCase
-## Tests of PlayerState: network format (111 little-endian bytes: 35 of movement and 76 of combat)
+## Tests of PlayerState: network format (124 little-endian bytes: 35 of movement and 89 of combat)
 ## and tolerance comparison. The combat format is tested in test_combat_state.gd.
 ##
 ## In phase 2 the server sends this state and the client compares it with its prediction
 ## ([method PlayerState.is_close_to]) to decide whether it has to reconcile.
 
-const ENCODED_SIZE: int = 111
+const ENCODED_SIZE: int = 124
 ## Error allowed when going through f32 (the test values are exact in f32 except the yaw).
 const F32_EPSILON: float = 1e-5
 
@@ -27,7 +27,7 @@ func test_encode_size_and_layout() -> void:
 			"u8 flags at byte 28 (bit 0 = grounded, counters at 0)")
 	assert_eq(bytes.decode_u16(29), 0x1FF, "u16 prev_buttons at byte 29")
 	assert_eq(bytes.decode_u32(31), 4000000000, "u32 last_input_tick at byte 31")
-	assert_eq(bytes.slice(35), _initial_combat_bytes(), "the initial combat state goes in bytes 35-110")
+	assert_eq(bytes.slice(35), _initial_combat_bytes(), "the initial combat state goes in bytes 35-123")
 
 	state.grounded = false
 	assert_eq(state.encode().decode_u8(28), 0, "flags without grounded")

@@ -130,6 +130,21 @@ static func weapon_id(name: StringName) -> int:
 	return tables().weapon_ids.get(name, 0)
 
 
+## The default picks of the two weapons packed as [member CombatState.ability_picks] (CMB-45): slots 0-2 for the
+## active weapon and 3-5 for the other one; 0 for a weapon without a pool (its fixed slots are used).
+static func packed_default_picks(weapon_1: int, weapon_2: int, second_active: bool = false) -> int:
+	var all: CombatTables = tables()
+	var active: WeaponTicks = all.weapon(weapon_2 if second_active else weapon_1)
+	var other: WeaponTicks = all.weapon(weapon_1 if second_active else weapon_2)
+	var picks: int = 0
+	for i: int in CombatState.ABILITY_SLOTS:
+		if active != null:
+			picks |= (active.default_pick(i) & CombatState.MAX_PICK) << (4 * i)
+		if other != null:
+			picks |= (other.default_pick(i) & CombatState.MAX_PICK) << (4 * (i + CombatState.ABILITY_SLOTS))
+	return picks
+
+
 ## Family of the weapon with ID [param id] (PRG-18); an empty name if the weapon does not exist. It does not
 ## count as a lookup of [method weapon].
 static func family_of(id: int) -> StringName:
@@ -153,6 +168,31 @@ static func family_name(id: int) -> StringName:
 ## Every weapon family, in ID order.
 static func families() -> Array[StringName]:
 	return tables().families
+
+
+## The first weapon a player can wield of [param family] (the one that defines its pool; CMB-45), or null.
+static func family_weapon(family: StringName) -> WeaponTicks:
+	for weapon: WeaponTicks in tables().weapons:
+		if weapon.family == family and not weapon.name.begins_with(NPC_PREFIX):
+			return weapon
+	return null
+
+
+## Pool index (1-based) of the ability [param ability_id] in the pool of [param family], or 0 if the family has no
+## pool or does not carry it.
+static func pool_index(family: StringName, ability_id: int) -> int:
+	var weapon: WeaponTicks = family_weapon(family)
+	if weapon == null or ability_id <= 0:
+		return 0
+	return weapon.ability_pool_ids.find(ability_id) + 1
+
+
+## Id of the ability at pool index [param index] (1-based) of [param family], or 0.
+static func pool_ability_id(family: StringName, index: int) -> int:
+	var weapon: WeaponTicks = family_weapon(family)
+	if weapon == null or not weapon.has_pick(index):
+		return 0
+	return weapon.ability_pool_ids[index - 1]
 
 
 ## IDs of the abilities in the pool of weapon [param weapon_id], in pool order (empty if it has none).
@@ -413,6 +453,18 @@ static func build_from_resources(resources: Array[Resource]) -> CombatTables:
 		if ability_by_def.has(consumable) and index < CombatState.CONSUMABLE_SLOTS:
 			tables_out.consumable_ids[index] = ability_by_def[consumable]
 		_claim_ability(owners, consumable, Vector2i(0, -1 - index), errors)
+	# The pool of a weapon (CMB-45): its abilities belong to that weapon and to no other weapon's slots or pool.
+	var pool_owners: Dictionary[Resource, int] = {}
+	for weapon_index: int in named_weapons.size():
+		var pool_weapon: WeaponDefinition = named_weapons[weapon_index] as WeaponDefinition
+		for pool_ability: AbilityDefinition in pool_weapon.ability_pool:
+			if pool_ability == null:
+				continue
+			if owners.has(pool_ability) and owners[pool_ability].x != weapon_index + 1:
+				errors.append("la habilidad %s está en la reserva de un arma y en las ranuras de otra" % pool_ability.id)
+			elif pool_owners.has(pool_ability) and pool_owners[pool_ability] != weapon_index + 1:
+				errors.append("la habilidad %s está en la reserva de más de un arma" % pool_ability.id)
+			pool_owners[pool_ability] = weapon_index + 1
 	for i: int in named_abilities.size():
 		var ability_def: AbilityDefinition = named_abilities[i] as AbilityDefinition
 		# No owner (loose in the folder): neither slot nor consumable.
@@ -421,8 +473,13 @@ static func build_from_resources(resources: Array[Resource]) -> CombatTables:
 				projectile_by_def, errors))
 
 	for i: int in named_weapons.size():
-		tables_out.weapons.append(_convert_weapon(named_weapons[i] as WeaponDefinition, i + 1,
-				attack_by_def, ability_by_def, rules_value, errors))
+		var weapon_ticks: WeaponTicks = _convert_weapon(named_weapons[i] as WeaponDefinition, i + 1,
+				attack_by_def, ability_by_def, rules_value, errors)
+		tables_out.weapons.append(weapon_ticks)
+		# An ability that is only in the pool knows its weapon (its slot in the bar comes from the picks).
+		for pool_id: int in weapon_ticks.ability_pool_ids:
+			if pool_id > 0 and tables_out.abilities[pool_id - 1].weapon_id == 0:
+				tables_out.abilities[pool_id - 1].weapon_id = weapon_ticks.id
 	# Weapon families (PRG-18): the ID of each one is its position in alphabetical order, starting at 1. Only the
 	# families a player can wield count (not the npc_* weapons), and the order is by String: sorting StringNames
 	# would depend on the order in which each process first interned them, and client and server run in different
@@ -1135,12 +1192,19 @@ static func _convert_weapon_v2(definition: WeaponDefinition, ticks: WeaponTicks,
 		else:
 			ticks.ability_pool_ids.append(ability_by_def[ability_def])
 	ticks.default_picks = definition.default_picks
-	if not definition.default_picks.is_empty() \
-			and definition.default_picks.size() != _MAX_ABILITIES:
-		errors.append("%s: default_picks debe tener %d índices o ninguno" % [label, _MAX_ABILITIES])
+	if definition.ability_pool.is_empty():
+		if not definition.default_picks.is_empty():
+			errors.append("%s: default_picks sin reserva de habilidades" % label)
+		return
+	if definition.default_picks.size() != _MAX_ABILITIES:
+		errors.append("%s: default_picks debe tener %d índices" % [label, _MAX_ABILITIES])
+	var seen_picks: Dictionary[int, bool] = {}
 	for pick: int in definition.default_picks:
-		if pick < 0 or pick >= definition.ability_pool.size():
+		if pick < 1 or pick > definition.ability_pool.size():
 			errors.append("%s: default_picks apunta fuera de la reserva (%d)" % [label, pick])
+		elif seen_picks.has(pick):
+			errors.append("%s: default_picks repite el índice %d" % [label, pick])
+		seen_picks[pick] = true
 
 
 # --- Fingerprint ------------------------------------------------------------------------------

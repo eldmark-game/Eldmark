@@ -58,7 +58,7 @@ enum Attribute { NONE = -1, STR = 0, DEX = 1, INT = 2, FOC = 3, CON = 4 }
 ## The five actives and their variants (at most 15; the index is what travels). Predicted. Empty while the
 ## weapon still uses the fixed [member abilities] slots.
 @export var ability_pool: Array[AbilityDefinition] = []
-## Pool indices of the default bar (three), or empty. Predicted.
+## Pool indices (1-based, three) of the default bar, or empty. Predicted.
 @export var default_picks: PackedInt32Array = PackedInt32Array()
 ## Fraction of magic damage the block stops (server only).
 @export var block_magic_mitigation: float = 0.3

@@ -32,6 +32,12 @@ extends RefCounted
 ## 100  u8       consumable_charges     bits 0-3 potion 1, bits 4-7 potion 2
 ## 101  u8 + u32 move_effect 0          id of the movement effect (0 = free) and its end (exclusive)
 ## 106  u8 + u32 move_effect 1          same
+## 111  u8 x3    ability_picks          one nibble per bar slot (version 6): 1-15 = index into the active weapon's
+##                                      ability_pool, 0 = empty; nibbles 0-2 are the active weapon's slots and 3-5
+##                                      the other weapon's (the swap exchanges them with ability_ready)
+## 114  u32      ultimate_ready         first tick on which the ultimate is usable again (CMB-54)
+## 118  u16      mana                   bits 0-9 mana (0-1000), bits 10-11 load_class (0 light, 1 medium, 2 heavy)
+## 120  u32      mana_regen_tick        first tick on which mana regenerates again
 ## [/codeblock]
 ## Everything is integers except [member knockback], which is rounded to cm/s on encoding. Ticks are
 ## absolute (like [member cc_until_tick]): restoring a state is unambiguous and the cooldown
@@ -48,9 +54,11 @@ enum Action {
 }
 
 ## Size in bytes of an encoded combat state.
-const ENCODED_SIZE: int = 76
+const ENCODED_SIZE: int = 89
 ## Ability slots of a weapon.
 const ABILITY_SLOTS: int = 3
+## Highest pool index a pick can carry (one nibble per bar slot; 0 = empty).
+const MAX_PICK: int = 15
 ## Movement effect slots (slow, root).
 const MOVE_EFFECT_SLOTS: int = 2
 ## Consumables (potions) of the rules.
@@ -150,6 +158,15 @@ var consumable_charges: int = 0
 var move_effect_ids: PackedInt32Array
 ## End (exclusive) of each movement effect slot (2 values).
 var move_effect_until: PackedInt64Array
+## Version 6 (CMB-45, docs/abilities.md section 3.1): the six picks of the bar, one nibble each (see
+## [method pick] and [method set_pick]); 0 until the weapon's defaults are imposed.
+var ability_picks: int = 0
+## First tick on which the ultimate is usable again (CMB-54).
+var ultimate_ready: int = 0
+## Mana word: bits 0-9 mana (0-1000) and bits 10-11 the load class (0 light, 1 medium, 2 heavy; PRG-06).
+var mana: int = 0
+## First tick on which mana regenerates again (CMB-48).
+var mana_regen_tick: int = 0
 
 
 func _init() -> void:
@@ -164,8 +181,8 @@ func _init() -> void:
 
 
 ## State of a newly created character: no action, full stamina, weapon
-## [param weapon] active, [param alt_weapon] in the other slot and the charges [param charges]
-## (packed as [member consumable_charges]).
+## [param weapon] active, [param alt_weapon] in the other slot, the charges [param charges]
+## (packed as [member consumable_charges]) and the default picks of both weapons.
 static func initial(rules: CombatRules, weapon: int, alt_weapon: int = 0,
 		charges: int = 0) -> CombatState:
 	var state := CombatState.new()
@@ -173,6 +190,7 @@ static func initial(rules: CombatRules, weapon: int, alt_weapon: int = 0,
 	state.weapon_id = weapon
 	state.alt_weapon_id = alt_weapon
 	state.consumable_charges = charges & 0xFF
+	state.ability_picks = CombatCatalog.packed_default_picks(weapon, alt_weapon)
 	return state
 
 
@@ -234,6 +252,13 @@ func encode_into(bytes: PackedByteArray, offset: int) -> void:
 	for i: int in MOVE_EFFECT_SLOTS:
 		bytes.encode_u8(offset + 66 + 5 * i, move_effect_ids[i] & 0xFF)
 		bytes.encode_u32(offset + 67 + 5 * i, move_effect_until[i] & 0xFFFFFFFF)
+	# Version 6 (CMB-45).
+	bytes.encode_u8(offset + 76, ability_picks & 0xFF)
+	bytes.encode_u8(offset + 77, (ability_picks >> 8) & 0xFF)
+	bytes.encode_u8(offset + 78, (ability_picks >> 16) & 0xFF)
+	bytes.encode_u32(offset + 79, ultimate_ready & 0xFFFFFFFF)
+	bytes.encode_u16(offset + 83, mana & 0xFFFF)
+	bytes.encode_u32(offset + 85, mana_regen_tick & 0xFFFFFFFF)
 
 
 ## Reads a state from [param bytes] starting at [param offset]. Returns null if
@@ -269,6 +294,11 @@ static func decode_from(bytes: PackedByteArray, offset: int) -> CombatState:
 	for i: int in MOVE_EFFECT_SLOTS:
 		state.move_effect_ids[i] = bytes.decode_u8(offset + 66 + 5 * i)
 		state.move_effect_until[i] = bytes.decode_u32(offset + 67 + 5 * i)
+	state.ability_picks = bytes.decode_u8(offset + 76) | (bytes.decode_u8(offset + 77) << 8) \
+			| (bytes.decode_u8(offset + 78) << 16)
+	state.ultimate_ready = bytes.decode_u32(offset + 79)
+	state.mana = bytes.decode_u16(offset + 83)
+	state.mana_regen_tick = bytes.decode_u32(offset + 85)
 	return state
 
 
@@ -306,6 +336,37 @@ func copy_from(other: CombatState) -> void:
 	for i: int in MOVE_EFFECT_SLOTS:
 		move_effect_ids[i] = other.move_effect_ids[i]
 		move_effect_until[i] = other.move_effect_until[i]
+	ability_picks = other.ability_picks
+	ultimate_ready = other.ultimate_ready
+	mana = other.mana
+	mana_regen_tick = other.mana_regen_tick
+
+
+## The pick of bar slot [param index] (0-2 the active weapon's, 3-5 the other weapon's): 1-15 is an index into the
+## weapon's [member WeaponTicks.ability_pool_ids] and 0 leaves the slot empty.
+func pick(index: int) -> int:
+	if index < 0 or index >= ABILITY_SLOTS * 2:
+		return 0
+	return (ability_picks >> (4 * index)) & MAX_PICK
+
+
+## Sets the pick of bar slot [param index] (clamped to 0-15); the other slots do not change.
+func set_pick(index: int, value: int) -> void:
+	if index < 0 or index >= ABILITY_SLOTS * 2:
+		return
+	var shift: int = 4 * index
+	ability_picks = (ability_picks & ~(MAX_PICK << shift)) | ((clampi(value, 0, MAX_PICK) & MAX_PICK) << shift)
+
+
+## The six picks as they travel (3 B, slot 0 in the low nibble of the first byte).
+func picks_bytes() -> PackedByteArray:
+	return PackedByteArray([ability_picks & 0xFF, (ability_picks >> 8) & 0xFF, (ability_picks >> 16) & 0xFF])
+
+
+## Sets the six picks from their 3 B ([method picks_bytes]).
+func set_picks_bytes(bytes: PackedByteArray) -> void:
+	if bytes.size() == 3:
+		ability_picks = bytes[0] | (bytes[1] << 8) | (bytes[2] << 16)
 
 
 ## true if all fields match as they travel over the network (that is, if
@@ -353,12 +414,12 @@ func _to_string() -> String:
 	var text: String = "CombatState(action=%d, id=%d, tick=%d, combo=%d, held=%d, charge=%d, "
 	text += "buffered=%d, stamina=%d, regen_tick=%d, flags=%d, dir=%d, cc_until=%d, kb=%s, "
 	text += "parry_ready=%d, weapon=%d, alt_weapon=%d, flags2=%d, ability_ready=%s, "
-	text += "consumable_ready=%d, charges=%d, move_effects=%s/%s)"
+	text += "consumable_ready=%d, charges=%d, move_effects=%s/%s, picks=%06x, ultimate_ready=%d, mana=%d)"
 	return text % [
 		action, action_id, action_tick, combo_step, primary_held, charge_ticks, buffered, stamina,
 		stamina_regen_tick, combat_flags, action_dir, cc_until_tick, knockback, parry_ready_tick,
 		weapon_id, alt_weapon_id, combat_flags2, ability_ready, consumable_ready_tick,
-		consumable_charges, move_effect_ids, move_effect_until,
+		consumable_charges, move_effect_ids, move_effect_until, ability_picks, ultimate_ready, mana,
 	]
 
 
