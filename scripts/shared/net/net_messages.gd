@@ -855,8 +855,9 @@ class ClientLeave:
 ## and 16 [code]refill[/code], 0 B. Since protocol 7 (docs/progression.md §10), the progression GM ones:
 ## 40 [code]item_give[/code], 4 B ([code]u16[/code] object net id from 1 and [code]u16[/code] quantity from 1 to
 ## 999); 41 [code]currency_add[/code], 5 B ([code]u8[/code] currency, 1 or 2, and [code]s32[/code] nonzero
-## amount); 42 [code]level_set[/code], 1 B (from 1 to [constant ProgressMessages.MAX_LEVEL]); and 43 [code]xp_add[/code], 4
-## B ([code]u32[/code] from 1 to 10,000,000). Whether the net id exists is checked by the server. Commands 2 to 6 are
+## amount); 42 [code]level_set[/code], 1 B (from 1 to [constant ProgressMessages.MAX_LEVEL]); 43 [code]xp_add[/code], 4
+## B ([code]u32[/code] from 1 to 10,000,000); and 45 [code]mastery_set[/code], 3 B ([code]u16[/code] weapon family and
+## [code]u8[/code] mastery level). Whether the net id exists is checked by the server. Commands 2 to 6 are
 ## validated by the server (up to [constant NetMessages.MAX_DEBUG_PAYLOAD_BYTES]).
 class DebugCommand:
 	## Bytes of data of a teleport (3 × f32).
@@ -867,6 +868,8 @@ class DebugCommand:
 	const CURRENCY_ADD_PAYLOAD_SIZE: int = 5
 	## Bytes of data of [constant NetProtocol.DEBUG_XP_ADD]: [code]u32 amount[/code].
 	const XP_ADD_PAYLOAD_SIZE: int = 4
+	## Bytes of data of [constant NetProtocol.DEBUG_MASTERY_SET]: [code]u16 family, u8 level[/code].
+	const MASTERY_SET_PAYLOAD_SIZE: int = 3
 	## Maximum quantity of [constant NetProtocol.DEBUG_ITEM_GIVE] (the largest stack, docs/progression.md §2.1).
 	const MAX_ITEM_GIVE_COUNT: int = 999
 	## Maximum XP of [constant NetProtocol.DEBUG_XP_ADD].
@@ -974,6 +977,16 @@ class DebugCommand:
 		return debug_command
 
 
+	## Command [constant NetProtocol.DEBUG_MASTERY_SET]: set the mastery of the weapon family [param family_id] to
+	## [param level].
+	static func mastery_set(family_id: int, level: int) -> DebugCommand:
+		var debug_command := DebugCommand.simple(NetProtocol.DEBUG_MASTERY_SET)
+		debug_command.payload.resize(MASTERY_SET_PAYLOAD_SIZE)
+		debug_command.payload.encode_u16(0, family_id & 0xFFFF)
+		debug_command.payload.encode_u8(2, level & 0xFF)
+		return debug_command
+
+
 	## Object net id of a [constant NetProtocol.DEBUG_ITEM_GIVE] (0 if it is not one with its data).
 	func get_item_net_id() -> int:
 		return payload.decode_u16(0) if _has_payload(NetProtocol.DEBUG_ITEM_GIVE, ITEM_GIVE_PAYLOAD_SIZE) else 0
@@ -1006,6 +1019,18 @@ class DebugCommand:
 		return payload.decode_u32(0) if _has_payload(NetProtocol.DEBUG_XP_ADD, XP_ADD_PAYLOAD_SIZE) else 0
 
 
+	## Weapon family of a [constant NetProtocol.DEBUG_MASTERY_SET] (0 if it is not one with its data).
+	func get_mastery_family() -> int:
+		return payload.decode_u16(0) \
+				if _has_payload(NetProtocol.DEBUG_MASTERY_SET, MASTERY_SET_PAYLOAD_SIZE) else 0
+
+
+	## Mastery level of a [constant NetProtocol.DEBUG_MASTERY_SET] (0 if it is not one with its data).
+	func get_mastery_level() -> int:
+		return payload.decode_u8(2) \
+				if _has_payload(NetProtocol.DEBUG_MASTERY_SET, MASTERY_SET_PAYLOAD_SIZE) else 0
+
+
 	## Effect id of a [constant NetProtocol.DEBUG_APPLY_STATUS] (0 if it carries no data).
 	func get_status_id() -> int:
 		return payload.decode_u8(0) if payload.size() == APPLY_STATUS_PAYLOAD_SIZE else 0
@@ -1035,7 +1060,7 @@ class DebugCommand:
 
 
 	## A teleport requires exactly [constant TELEPORT_PAYLOAD_SIZE] bytes of data and
-	## commands 7 to 16 and 40 to 43 those of their format (see the class description); the other commands
+	## commands 7 to 16 and 40 to 45 those of their format (see the class description); the other commands
 	## accept up to [constant NetMessages.MAX_DEBUG_PAYLOAD_BYTES].
 	static func decode(bytes: PackedByteArray) -> DebugCommand:
 		var size: int = bytes.size()
@@ -1085,6 +1110,8 @@ class DebugCommand:
 					return false
 				var amount: int = data.decode_u32(0)
 				return amount >= 1 and amount <= MAX_XP_ADD
+			NetProtocol.DEBUG_MASTERY_SET:
+				return data.size() == MASTERY_SET_PAYLOAD_SIZE
 		return true
 
 

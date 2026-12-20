@@ -196,6 +196,9 @@ const DEBUG_LEVEL_SET: int = 42
 const DEBUG_XP_ADD: int = 43
 ## Send oneself a test NOTICE and a test system line (protocol 8; no data), for the bench and the message tests.
 const DEBUG_NOTICE_TEST: int = 44
+## Set the mastery level of one weapon family (3 B: [code]u16 family[/code] from [method CombatCatalog.family_id]
+## and [code]u8 level[/code]).
+const DEBUG_MASTERY_SET: int = 45
 ## Name -> id of each network debug command. The server's command registry
 ## checks against this table that every network command has a fixed id.
 const DEBUG_COMMAND_IDS: Dictionary[StringName, int] = {
@@ -220,6 +223,7 @@ const DEBUG_COMMAND_IDS: Dictionary[StringName, int] = {
 	&"level_set": DEBUG_LEVEL_SET,
 	&"xp_add": DEBUG_XP_ADD,
 	&"notice_test": DEBUG_NOTICE_TEST,
+	&"mastery_set": DEBUG_MASTERY_SET,
 }
 
 ## Realm on the network (independent of how [Zones] represents it; see [NetZones]).

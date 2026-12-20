@@ -1803,7 +1803,8 @@ func test_new_message_channels_and_debug_command_ids() -> void:
 	assert_eq(NetProtocol.DEBUG_APPLY_STATUS, 14, "apply_status")
 	assert_eq(NetProtocol.DEBUG_DOWN, 15, "down")
 	assert_eq(NetProtocol.DEBUG_REFILL, 16, "refill")
-	assert_eq(NetProtocol.DEBUG_COMMAND_IDS.size(), 21, "sixteen commands, the four of progression (v7) and notice_test (v8)")
+	assert_eq(NetProtocol.DEBUG_MASTERY_SET, 45, "mastery_set")
+	assert_eq(NetProtocol.DEBUG_COMMAND_IDS.size(), 22, "sixteen commands, the four of progression (v7), notice_test (v8) and mastery_set")
 	assert_eq(NetProtocol.DEBUG_COMMAND_IDS[&"set_weapon"], 5, "table: set_weapon")
 	var seen: Dictionary = {}
 	for command_name: StringName in NetProtocol.DEBUG_COMMAND_IDS:

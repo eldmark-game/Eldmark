@@ -107,7 +107,9 @@ func test_ids_of_the_network_commands_are_fixed() -> void:
 	assert_eq(NetProtocol.DEBUG_COMMAND_IDS[&"xp_add"], 43)
 	# Protocol 8: the test notice.
 	assert_eq(NetProtocol.DEBUG_COMMAND_IDS[&"notice_test"], 44)
-	assert_eq(NetProtocol.DEBUG_COMMAND_IDS.size(), 21)
+	# PRG-18: the mastery level of a weapon family.
+	assert_eq(NetProtocol.DEBUG_COMMAND_IDS[&"mastery_set"], 45)
+	assert_eq(NetProtocol.DEBUG_COMMAND_IDS.size(), 22)
 
 
 func test_network_execution_results_and_audit() -> void:

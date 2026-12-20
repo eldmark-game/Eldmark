@@ -885,6 +885,19 @@ func after_gm_change(net_id: int, changed: Array[Vector2i], weapons_changed: boo
 	_impose_charges(session, session.combatant, s, always_loadout)
 
 
+## After a GM change of the mastery of [param family] of [param net_id] at tick [param s]: the MASTERY_UPDATE of the
+## family goes out at once and the talents are given to the body again, so that the ones the new mastery level no
+## longer allows are dropped from the record (INV-16: the platform would refuse the save) and the bar is checked.
+func after_mastery_change(net_id: int, family: StringName, s: int) -> void:
+	var session: _Session = _sessions.get(net_id)
+	if session == null:
+		return
+	session.pending_mastery.erase(family)
+	_send_mastery(session, family, 0)
+	_apply_talents_to_body(session.combatant, session.player)
+	_revalidate_bar(session, family, s, true)
+
+
 ## After a GM level change of [param net_id] (who had [param old_level]) at tick [param s]: the level on the entity (the
 ## following SPAWNs), the attribute split trimmed to the points of the new level when it goes down (INV-14, so that the
 ## save stays valid) and, if it goes up, the LEVEL_UP (§6.3). PROGRESS_UPDATE goes out in [method flush].
@@ -1336,9 +1349,8 @@ func _at_master_of_orders(session: _Session) -> bool:
 # family without one, nodes that are not in it), the level or the mastery points (an old save, a lowered mastery, a
 # tampered claim) is dropped from the record with a warning: the platform would refuse the whole save (S10, INV-16)
 # and the player would lose everything else. The rest are applied; without valid talents the body is left with none.
+# The record is cleaned even without a body.
 func _apply_talents_to_body(combatant: Combatant, player: PlayerProgress) -> void:
-	if combatant == null or _zone == null or _zone.get_combat() == null:
-		return
 	var passive_ids := PackedInt32Array()
 	var sets: Array = []
 	var families: Array[StringName] = []
@@ -1370,6 +1382,8 @@ func _apply_talents_to_body(combatant: Combatant, player: PlayerProgress) -> voi
 		for passive_id: int in talent_set.passive_ids:
 			if not passive_ids.has(passive_id):
 				passive_ids.append(passive_id)
+	if combatant == null or _zone == null or _zone.get_combat() == null:
+		return
 	var combat_director: CombatDirector = _zone.get_combat()
 	combat_director.passives.set_passives(combatant, passive_ids)
 	combat_director.modifiers.set_sets(combatant, sets)

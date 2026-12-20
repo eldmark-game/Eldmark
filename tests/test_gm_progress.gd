@@ -743,6 +743,85 @@ func test_level_set_and_xp_add_leave_before_and_after_in_detail() -> void:
 	_assert_saves_accepted(42)
 
 
+# mastery_set (PRG-18, PRG-19): from the console, with its GM operation and the MASTERY_UPDATE at once; lowering the
+# level drops the talents it no longer allows from the record (INV-16), so that the save stays valid.
+func test_mastery_set_from_the_console_updates_the_owner_and_drops_the_talents_it_no_longer_allows() -> void:
+	if not await _start(true):
+		return
+	var ana: ServerPeer = await _join(1, 42, "Ana")
+	if ana == null or ana.entity == null:
+		return
+	assert_true(await _settle())
+	var curve: MasteryCurve = MasteryCurve.shared()
+	var sword: StringName = &"sword_shield"
+	var family_id: int = CombatCatalog.family_id(sword)
+	assert_true(family_id > 0, "the sword and shield has a network id")
+	# The usage: the weapon (by name or by id), the level and the reason.
+	for line: String in ["mastery_set Ana", "mastery_set Ana hacha 3 motivo", "mastery_set Ana sword_shield 21 motivo",
+			"mastery_set Ana sword_shield 3"]:
+		assert_true(_server.console_command(line).begins_with("Uso: mastery_set"), "%s: the usage" % line)
+	assert_true(_player(ana).journal().is_empty(), "none of them creates an operation")
+	# Level 3 by name: a GM operation with the trail of §10 and the MASTERY_UPDATE at once.
+	var reply: String = _server.console_command("mastery_set Ana sword_shield 3 pruebas")
+	var op: EconomyOp = _last_op(ana)
+	if not assert_not_null(op, "the command creates its operation"):
+		return
+	assert_eq(reply, "Ana: la maestría de sword_shield pasa de 0 a %d de XP (nivel 3; operación %d)."
+			% [curve.total_to(3), op.op_id])
+	assert_eq([op.kind, op.note, op.detail["command"], op.detail["args"], op.detail["source"]],
+			[EconomyOp.Kind.GM, "pruebas", "mastery_set", ["42", "sword_shield", "3"], "console"], "the trail of §10")
+	assert_true(op.is_empty(), "a GM with no ledger entries or events")
+	assert_eq(_player(ana).mastery_xp(sword), curve.total_to(3), "the record")
+	var level: int = -1
+	for bytes: PackedByteArray in _messages(ana, NetProtocol.MSG_MASTERY_UPDATE):
+		var update: ProgressMessages.MasteryUpdate = ProgressMessages.MasteryUpdate.decode(bytes)
+		if update != null and update.family == family_id:
+			level = update.level
+	assert_eq(level, 3, "the owner is told the new level at once")
+	assert_true(await _settle())
+	_assert_saves_accepted(42)
+	# The same level again changes nothing; by network id it is the same family.
+	assert_eq(_server.console_command("mastery_set Ana %d 3 otra vez" % family_id),
+			"Ana ya tiene la maestría de sword_shield en el nivel 3 (%d de XP)." % curve.total_to(3), "nothing to do")
+	# Three talents of rows 0 and 1 (level 1 is enough for row 1) and the mastery lowered to 1: the ones the new
+	# level does not allow are dropped from the record, so that the platform does not refuse the save.
+	var tree: TalentTree = TalentCatalog.tree(sword)
+	assert_true(_player(ana).set_talents(sword,
+			tree.mask_of([&"ss_b0_bash_stun", &"ss_b0_solid_guard", &"ss_b1_rush_knockback"])),
+			"the record takes three nodes")
+	_server.console_command("mastery_set Ana sword_shield 1 menos")
+	assert_eq([_player(ana).mastery_xp(sword), _player(ana).talent_mask(sword)], [curve.total_to(1), 0],
+			"the mastery goes down and the three nodes are dropped")
+	assert_true(await _settle())
+	_assert_saves_accepted(42)
+
+
+# DEBUG_COMMAND 45 (the capture bench uses it): without a platform, with --debug-commands and no role, the mastery of
+# a family goes to the level asked for; an unknown family or a level above the cap is refused without an operation.
+func test_mastery_set_debug_command_without_a_platform() -> void:
+	if not await _start(false):
+		return
+	var ana: ServerPeer = await _enter(1, null, "Ana")
+	if ana == null or ana.entity == null:
+		return
+	var curve: MasteryCurve = MasteryCurve.shared()
+	var sword: StringName = &"sword_shield"
+	var family_id: int = CombatCatalog.family_id(sword)
+	_receive(ana, NetMessages.DebugCommand.mastery_set(family_id, 5).encode())
+	await _advance(1)
+	var op: EconomyOp = _last_op(ana)
+	if assert_not_null(op, "the 45 creates its operation"):
+		assert_eq([op.kind, op.note, op.detail["command"], op.detail["args"], op.detail["source"]],
+				[EconomyOp.Kind.GM, "debug", "mastery_set", ["0", "sword_shield", "5"], "debug"], "the trail of §10")
+	assert_eq(_player(ana).mastery_xp(sword), curve.total_to(5), "the record")
+	var ops: int = _player(ana).journal().size()
+	_receive(ana, NetMessages.DebugCommand.mastery_set(9999, 5).encode())
+	_receive(ana, NetMessages.DebugCommand.mastery_set(family_id, curve.max_level + 1).encode())
+	await _advance(1)
+	assert_eq(_player(ana).journal().size(), ops, "an unknown family or a level above the cap creates no operation")
+	assert_eq(_player(ana).mastery_xp(sword), curve.total_to(5), "and the mastery stays")
+
+
 func test_reverting_merits_lowers_the_realm_points_too() -> void:
 	if not await _start(true):
 		return
@@ -820,7 +899,8 @@ func test_ledger_show_and_op_show_through_the_routes() -> void:
 	if assert_eq(entries.size(), 1):
 		assert_eq([entries[0]["target_character_id"], entries[0]["args"]], ["42", {"args": ["42", "5"]}])
 	assert_eq(_audit_of("op_show").size(), 3)
-	assert_eq(_server.console_command("mastery_set Ana espada 3"), "No disponible hasta la fase 6.")
+	assert_eq(_server.console_command("mastery_set Ana espada 3"), "Uso: mastery_set <jugador> <arma> <nivel> <motivo…>",
+			"an unknown weapon: the usage, and no operation")
 
 
 # --- Without a platform ---------------------------------------------------------------------------

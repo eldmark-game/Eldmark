@@ -70,7 +70,8 @@ const TEXT_NOT_HERE: String = "El personaje de la operación %d no está conecta
 const TEXT_CANNOT_REVERT: String = "Una operación de tipo %s no se revierte."
 const TEXT_NOTHING_TO_REVERT: String = "La operación %d no tiene nada que revertir."
 const TEXT_BAD_ANSWER: String = "La respuesta del servicio de cuentas no se entiende."
-const TEXT_MASTERY: String = "No disponible hasta la fase 6."
+const TEXT_SAME_MASTERY: String = "%s ya tiene la maestría de %s en el nivel %d (%d de XP)."
+const TEXT_MASTERY_SET: String = "%s: la maestría de %s pasa de %d a %d de XP (nivel %d; operación %d)."
 const TEXT_BUSY: String = "%s está en plena acción: ahora no se le puede tocar el equipo."
 const TEXT_DEAD: String = "%s no está vivo."
 const TEXT_BAG_FULL: String = "La bolsa de %s no tiene sitio."
@@ -276,7 +277,8 @@ func register_commands(commands: CommandRegistry) -> void:
 	commands.register(&"xp_add", "xp_add <jugador> <cantidad> <motivo…>", _console_xp_add, _net_xp_add, gm, admin)
 	commands.register(&"item_take", "item_take <jugador> <uid> [cantidad] <motivo…>", _console_item_take,
 			Callable(), gm)
-	commands.register(&"mastery_set", "mastery_set <jugador> <arma> <nivel>", _console_mastery_set, Callable(), gm)
+	commands.register(&"mastery_set", "mastery_set <jugador> <arma> <nivel> <motivo…>", _console_mastery_set,
+			_net_mastery_set, gm, admin)
 	commands.register(&"inv_show", "inv_show <jugador>", _console_inv_show, Callable(), gm)
 	commands.register(&"ledger_show", "ledger_show <jugador> [n]", _console_ledger_show, Callable(), gm)
 	commands.register(&"op_show", "op_show <op_id>", _console_op_show, Callable(), gm)
@@ -649,10 +651,65 @@ func _xp_add(ctx: CommandRegistry.Context, actor: Actor, net_id: int, amount: in
 			player.record.level, player.record.xp_total, op.op_id])
 
 
-# --- mastery_set and inv_show --------------------------------------------------------------------------
+# --- mastery_set (45) and inv_show --------------------------------------------------------------------------
 
-func _console_mastery_set(_ctx: CommandRegistry.Context) -> String:
-	return TEXT_MASTERY
+func _console_mastery_set(ctx: CommandRegistry.Context) -> String:
+	var usage: String = _commands.get_usage(&"mastery_set")
+	if ctx.args.size() < 4 or not ctx.args[2].is_valid_int():
+		return _usage(ctx, usage)
+	var net_id: int = _target(ctx, ctx.args[0])
+	if net_id == 0:
+		return TEXT_NOBODY % ctx.args[0]
+	var family: StringName = _family_arg(ctx.args[1])
+	var level: int = ctx.args[2].to_int()
+	var note: String = _note(ctx, 3)
+	if family.is_empty() or level < 0 or level > MasteryCurve.shared().max_level or note.is_empty():
+		return _usage(ctx, usage)
+	return _mastery_set(ctx, _actor_of(ctx), net_id, family, level, note).text
+
+
+func _net_mastery_set(ctx: CommandRegistry.Context) -> int:
+	var command: NetMessages.DebugCommand = _debug_command(NetProtocol.DEBUG_MASTERY_SET, ctx.payload)
+	var family: StringName = CombatCatalog.family_name(command.get_mastery_family())
+	var level: int = command.get_mastery_level()
+	if family.is_empty() or level > MasteryCurve.shared().max_level:
+		return CommandRegistry.Result.BAD_ARGUMENTS
+	var net_id: int = _net_target(ctx)
+	if net_id == 0:
+		return CommandRegistry.Result.REFUSED
+	return _network_result(ctx, net_id, _mastery_set(ctx, _actor_of(ctx), net_id, family, level, NOTE_DEBUG))
+
+
+# The weapon family of a command argument: its name ("sword_shield") or its network id; empty if there is none.
+static func _family_arg(text: String) -> StringName:
+	return CombatCatalog.family_name(text.to_int()) if text.is_valid_int() \
+			else CombatCatalog.family_name(CombatCatalog.family_id(StringName(text)))
+
+
+# The mastery XP of [param family] = curve.total_to(level), in a GM operation with no entries or events: the platform
+# only lets the mastery go down with a GM mastery_set (S10, INV-15). The owner gets its MASTERY_UPDATE at once and the
+# talents that the new level no longer allows are dropped from the record (INV-16).
+func _mastery_set(ctx: CommandRegistry.Context, actor: Actor, net_id: int, family: StringName, level: int,
+		note: String) -> _Reply:
+	var svc: ProgressService = _svc()
+	var player: PlayerProgress = svc.get_player(net_id)
+	var name: String = _name_of(net_id)
+	var args: Array = [_character_arg(player), String(family), str(level)]
+	ctx.audit_args = {"args": args}
+	var xp: int = MasteryCurve.shared().total_to(level)
+	var old_xp: int = player.mastery_xp(family)
+	if xp == old_xp:
+		return _fail(TEXT_SAME_MASTERY % [name, family, level, xp])
+	var refusal: String = _refusal(actor, player)
+	if not refusal.is_empty():
+		return _fail(refusal)
+	var op: EconomyOp = _begin(player, actor, EconomyOp.Kind.GM, note, "mastery_set", args)
+	if op == null:
+		return _fail(TEXT_NO_IDS)
+	player.set_mastery_xp(family, xp)
+	svc.after_mastery_change(net_id, family, _tick())
+	_commit(ctx, net_id, op)
+	return _done(TEXT_MASTERY_SET % [name, family, old_xp, xp, level, op.op_id])
 
 
 func _console_inv_show(ctx: CommandRegistry.Context) -> String:
