@@ -182,7 +182,11 @@ func test_seeded_violations_fail_the_rule_they_break() -> void:
 		{"rule": "V8", "what": "healing above 117 HPS", "mutate":
 			func(t: CombatTables) -> void: t.ability(_weapon(t, &"sword_shield").ability_ids[2]).self_heal = 5000},
 		{"rule": "V9", "what": "a reach of 9 m", "mutate":
-			func(t: CombatTables) -> void: t.ability(_weapon(t, &"sword_shield").ability_ids[0]).hit.shape.range_m = 9.0},
+			func(t: CombatTables) -> void:
+				var bash: AbilityTicks = t.ability(_weapon(t, &"sword_shield").ability_ids[0])
+				# A copy: the tick's shape is the resource of data/combat, which other tests may keep loaded.
+				bash.hit.shape = bash.hit.shape.duplicate() as HitShape
+				bash.hit.shape.range_m = 9.0},
 		{"rule": "V9", "what": "a hit of 200 with no warning", "mutate":
 			func(t: CombatTables) -> void:
 				var bash: AbilityTicks = t.ability(_weapon(t, &"sword_shield").ability_ids[0])
