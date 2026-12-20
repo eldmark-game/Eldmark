@@ -556,6 +556,31 @@ Shared by talents, specialization ranks and attribute thresholds.
 - No permanent auras (see §10): passives are unconditional or have a trigger with an internal cooldown ≥ 6 s. Only ultimates create areas,
   with a target cap.
 
+**As implemented (20 December 2026, CMB-55):**
+
+- Shared: `PassiveDefinition` (resource), `PassiveTicks`, `PassiveContext`, `PassiveRules` (the caps and whether a passive applies)
+  and `PassiveCatalog`, which reads `data/progression/passives` (38 passives: the P nodes of the two trees of §7.2 that fit the closed set
+  and the thresholds of §5), numbers them by name and validates them. The weapon family and the weapon tag are requirements of their own:
+  a tree's passive only works with that weapon active, whatever else it asks for. A filter of what a hit is (source, damage type,
+  projectile, fully drawn shot) only goes with HIT and DRAWN_SHOT_HIT, and a condition about the target only with an event that has one
+  (all but DODGE and MULTI_HIT).
+- Server: `PassiveSystem` (`scripts/server/passive_system.gd`) keeps who has what, answers each statistic in the situation of the moment
+  and fires the triggers; `CombatDirector`, `StatusSystem` and `DownedSystem` ask it. The events: PARRY (a parry that deflects a hit),
+  BLOCK (a blocked hit), DODGE (the tick on which a dodge starts), KILL_OR_DOWN, HEAL_GIVEN (healing someone else), HEALTH_BELOW (after
+  a hit that leaves the owner alive), MULTI_HIT(n) (the hits of one blow that landed in one tick: an impact or a block on a living
+  victim, not a parry, a gate or someone who died earlier in the tick), DRAWN_SHOT_HIT (a fully drawn shot that lands) and HIT (an
+  impact; it is not in the list above, the INT 100 threshold needs it, with the source and damage type filter). A trigger counts as
+  fired, and starts its internal cooldown, when its effect was applied; the cooldown is per character or per target, as the passive
+  says, and there is no randomness anywhere.
+- What each statistic multiplies: damage (by source and damage type), mitigation, healing done and received, block stamina, the duration
+  of the controls received, the duration of the statuses given (a pulsing status keeps a whole number of pulses), the backstab
+  multiplier, damage to structures, the health a revived ally returns with, lifesteal and armor penetration. MAX_HEALTH, THREAT and
+  AREA_TARGETS are answered by `PassiveSystem` and have no consumer yet (the sheet of PRG-01, the threat table and the ultimates).
+- The DEX 50 and DEX 100 thresholds are 5 %: the provisional 10 % of the table is above the unconditional cap of the closed set. The passives of the
+  thresholds are data; giving them to a character from its attributes is PRG-17's, and the trees are PRG-19's.
+- Tests: `test_passive_system` (every condition and every event with its case, the caps, the internal cooldown, each statistic in a real
+  hit and that a tick with passives leaves the predicted state untouched).
+
 ---
 
 ## 8. Specializations (PRG-49, PRG-50, CMB-56, PRG-64)

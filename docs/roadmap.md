@@ -60,9 +60,9 @@ first ones:
 |---|---|---|---|
 | 5 | PRG-52 Content tables from CSV | In progress | The generator and its test exist for the level curve, the level rewards, the mastery curve and the XP sources that mastery needs; the other tables get their CSV when their items land, and the CSV export of the structured `.tres` for balancing is missing |
 | 7 | PRG-01 Stat sheet and shared formulas | In progress | The client's character window already shows the player's real maximum health; what remains needs PRG-17, PRG-55, PRG-06 and MUN-13 |
-| 8 | PRG-17 Primary attributes | In progress | The rules, the stat sheet, the persistence and the `BUILD_REQUEST`/`BUILD_STATE` messages are in `main`; what remains is the passives of the thresholds (CMB-55) and the combat wiring (CMB-31) |
+| 8 | PRG-17 Primary attributes | In progress | The rules, the stat sheet, the persistence and the `BUILD_REQUEST`/`BUILD_STATE` messages are in `main`, and the passives of the thresholds exist (CMB-55); what remains is giving them to the character from its attributes and the combat wiring (CMB-31) |
 | 9 | PRG-18 Weapon mastery | Closed (20 December 2026) | The curve and the XP sources from CSV, the split by contribution with the family of each hit and the healing done, the credit events (a gray enemy gives none), `masteries` in the record with `character_masteries` and S10, MASTERY_UPDATE (protocol 10) and one bar per equipped weapon |
-| 10 | PRG-19 Talent trees per weapon | Open | Waits for CMB-45 (ability loadout) and CMB-55 (passives) |
+| 10 | PRG-19 Talent trees per weapon | Open | Its two dependencies are closed: the ability loadout (CMB-45) and the passives (CMB-55) |
 | 11 | PRG-47 Level rewards table and unlock notices | In progress | The table, the rules and the level-up notice are in `main`; the calendar in the experience and abilities window (UI-30) and the ability bar reading the slots (CMB-45) are missing |
 | 12 | PRG-48 Build persistence: `progress_format` 2 | In progress | The attributes and the masteries are persisted (format 2, S9 and S10, migrations 0012 and 0013); talents, ability picks, specialization, the veteran counters and the ultimate timer come with their catalogs (PRG-19, CMB-45, PRG-49) |
 | 13 | PRG-22 Experience sources and PvE curve | Open | Waits for PRG-21, MUN-17 and MUN-25 |
@@ -70,7 +70,7 @@ first ones:
 | 15 | PRG-31 Power normalization in Eldrun and Vado Gris | Open | Waits for PRG-19 and PRG-20 |
 | 16 | UI-74 Attribute allocation | In progress | The character window spends and resets the points through `BUILD_REQUEST` and shows the server's answer; reassigning from level 20 (the RESPEC entry) and the localization of the window come later |
 | 21 | CMB-45 Ability loadout: 3 of 5 per weapon | In progress | The framework is in `main` (20 December 2026): `CombatState` v6 and LOADOUT v2 (protocol 11), SET_ABILITIES, `loadouts` in the record with `character_loadouts` and S10, a row per weapon in the character window and 0 unexplained corrections in `test_ability_loadout_net`; the 4th and 5th abilities and the variants come with PRG-19 |
-| 23 | CMB-55 Passive system | Open | The thresholds of PRG-17 and the trees of PRG-19 wait for it |
+| 23 | CMB-55 Passive system | Closed (20 December 2026) | The closed set in `data/progression/passives` (38 passives, caps validated) and `PassiveSystem` on the server: every condition and every event with its internal cooldown, hooked into the director, the statuses and the downed system; the thresholds of PRG-17 and the trees of PRG-19 use it |
 
 After the progression block come the combat systems of CV1-a (loadout, passives, mana, ultimate, allies, areas and
 projectiles), the interaction and the dialogue, and the four stages of content.
@@ -115,6 +115,7 @@ repository, next to it).
 | 2026-12-07 | Spending attribute points (UI-74, protocol 9) | The character window with the five attributes, the free points and `−`/`+`, "Aplicar" and "Reiniciar"; six points spent through the window and the server's answer |
 | 2026-12-20 | Weapon mastery (PRG-18, protocol 10) | The character window with a mastery bar per equipped weapon: the sword and shield's at 40/250 after two Hollows and the bow's after two more (Q swaps the weapon); the 70/30 split, healing counting, a gray enemy giving nothing and the mastery coming back after reconnecting are in the tests |
 | 2026-12-20 | Picked abilities (CMB-45, protocol 11) | The character window with the three abilities of each weapon's bar and the buttons that rotate it, and the action bar with the reordered abilities; the picks survive reconnecting and a request in the middle of an action is refused |
+| 2026-12-20 | Passive system (CMB-55) | No capture: the passives are server-side and nothing gives them to a character yet. The tests cover every condition and event, the internal cooldown and each statistic in a real hit; it will be seen with the trees (PRG-19) and the abilities window (UI-30) |
 
 ## How the work is picked
 
