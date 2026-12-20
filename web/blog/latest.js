@@ -20,8 +20,8 @@ window.EldmarkBlog = {
 				"es": "Maestría de armas, habilidades elegidas, pasivos y el primer árbol de talentos"
 			},
 			"summary": {
-				"en": "The progression block of the first vertical slice arrives in four pieces: mastery per weapon family, three picked abilities per weapon, a closed set of 42 passives on the server and the sword-and-shield talent tree as data.",
-				"es": "El bloque de progresión de la primera entrega vertical llega en cuatro piezas: maestría por familia de armas, tres habilidades elegidas por arma, un conjunto cerrado de 42 pasivos en el servidor y el árbol de talentos de espada y escudo como datos."
+				"en": "The progression block of the first vertical slice arrives in four pieces: mastery per weapon family, three picked abilities per weapon, a closed set of 42 passives on the server and the sword-and-shield talent tree, on the server, in the platform and in its own window.",
+				"es": "El bloque de progresión de la primera entrega vertical llega en cuatro piezas: maestría por familia de armas, tres habilidades elegidas por arma, un conjunto cerrado de 42 pasivos en el servidor y el árbol de talentos de espada y escudo, en el servidor, en la plataforma y en su propia ventana."
 			}
 		},
 		{

@@ -52,8 +52,9 @@ for the depth of the page; any other relative path is left as written, so a link
 
 The Markdown subset: headings (# to ####), paragraphs, unordered and ordered lists (one nesting level),
 blockquotes, pipe tables, fenced code, horizontal rules, images (a paragraph with only one image becomes a
-figure with its alt text as the caption), links, bold, italics, inline code and blocks of raw HTML (lines
-that start with "<"). Standard library only.
+figure with its alt text as the caption; add "{wide}" after it to let the figure use the full width of the
+page, for windows wider than the text column), links, bold, italics, inline code and blocks of raw HTML
+(lines that start with "<"). Standard library only.
 """
 from __future__ import annotations
 
@@ -430,11 +431,12 @@ def md_to_html(text: str, root: str = "") -> str:
 			buf.append(lines[i].strip())
 			i += 1
 		paragraph = " ".join(buf)
-		figure = re.fullmatch(r"!\[([^\]]*)\]\(([^)\s]+)\)", paragraph)
+		figure = re.fullmatch(r"!\[([^\]]*)\]\(([^)\s]+)\)(\{wide\})?", paragraph)
 		if figure:
 			alt, src = figure.group(1), site_url(figure.group(2), root)
+			cls = "shot wide" if figure.group(3) else "shot"
 			caption = f"<figcaption>{inline(alt, root)}</figcaption>" if alt else ""
-			out.append(f'<figure class="shot"><img {img_attrs(src, f"alt=\"{attr(alt)}\" loading=\"lazy\"")}>{caption}</figure>')
+			out.append(f'<figure class="{cls}"><img {img_attrs(src, f"alt=\"{attr(alt)}\" loading=\"lazy\"")}>{caption}</figure>')
 			continue
 		out.append(f"<p>{inline(paragraph, root)}</p>")
 	return "\n".join(out)

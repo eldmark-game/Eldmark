@@ -155,6 +155,8 @@ body.blog { padding-top: 62px; }
 }
 .post-body blockquote p:last-child { margin-bottom: 0; }
 .post-body figure { margin: 1.7em 0; }
+/* A wide figure (a window wider than the text column) uses the free space on both sides. */
+.post-body figure.wide { margin-inline: calc(-1 * clamp(0px, (100vw - 800px) / 2 - var(--gutter), 170px)); }
 .post-body figcaption { color: var(--text-faint); font-size: 13.5px; line-height: 1.5; margin-top: 8px; }
 .post-body hr { border: 0; height: 1px; background: var(--line); margin: 2.2em 0; }
 .post-body .table-wrap {
