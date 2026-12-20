@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="PassiveDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/shared/progression/passive_definition.gd" id="1_passive"]
+
+[resource]
+script = ExtResource("1_passive")
+id = &"repression"
+kind = 1
+family = &"sword_shield"
+condition = 1
+event = 0
+icd_s = 6.0
+effect = &"damage_up"
+effect_magnitude = 0.15
+effect_duration_s = 2.0

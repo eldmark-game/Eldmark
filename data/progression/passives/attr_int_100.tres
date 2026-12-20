@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="PassiveDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/shared/progression/passive_definition.gd" id="1_passive"]
+
+[resource]
+script = ExtResource("1_passive")
+id = &"attr_int_100"
+kind = 1
+source = 5
+damage_type_mask = 56
+event = 8
+icd_s = 6.0
+icd_per_target = true
+effect = &"vulnerable"
+effect_target = 1
+effect_magnitude = 0.05
+effect_duration_s = 3.0

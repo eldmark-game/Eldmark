@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="PassiveDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/shared/progression/passive_definition.gd" id="1_passive"]
+
+[resource]
+script = ExtResource("1_passive")
+id = &"harass"
+family = &"bow"
+statistic = 0
+value = 0.06
+source = 1
+condition = 9
+threshold = 12.0
