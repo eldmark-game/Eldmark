@@ -1,11 +1,11 @@
 # Eldmark website
 
-The website of [Eldmark](https://github.com/Luisbh-dev/Eldmark), an open-source medieval-fantasy
+The website of [Eldmark](https://github.com/eldmark-game/Eldmark), an open-source medieval-fantasy
 MMORPG made with Godot 4. A single static page in plain HTML, CSS and JavaScript: no framework, no
 build step, no external requests (fonts, images, video and sounds are all local).
 
 The site is developed inside the main repository, in its `web/` folder, and mirrored to
-[Eldmark-website](https://github.com/Luisbh-dev/Eldmark-website) with `git subtree` (see
+[Eldmark-website](https://github.com/eldmark-game/Eldmark-website) with `git subtree` (see
 [Publishing](#publishing)). Change it in the main repository, not in the mirror.
 
 ## Run it
@@ -67,7 +67,7 @@ images as WebP around 1600 px wide, video as short H.264 loops without audio.
 The site is published on GitHub Pages at **https://eldmark-game.github.io/**, from the
 [eldmark-game](https://github.com/eldmark-game) organization: `eldmark-game.github.io` is its user
 site, so the website is the whole root of the `eldmark-game/eldmark-game.github.io` repository. The
-same site is also published from the main repository at **https://luisbh-dev.github.io/Eldmark/**.
+same site is also published from the main repository at **https://eldmark-game.github.io/Eldmark/**.
 
 In both cases the source of truth is this folder inside the main repository: the `Pages` workflow
 (`.github/workflows/pages.yml`) uploads `web/` as it is, with no build step, and it runs on every
@@ -85,14 +85,14 @@ forcing anything and without deleting branches. `tools/web/publish_site.sh --dry
 would push.
 
 The page is ready for any static host too: this folder is the site root (`.nojekyll` tells GitHub
-Pages to serve it as is). The links to the game's code point to `github.com/Luisbh-dev/Eldmark`.
+Pages to serve it as is). The links to the game's code point to `github.com/eldmark-game/Eldmark`.
 
-The site is also mirrored to [Eldmark-website](https://github.com/Luisbh-dev/Eldmark-website) with
+The site is also mirrored to [Eldmark-website](https://github.com/eldmark-game/Eldmark-website) with
 `git subtree`. To update that mirror after committing changes to `web/` in the main repository, run
 this from the main repository's root:
 
 ```bash
-git subtree push --prefix=web https://github.com/Luisbh-dev/Eldmark-website main
+git subtree push --prefix=web https://github.com/eldmark-game/Eldmark-website main
 ```
 
 The `.gdignore` file only matters inside the main repository, where it keeps Godot from importing
@@ -102,8 +102,8 @@ the site.
 
 - Code (HTML, CSS, JavaScript): MIT, see [LICENSE](LICENSE).
 - Images, video, icons and sounds made by the Eldmark project: CC BY 4.0
-  (credit: Eldmark contributors, https://github.com/Luisbh-dev/Eldmark).
+  (credit: Eldmark contributors, https://github.com/eldmark-game/Eldmark).
 - Fonts in `assets/fonts/`: SIL Open Font License 1.1, each with its `OFL-*.txt`.
 
 The full licensing notes are in the main repository's
-[LICENSE-ASSETS.md](https://github.com/Luisbh-dev/Eldmark/blob/main/LICENSE-ASSETS.md).
+[LICENSE-ASSETS.md](https://github.com/eldmark-game/Eldmark/blob/main/LICENSE-ASSETS.md).

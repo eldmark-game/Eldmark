@@ -32,7 +32,7 @@ Contents:
 - For the capture bench: Python 3 with Pillow, and a machine with a window and a GPU.
 
 ```bash
-git clone https://github.com/Luisbh-dev/Eldmark
+git clone https://github.com/eldmark-game/Eldmark
 cd Eldmark
 ```
 

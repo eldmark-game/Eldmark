@@ -18,7 +18,7 @@ You may share and adapt them, including commercially, as long as you give credit
 
 Suggested attribution:
 
-> Eldmark contributors (https://github.com/Luisbh-dev/Eldmark), CC BY 4.0
+> Eldmark contributors (https://github.com/eldmark-game/Eldmark), CC BY 4.0
 
 ### Not covered by this grant
 

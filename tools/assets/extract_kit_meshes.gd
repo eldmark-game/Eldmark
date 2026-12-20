@@ -7,7 +7,7 @@ extends SceneTree
 ## godot --headless --path . -s res://tools/assets/extract_kit_meshes.gd
 ## [/codeblock]
 ## This way the scenes reference a specific mesh (and not an entire glTF with 116 pieces, like the
-## Castle Wall Kit) and everything stays as text. The glTF materials are
+## Castle Wall Kit) and everything stays as text, as the text-format rule requires. The glTF materials are
 ## replaced by a gray untextured one ([constant PLACEHOLDER_MATERIAL]): the scenes always set
 ## the realm ones, and if the glTF's were kept their textures (roughness, ORM, Kenney's colormap)
 ## would be loaded into VRAM without ever being seen. They are not left empty because an instance

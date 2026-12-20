@@ -17,7 +17,7 @@ Issues and pull requests are accepted in **English or Spanish**.
 ## Setting up
 
 ```bash
-git clone https://github.com/Luisbh-dev/Eldmark
+git clone https://github.com/eldmark-game/Eldmark
 cd Eldmark
 godot --headless --path . --import   # imports resources and validates the project
 ```

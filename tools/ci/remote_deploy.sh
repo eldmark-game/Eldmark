@@ -6,7 +6,7 @@
 # Usage: remote_deploy.sh <deploy_dir> <image_prefix> <tag> deploy
 #        remote_deploy.sh <deploy_dir> <image_prefix> - rollback
 #   deploy_dir    folder with docker-compose.yml, staging.env and secrets/
-#   image_prefix  for example ghcr.io/luisbh-dev/eldmark (the images are <prefix>-zone, -platform and -ops)
+#   image_prefix  for example ghcr.io/eldmark-game/eldmark (the images are <prefix>-zone, -platform and -ops)
 #   tag           image tag to deploy
 set -euo pipefail
 

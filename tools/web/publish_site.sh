@@ -2,7 +2,7 @@
 # Publishes the website (web/) to the GitHub Pages site of the eldmark-game organization.
 #
 # The site lives in the web/ folder of this repository. It is also published from the main
-# repository itself, at https://luisbh-dev.github.io/Eldmark/, by the Pages workflow
+# repository itself, at https://eldmark-game.github.io/Eldmark/, by the Pages workflow
 # (.github/workflows/pages.yml), on every push to main that touches web/.
 #
 # The canonical address is https://eldmark-game.github.io/: eldmark-game.github.io is the user site

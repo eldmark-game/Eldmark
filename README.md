@@ -73,7 +73,7 @@ You need:
 - [Git](https://git-scm.com/): models, textures, audio and terrain data are normal files in the repository (no Git LFS)
 
 ```bash
-git clone https://github.com/Luisbh-dev/Eldmark
+git clone https://github.com/eldmark-game/Eldmark
 cd Eldmark
 ```
 
