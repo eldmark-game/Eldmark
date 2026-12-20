@@ -535,7 +535,7 @@ The earlier cooldown nodes (Shield Bash 12 → 10 s, Rush 16 → 14 s, Volley 10
 the later weapons (hatchet, life staff, fire staff, crossbow, frost gauntlet, hammer, greatsword, spear) arrive with a tree of the
 same shape, 2 new abilities and 30 nodes each, which the validator accepts or rejects.
 
-**As implemented (20 December 2026, PRG-19: the data and its rules; CMB-52 for the sword's abilities):**
+**As implemented (20 December 2026, PRG-19: the data, its rules, the server and the platform; CMB-52 for the sword's abilities):**
 
 - Shared: `ActionModifier`, `TalentNode`, `TalentTree`, `TalentRules`, `TalentSet` and `TalentCatalog`, and the tree of the sword and
   shield in `data/progression/talents/sword_shield.tres`: 30 nodes in wire order (branch 0, rows 0 to 5, then branch 1), each of one
@@ -554,8 +554,20 @@ same shape, 2 new abilities and 30 nodes each, which the validator accepts or re
 - The nodes the closed set did not cover: Hardness is an M (it improves two abilities), Haemorrhage adds 2 s to the bleed it applies
   (a flat addition of the closed set), Ruthless gives +2 % per stack of bleed on the target, Firm Footing halves the knockback
   received while blocking and Reprisal returns 30 blunt damage to whoever hits the block.
-- What is missing: the server (SET_TALENTS and RESET_TALENTS, applying the passives and the modifiers, the unlock of the abilities),
-  the platform's `character_talents`, the window K (UI-30) and the validator of PRG-51; then the bow's tree and its two abilities (N7).
+- Server: `SET_TALENTS` (op 3) anywhere out of combat, alive, with no action in progress and carrying a weapon of the family: the mask must
+  be a valid set for the level and the mastery level of the family and only add nodes to the ones the family had; `RESET_TALENTS` (op 4)
+  takes every point back and answers `LOCKED` unless a Master of the Orders is within 5 m. Its cost (`4 · L + 10 · mastery`, free with
+  mastery < 5 or level < 15) goes in a PLAYER operation with reason `RESPEC`, `ref_kind` 8 and the family's fingerprint. On entry and on
+  every change the body receives the passives of the nodes (`PassiveSystem`) and their modifiers (`ModifierSystem`, applied by
+  `CombatDirector` to the hits of the ability or attack they improve: damage, controls, statuses with their duration and magnitude, armor
+  penetration, block cost and wall box). A mask the record holds that is not valid (an old save, a lowered mastery, a tampered claim) is
+  dropped with a warning, since the platform would refuse the whole save. The bar of the family follows the tree: a pick that the nodes do
+  not open is replaced by the default of its slot (warned and counted), a base ability whose variant is held goes as the variant, and the
+  corrected bar is saved.
+- Platform: migration `0015_talents` (`character_talents`, and `ref_kind` 7, 8 and 9 in `ledger_entries`) and the INV-16 part of S10 (§13.4);
+  `RESPEC` is admitted in PLAYER operations (S2).
+- Protocol 12: `BUILD_REQUEST` ops 3 (12 B) and 4 (8 B) and a `BUILD_STATE` of 37 B with the two masks.
+- What is missing: the window K (UI-30) and the validator of PRG-51; then the bow's tree and its two abilities (N7).
 
 ### 7.3 Passives: a closed set (`PassiveDefinition`)
 
@@ -1001,12 +1013,14 @@ Three migrations. **0011** (applied, `-- irreversible`) only changes the `check`
 the five columns `attr_*` (smallint 0-118). **0013** (applied, 20 December 2026, PRG-18) adds `character_masteries`
 (`character_id`, `family`, `xp integer check (xp >= 0)`, primary key `(character_id, family)`, cascading foreign key).
 **0014** (applied, 20 December 2026, CMB-45) adds `character_loadouts` (`character_id`, `family`, `abilities text[]` with at
-most 3 entries, primary key `(character_id, family)`, cascading foreign key). The rest —
+most 3 entries, primary key `(character_id, family)`, cascading foreign key). **0015** (applied, 20 December 2026, PRG-19) adds
+`character_talents` (`character_id`, `family`, `nodes text[]` with at most 20 entries, primary key `(character_id, family)`,
+cascading foreign key). The rest —
 `specialization_id`, `spec_changes` and `veteran_xp`, currency 3 in
-`character_wallets`, and the table `character_talents` (`nodes text[]`, ≤ 20), all with a cascading foreign key to
+`character_wallets`, all with a cascading foreign key to
 `characters`, like the state tables of
-[progression.md](progression.md) §3.3 — arrives in the migrations that follow, each with the catalog it needs (PRG-19,
-PRG-49); the numbering is sequential. About 1 KB more of JSON per character (it fits in the 1 MB body).
+[progression.md](progression.md) §3.3 — arrives in the migrations that follow, each with the catalog it needs (PRG-49);
+the numbering is sequential. About 1 KB more of JSON per character (it fits in the 1 MB body).
 
 ### 13.4 Go checks
 
@@ -1020,8 +1034,13 @@ per operation kind (RESPEC 69 in PLAYER operations, VETERAN_SEAL 18 in GAMEPLAY;
 stored one is kept) and is not admitted in format 1; each XP is between 0 and the total of `mastery_curve` and never goes down
 unless the body carries a GM operation with command `mastery_set` or a REVERSAL. The INV-17 part of S10 (20 December 2026, CMB-45):
 `loadouts` is optional in a format 2 body (absent: the stored bars are kept) and is not admitted in format 1; each family exists
-in the exported `weapon_families`, with at most three distinct abilities, each one in that family's pool. INV-16 joins S10 with
-PRG-19.
+in the exported `weapon_families`, with at most three distinct abilities, each one in that family's pool. The INV-16 part of S10
+(20 December 2026, PRG-19): `talents` is optional in a format 2 body (absent: the stored rows are kept) and is not admitted in
+format 1; each family has a tree in the exported `talent_trees`; its nodes exist in it without repeats, at most the mastery level
+of the family (the body's, or the stored one when the body leaves it out) and one capstone; each node has its row open by the
+points of its branch under it and by the character's level, and what it requires is chosen. A family with no nodes is written as
+no row. The respecs of §8.5: `RESPEC` (69) is admitted in PLAYER operations (S2) and `ref_kind` 7, 8 and 9 in the entries (S3;
+migration 0015 opens them in `ledger_entries`, which does not go down while it holds entries of those kinds).
 
 ---
 
@@ -1030,12 +1049,13 @@ PRG-19.
 Version: each lane that changes the format bumps `PROTOCOL_VERSION` when it integrates (I65), without reserving numbers per lane. The
 message registry (types, ranges, reasons) is in [networking.md](networking.md) and the codes in [progression.md](progression.md) §5.3;
 this section only defines the bytes of the messages of the build. Protocol 9 added `0x60`-`0x61`; protocol 10 (20 December 2026) added `0x62`;
-protocol 11 (20 December 2026, CMB-45) added `CombatState` v6 and LOADOUT v2 (the picks and the id of the ultimate).
+protocol 11 (20 December 2026, CMB-45) added `CombatState` v6 and LOADOUT v2 (the picks and the id of the ultimate); protocol 12 (20 December
+2026, PRG-19) added the talent ops of `0x60` and the two masks of `0x61` (37 B).
 
 | What | Format |
 |---|---|
 | `0x60` BUILD_REQUEST (C→S, reliable) | `u8 op`, `u32 request_id` and its body: 1 SPEND_ATTRIBUTES (5 × `u8`), 2 RESET_ATTRIBUTES, 3 SET_TALENTS (`u16 family`, `u32` mask of 30 bits), 4 RESET_TALENTS (`u16`), 5 SET_ABILITIES (`u16 family` and 3 × `u16` pool index; protocol 11), 6 CHOOSE_SPEC and 7 CHANGE_SPEC (`u8`) |
-| `0x61` BUILD_STATE (S→C) | The answer (`request_id` and code, 5 BUSY = in the middle of an action) and the whole build: attributes; per family level, mastery XP, mask and picked abilities (protocol 11: the pool index of each bar slot of the weapon in slot 1 and of the one in slot 2); specialization and rank; the derived sheet (max health, factors per slot, mitigation, healing); `normalized` and effective level. **No per-character cooldowns** (I21) |
+| `0x61` BUILD_STATE (S→C) | The answer (`request_id` and code, 3 `LOCKED` = not at the Master of the Orders, 5 BUSY = in the middle of an action) and the whole build: attributes; per family level, mastery XP, mask and picked abilities (protocol 11: the pool index of each bar slot of the weapon in slot 1 and of the one in slot 2; protocol 12: the 30-bit mask of the family in each slot); specialization and rank; the derived sheet (max health, factors per slot, mitigation, healing); `normalized` and effective level. **No per-character cooldowns** (I21) |
 | `0x62` MASTERY_UPDATE (S→C) | `u16 family`, `u8 level`, `u32 xp_in_level`, `u32 xp_to_next`, `u32 gained`; at most 1 every 10 ticks per family |
 | PROGRESS_UPDATE | `source`: 5 quest, 6 discover, 7 event, 8 dungeon, 9 craft or gather; plus `u8 flags` (bit 0: veteranship) |
 | PLAYER ENTITY_SPAWN | +1 B: specialization (0 toward another realm) |

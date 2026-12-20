@@ -615,7 +615,9 @@ rejects 2 and 3 in phase 5) and each item per §2.3. It returns null in any othe
   match its range) and `ref_kind`, `ref_id`: 0 none; 1 character (PvP victim: their
   `character_id`); 2 NPC and 3 fort (the u32 fingerprint of its text id: `HandoffTicket.zone_key_of(id)`,
   the same function as the `zone_key` of platform.md §5.1, and `tickets.ZoneKey` if Go needs it; the
-  `NpcCatalog` ids change when NPCs are added); 4 operation (the reverted one); **phases 6-8:** 5 quest, 6 world event, 7 attributes, 8 talents, 9 specialization (§5.3). Example: `hollow` gives 3021413298
+  `NpcCatalog` ids change when NPCs are added); 4 operation (the reverted one); 7 attributes, 8 talents (the u32
+  fingerprint of the family's id) and 9 specialization, the three respecs of [advancement.md](advancement.md) §8.5,
+  which share the `RESPEC` reason; **phases 6-8:** 5 quest, 6 world event. Example: `hollow` gives 3021413298
   (the test case here); `vado_gris`, 0x19efc013, the one from the platform.md vector.
 - `seq` (1, 2, 3… per balance) is **set by the service**: `last_seq + 1` in journal order. The zone does not
   send it.
@@ -3000,7 +3002,8 @@ panel (SOC-37, phase 8).
   255 B at most), `source` (`gm`, `console` or `debug`; `debug` carries an actor, like `gm`), `at_unix`,
   `actor_character_id` (may be missing or null from the console, as in the cases) and the five level and XP keys, which
   are integers.
-- **S3** requires the currency to exist and the snapshot to carry each currency of the rules once, and checks `ref_kind` (0–4).
+- **S3** requires the currency to exist and the snapshot to carry each currency of the rules once, and checks `ref_kind` (0–4 and the three
+  respecs 7, 8 and 9; 5 and 6 are not admitted yet).
   **S4** also checks the format of each event's `def_id`, `count_delta` (≠ 0, in `int`, with the sign of its
   reason) and that an event that subtracts belongs to a live uid **with that same item**. **S5** checks the seed (`u32`) and leaves
   to S6 an active slot outside 0–1; a "new" uid is one that is not live for this character, so a
