@@ -2,7 +2,7 @@
 
 Where the game is, the milestones in order, what closes each one and what comes next. The master list with every
 item is [backlog.md](backlog.md); the design is [vision.md](vision.md) and the domain documents it points to.
-Updated on 7 December 2026.
+Updated on 20 December 2026.
 
 ## Where we are
 
@@ -11,15 +11,15 @@ Updated on 7 December 2026.
 - **The seven lanes of 6 and 7 November are in `main`** since 7 December 2026 (combat, interaction, wolf v2,
   maintenance, NPCs, progression and zones), with the fixes of their review: 93 commits and 652 files.
 - **Current milestone: CV1, "Hondal: from Granvik to the Choice"** (phase 6). Its requirements stage is done and
-  21 of its 116 items are closed; 95 are open.
-- The whole backlog has 506 items, 355 of them open.
+  22 of its 116 items are closed; 94 are open.
+- The whole backlog has 506 items, 354 of them open.
 
 ## Milestones
 
 | # | Milestone | State | What closes it |
 |---|---|---|---|
 | M1 | First playable slice (phases 2 to 5) | Done in `main` | The network, sword-and-shield combat with rewind, the Vado Gris fort with its NPCs, abilities, chat and groups, and the platform service |
-| M2 | CV1: Act I in Hondal (phase 6) | In progress: 21 of 116 items closed | The seven checkable criteria of the slice (below) |
+| M2 | CV1: Act I in Hondal (phase 6) | In progress: 22 of 116 items closed | The seven checkable criteria of the slice (below) |
 | M3 | The first realm (rest of phase 6) | Planned | Isenholm, the zone 1-10, wall and gate, the fire staff and the Arcanist, notice boards, group quests, consumables, gathering, and the first professions with the bank |
 | M4 | Full war zone (phase 7) | Planned | Eldrun (3 x 3 km) with several forts and castles, siege weapons, the Ember economy, the war map and the realm panel |
 | M5 | The three realms and scaling (phase 8) | Planned | Solmarch and Askarra, dungeons, channels across several hosts, hardening and launch distribution |
@@ -34,12 +34,12 @@ Isenholm, chooses a specialization after its trial and crosses to Vado Gris for 
 | Stage | Items | Closed | Open | What it delivers |
 |---|---|---|---|---|
 | H0 | 1-4 | 4 | 0 | Requirements: the split of the zone server, the network format of the server messages (protocol 8) and localization L1b and L1c |
-| CV1-a | 5-66 | 12 | 50 | Systems without content, in `test_world` and Vado Gris: progression, attributes, mastery, talents, loadout, mana, areas, projectiles, NPCs, interaction and dialogue |
+| CV1-a | 5-66 | 13 | 49 | Systems without content, in `test_world` and Vado Gris: progression, attributes, mastery, talents, loadout, mana, areas, projectiles, NPCs, interaction and dialogue |
 | CV1-b | 67-86 | 4 | 16 | The zone kit, Hondal, the core of Isenholm and the handoffs between zones |
 | CV1-c | 87-107 | 1 | 20 | The four weapons, the specializations and the T1 bestiary |
 | CV1-d | 108-116 | 0 | 9 | Act I complete |
 
-Open items of the slice by area: MUN 26, PRG 22, ART 14, UI 13, CMB 12, TEC 7, SOC 1.
+Open items of the slice by area: MUN 26, PRG 21, ART 14, UI 13, CMB 12, TEC 7, SOC 1.
 
 It closes when all of this can be checked (backlog.md, "First vertical slice"):
 
@@ -58,17 +58,19 @@ first ones:
 
 | # | Item | State | Note |
 |---|---|---|---|
-| 5 | PRG-52 Content tables from CSV | In progress | The generator and its test exist for the level curve and the level rewards; the other tables get their CSV when their items land, and the CSV export of the structured `.tres` for balancing is missing |
+| 5 | PRG-52 Content tables from CSV | In progress | The generator and its test exist for the level curve, the level rewards, the mastery curve and the XP sources that mastery needs; the other tables get their CSV when their items land, and the CSV export of the structured `.tres` for balancing is missing |
 | 7 | PRG-01 Stat sheet and shared formulas | In progress | The client's character window already shows the player's real maximum health; what remains needs PRG-17, PRG-55, PRG-06 and MUN-13 |
-| 8 | PRG-17 Primary attributes | In progress | The rules, the stat sheet, the persistence and the `BUILD_REQUEST`/`BUILD_STATE` messages are in `main`; what remains is the passives of the thresholds and the combat wiring (CMB-31) |
-| 9 | PRG-18 Weapon mastery | Open | Needs the rest of PRG-48 |
-| 10 | PRG-19 Talent trees per weapon | Open | |
-| 11 | PRG-47 Level rewards table and unlock notices | Open | |
-| 12 | PRG-48 Build persistence: `progress_format` 2 | In progress | The attributes are persisted (format 2, S9, migration 0012); masteries, talents, picks, specialization and the messages 0x60-0x62 come with their catalogs |
-| 13 | PRG-22 Experience sources and PvE curve | Open | |
-| 14 | PRG-51 Progression data validator and leveling simulator | Open | |
-| 15 | PRG-31 Power normalization in Eldrun and Vado Gris | Open | |
+| 8 | PRG-17 Primary attributes | In progress | The rules, the stat sheet, the persistence and the `BUILD_REQUEST`/`BUILD_STATE` messages are in `main`; what remains is the passives of the thresholds (CMB-55) and the combat wiring (CMB-31) |
+| 9 | PRG-18 Weapon mastery | Closed (20 December 2026) | The curve and the XP sources from CSV, the split by contribution with the family of each hit and the healing done, the credit events (a gray enemy gives none), `masteries` in the record with `character_masteries` and S10, MASTERY_UPDATE (protocol 10) and one bar per equipped weapon |
+| 10 | PRG-19 Talent trees per weapon | Open | Waits for CMB-45 (ability loadout) and CMB-55 (passives) |
+| 11 | PRG-47 Level rewards table and unlock notices | In progress | The table, the rules and the level-up notice are in `main`; the calendar in the experience and abilities window (UI-30) and the ability bar reading the slots (CMB-45) are missing |
+| 12 | PRG-48 Build persistence: `progress_format` 2 | In progress | The attributes and the masteries are persisted (format 2, S9 and S10, migrations 0012 and 0013); talents, ability picks, specialization, the veteran counters and the ultimate timer come with their catalogs (PRG-19, CMB-45, PRG-49) |
+| 13 | PRG-22 Experience sources and PvE curve | Open | Waits for PRG-21, MUN-17 and MUN-25 |
+| 14 | PRG-51 Progression data validator and leveling simulator | Open | Waits for PRG-29 |
+| 15 | PRG-31 Power normalization in Eldrun and Vado Gris | Open | Waits for PRG-19 and PRG-20 |
 | 16 | UI-74 Attribute allocation | In progress | The character window spends and resets the points through `BUILD_REQUEST` and shows the server's answer; reassigning from level 20 (the RESPEC entry) and the localization of the window come later |
+| 21 | CMB-45 Ability loadout: 3 of 5 per weapon | Open | The next one in order: PRG-19 and UI-30 wait for it |
+| 23 | CMB-55 Passive system | Open | The thresholds of PRG-17 and the trees of PRG-19 wait for it |
 
 After the progression block come the combat systems of CV1-a (loadout, passives, mana, ultimate, allies, areas and
 projectiles), the interaction and the dialogue, and the four stages of content.
@@ -111,6 +113,7 @@ repository, next to it).
 | 2026-12-05 | CV1 batch 1: the seven lanes | NPC nameplates with level and rank, interaction and dialogue, the level-up notice with its unlocks, the zone captures, the wolves with their model |
 | 2026-12-07 | Attributes and build persistence | The character window at level 25 with 48 attribute points (2 per level) and the real maximum health; the level 10 unlock notice; the wolves with their model; the bestiary gallery |
 | 2026-12-07 | Spending attribute points (UI-74, protocol 9) | The character window with the five attributes, the free points and `−`/`+`, "Aplicar" and "Reiniciar"; six points spent through the window and the server's answer |
+| 2026-12-20 | Weapon mastery (PRG-18, protocol 10) | The character window with a mastery bar per equipped weapon: the sword and shield's at 40/250 after two Hollows and the bow's after two more (Q swaps the weapon); the 70/30 split, healing counting, a gray enemy giving nothing and the mastery coming back after reconnecting are in the tests |
 
 ## How the work is picked
 

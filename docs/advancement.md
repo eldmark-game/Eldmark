@@ -387,6 +387,21 @@ normalized zones every row reads level 60):
 - MASTERY_UPDATE (§14) to the owner, at most one every 10 ticks per family.
 - **Resetting a tree** is §7.1.
 
+**As implemented (20 December 2026, PRG-18):**
+
+- `data/progression/mastery_curve.tres` is generated from `data/progression/src/mastery.csv`; the mastery of each NPC rank, the
+  factor of each level difference (−8…+5) and the 3 XP per merit live in `data/progression/xp_sources.tres`, generated from
+  `xp_sources.csv` (the rest of the XP tables of §2 join it with PRG-22).
+- The family of a hit is that of the attacker's **active weapon at the moment of the impact** (`WeaponDefinition.family`; an
+  arrow that lands after its shooter swapped weapons counts for the new family). Healing counts when it is done **to someone
+  else**; healing oneself (potions, lifesteal) does not.
+- An **objective merit** has no victim and no contribution: the active weapon's family takes it.
+- In a **normalized zone** there is no level difference (the NPC and the player both count as the reference): every kill pays
+  ×1.00.
+- The XP is split with the largest remainders so the parts add up to the whole exactly; ties go to the first family in
+  alphabetical order.
+- A family at the cap is not listed with 0 XP; the record only carries families that have gained something.
+
 ---
 
 ## 7. Talent trees (PRG-19, CMB-55)
@@ -909,6 +924,9 @@ Changes to existing resources:
 "veteran_xp": 0
 ```
 
+In format 2 the zone writes every one of these keys it knows; a claim from a platform that has not been updated may lack one
+(`masteries` since 20 December 2026) and is then read with that part empty. Format 1 has none of them and may not carry them.
+
 The ultimate's cooldown is a timer `ability:<id>` in the `timers` section ([progression.md](progression.md) §8), saved with its end in
 UTC so that offline time counts. **There are no per-character cooldowns to save** (I21): the cooldown of a slot is the data of its
 ability, and the picks only choose which ability is in which slot.
@@ -931,12 +949,14 @@ one INV-8.
 
 ### 13.3 Database (migration 0011, [platform.md](platform.md) §20)
 
-Two migrations. **0011** (applied, `-- irreversible`) only changes the `check` of `level` to 1-60, recomputes `level` from `xp_total`
+Three migrations. **0011** (applied, `-- irreversible`) only changes the `check` of `level` to 1-60, recomputes `level` from `xp_total`
 (§1.2) and brings the XP above the cap to its total. **0012** (applied) is the first part of PRG-48: it adds to `character_progress`
-the five columns `attr_*` (smallint 0-118). The rest — `specialization_id`, `spec_changes` and `veteran_xp`, currency 3 in
-`character_wallets`, and the tables `character_masteries`, `character_talents` (`nodes text[]`, ≤ 20) and
+the five columns `attr_*` (smallint 0-118). **0013** (applied, 20 December 2026, PRG-18) adds `character_masteries`
+(`character_id`, `family`, `xp integer check (xp >= 0)`, primary key `(character_id, family)`, cascading foreign key). The rest —
+`specialization_id`, `spec_changes` and `veteran_xp`, currency 3 in
+`character_wallets`, and the tables `character_talents` (`nodes text[]`, ≤ 20) and
 `character_loadouts` (`abilities text[]`, ≤ 3), all with a cascading foreign key to `characters`, like the state tables of
-[progression.md](progression.md) §3.3 — arrives in the migrations that follow, each with the catalog it needs (PRG-18, PRG-19,
+[progression.md](progression.md) §3.3 — arrives in the migrations that follow, each with the catalog it needs (PRG-19,
 PRG-49); the numbering is sequential. About 1 KB more of JSON per character (it fits in the 1 MB body).
 
 ### 13.4 Go checks
@@ -945,8 +965,11 @@ PRG-49); the numbering is sequential. About 1 KB more of JSON per character (it 
 `write_fixtures.gd` that the zone reads ([progression.md](progression.md) §13.3). S6 uses the 60-level curve; S2 admits the new reasons
 per operation kind (RESPEC 69 in PLAYER operations, VETERAN_SEAL 18 in GAMEPLAY; the full registry is in
 [progression.md](progression.md) §5.3). The exported rules ([progression.md](progression.md) §13.4) gain `level_curve` of 59 values,
-`attributes`, `mastery_curve`, `talent_trees` (ids, branch, row, parent, family, opened ability), `specializations` (ids, level,
-`available`) and `currencies` with currency 3.
+`attributes`, `mastery_curve` (with its total), `talent_trees` (ids, branch, row, parent, family, opened ability),
+`specializations` (ids, level, `available`) and `currencies` with currency 3.
+**As implemented:** S9 and the INV-15 part of S10 (20 December 2026): `masteries` is optional in a format 2 body (absent: the
+stored one is kept) and is not admitted in format 1; each XP is between 0 and the total of `mastery_curve` and never goes down
+unless the body carries a GM operation with command `mastery_set` or a REVERSAL. INV-16 and INV-17 join S10 with PRG-19 and CMB-45.
 
 ---
 
@@ -954,7 +977,7 @@ per operation kind (RESPEC 69 in PLAYER operations, VETERAN_SEAL 18 in GAMEPLAY;
 
 Version: each lane that changes the format bumps `PROTOCOL_VERSION` when it integrates (I65), without reserving numbers per lane. The
 message registry (types, ranges, reasons) is in [networking.md](networking.md) and the codes in [progression.md](progression.md) §5.3;
-this section only defines the bytes of the messages of the build.
+this section only defines the bytes of the messages of the build. Protocol 9 added `0x60`-`0x61`; protocol 10 (20 December 2026) added `0x62`.
 
 | What | Format |
 |---|---|
@@ -1022,7 +1045,7 @@ Small increments, each with its test and screenshot (with new text, the same scr
 | N1 | Cap 60: table generator, `level_curve.tres`, `required_level` range, migration and Go | `test_level_curve`, Go tests, deterministic `build_tables` | Character window at level 25 with the XP bar after `xp_add` |
 | N2 | `StatBlock` with base health by level; `test_world` and `vado_gris` normalized (level only) | `test_stat_block`: the reference gives today's numbers; the balance tests do not change | Health 615 at level 1 in a non-normalized zone against 1000 in Vado Gris |
 | N3 | Attributes: rules, BUILD_REQUEST 1-2, cost, partial format 2 and attribute tab | `test_attribute_rules`, `test_build_service` | Before and after spending, with the damage numbers on the dummy |
-| N4 | Mastery: `DamageLedger` with family, split, MASTERY_UPDATE and bars | `test_mastery_rules` (70/30 gives 70/30; healing counts) | Mastery bars rising when killing Hollows with each weapon |
+| N4 | Mastery: `DamageLedger` with family, split, MASTERY_UPDATE and bars | `test_mastery_rules` (70/30 gives 70/30; healing counts), `test_mastery`, `test_damage_ledger`, Go `TestApplyMasteries` | Mastery bars rising when killing Hollows with each weapon |
 | N5 | Picked abilities (still with today's 3) | `test_ability_loadout_net`, 0 corrections | Bar with reordered abilities |
 | N6 | Passives (server) and the sword-and-shield tree with Challenge and Rending Thrust; window K | `test_talent_rules`, `test_passive_system`, validator | Tree with 10 points and the dummy with the damage of a node |
 | N7 | Bow tree with Piercing Arrow and Poison Arrow | Validator and balance | Bow tree and the poison on a dummy |

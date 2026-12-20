@@ -457,7 +457,8 @@ the simulation and the catalogs whose ids travel (`CombatCatalog`, `ItemDatabase
   - the `@export` variables of `PlayerCharacter`, sorted by name;
   - the `floor_*` values set by `_ready()`;
   - the capsule's radius, height and position;
-  - the fingerprint of the predicted part of the combat catalog (`CombatCatalog.prediction_hash()`);
+  - the fingerprint of the predicted part of the combat catalog (`CombatCatalog.prediction_hash()`), which since
+    protocol 10 also covers the weapon families in ID order (their IDs travel in MASTERY_UPDATE);
   - v8: that of the server message catalog (`ServerMessages.wire_hash()`: ids, keys and parameter kinds, not the
     templates), so a client with another catalog is rejected with `SIM_HASH`;
   - v7: that of the item database (`ItemDatabase.wire_hash()`, [progression.md](progression.md) §2.2),
@@ -697,6 +698,7 @@ time, without the half-tick bias that applying them on the physics tick would ha
 | `0x55` | PROGRESS_UPDATE (v7) | S→C | 3 | 25 B, owner only |
 | `0x60` | BUILD_REQUEST (v9) | C→S | 3 | 6 B (reset) or 11 B (5 × u8 spent) |
 | `0x61` | BUILD_STATE (v9) | S→C | 3 | 23 B, owner only: the split and its sheet |
+| `0x62` | MASTERY_UPDATE (v10) | S→C | 3 | 16 B, owner only: the level and the XP of a weapon family |
 
 "v3" marks what protocol 3 adds (phase 4, [fortress.md](fortress.md#2-stateful-replication-object_state-gue-09)).
 "v5" marks what protocol 5 adds (chat and parties, [social.md](social.md#12-implementation-phase-4)).
@@ -707,7 +709,8 @@ and templates, [abilities.md 5](abilities.md#5-protocol-protocol_version--6)).
 "v8" marks what protocol 8 adds or changes, the format of the server messages ([localization.md](localization.md) section 7):
 the **message block** (5.3), NOTICE (5.5) and the end of the system CHAT_MESSAGE.
 "v9" marks what protocol 9 adds, the build messages of [advancement.md](advancement.md) section 14 (PRG-48): `0x60` and
-`0x61`, today with the attribute points alone; `0x62` and the rest of the build come with PRG-18, PRG-19 and PRG-49.
+`0x61`, today with the attribute points alone; "v10" marks what protocol 10 adds, `0x62` MASTERY_UPDATE (PRG-18); the rest of
+the build comes with PRG-19 and PRG-49.
 The size of an ENTITY_SPAWN depends on `kind` (see 5.5).
 
 The formats of `0x50`–`0x55` (v7) are from [progression.md](progression.md) §4.6 and §12 and live in
@@ -728,7 +731,7 @@ ticks.
 | Offset | Type | Field | Notes |
 |---|---|---|---|
 | 0 | u32 | magic | `0x4D444C45` |
-| 4 | u16 | protocol_version | `NetProtocol.PROTOCOL_VERSION` (= 8, v8: 2 combat, 3 its revision, 4 the fort, 5 chat and parties, 6 abilities, 7 phase 5, 8 server messages) |
+| 4 | u16 | protocol_version | `NetProtocol.PROTOCOL_VERSION` (= 10, v10: 2 combat, 3 its revision, 4 the fort, 5 chat and parties, 6 abilities, 7 phase 5, 8 server messages, 9 the build messages, 10 MASTERY_UPDATE) |
 | 6 | u32 | sim_hash | see [3](#3-connection) |
 | 10 | u8 | realm | 0 none (rejected), 1 Vardheim, 2 Solmarch, 3 Askarra. With a ticket (v7), it is ignored: the one from the claim rules |
 | 11 | u8 | flags | bit0 = bot; the rest, 0 |
@@ -2669,7 +2672,7 @@ func set_idle_from(tick: int) -> void
 ```gdscript
 # net_protocol.gd
 class_name NetProtocol extends RefCounted
-const PROTOCOL_VERSION: int = 8                      # 5 chat and parties (social.md 12), 6 abilities, 7 phase 5, 8 server messages
+const PROTOCOL_VERSION: int = 10                     # 5 chat and parties (social.md 12), 6 abilities, 7 phase 5, 8 server messages, 9 the build, 10 mastery
 const MAGIC: int = 0x4D444C45
 const DEFAULT_PORT: int = 24600
 const CUSTOM_CHANNELS: int = 3
