@@ -72,7 +72,9 @@ func test_weapon_families_section() -> void:
 	var families: Array = ProgressionRulesExport.build()["weapon_families"]
 	assert_eq(families.map(func(f: Dictionary) -> String: return f["family"]), ["bow", "sword_shield"], "the two families")
 	assert_eq(families[0]["pool"], ["bow_volley", "bow_slowing_shot", "bow_evasive_shot"], "the bow's pool, in pool order")
-	assert_eq(families[1]["pool"], ["shield_bash", "shield_rush", "shield_wall"], "the sword and shield's")
+	assert_eq(families[1]["pool"], ["shield_bash", "shield_rush", "shield_wall", "sword_challenge", "sword_rending_thrust",
+			"shield_bash_2", "sword_rending_thrust_2"],
+			"the sword and shield's: the base triple, the two branch abilities and the two variants")
 
 
 ## The mastery curve (docs/advancement.md §6 and §13.4): the table as is and its total.

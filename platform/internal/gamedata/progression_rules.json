@@ -469,7 +469,11 @@
 			"pool": [
 				"shield_bash",
 				"shield_rush",
-				"shield_wall"
+				"shield_wall",
+				"sword_challenge",
+				"sword_rending_thrust",
+				"shield_bash_2",
+				"sword_rending_thrust_2"
 			]
 		}
 	]

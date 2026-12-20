@@ -51,6 +51,8 @@ const _MAX_U16_IDS: int = 0xFFFF
 const _MAX_ABILITIES: int = 3
 ## Maximum entries in a weapon's ability pool (its index travels in 4 bits).
 const _MAX_POOL: int = 15
+## Maximum catalog variants per weapon (one per branch of its tree).
+const _MAX_VARIANTS: int = 2
 const _MAX_LIGHT_COMBO: int = 3
 ## Maximum projectiles in a shot.
 const _MAX_PROJECTILE_COUNT: int = 5
@@ -383,6 +385,11 @@ static func build_from_resources(resources: Array[Resource]) -> CombatTables:
 		for pool_def: AbilityDefinition in weapon_def.ability_pool:
 			if pool_def != null:
 				_add_unique(ability_defs, pool_def)
+	# A catalog variant points at the ability it improves (PRG-19).
+	for ability_res: Resource in ability_defs.duplicate():
+		var variant_def: AbilityDefinition = ability_res as AbilityDefinition
+		if variant_def.upgrade_of != null:
+			_add_unique(ability_defs, variant_def.upgrade_of)
 	for status_def: StatusEffectDefinition in rules_value.statuses:
 		_add_if_set(status_defs, status_def)
 	for ability_res: Resource in ability_defs:
@@ -480,6 +487,7 @@ static func build_from_resources(resources: Array[Resource]) -> CombatTables:
 		for pool_id: int in weapon_ticks.ability_pool_ids:
 			if pool_id > 0 and tables_out.abilities[pool_id - 1].weapon_id == 0:
 				tables_out.abilities[pool_id - 1].weapon_id = weapon_ticks.id
+	_check_variants(named_abilities, tables_out, ability_by_def, errors)
 	# Weapon families (PRG-18): the ID of each one is its position in alphabetical order, starting at 1. Only the
 	# families a player can wield count (not the npc_* weapons), and the order is by String: sorting StringNames
 	# would depend on the order in which each process first interned them, and client and server run in different
@@ -946,6 +954,7 @@ static func _convert_ability(definition: AbilityDefinition, id: int, owner: Vect
 	ticks.interrupt_on_damage = definition.interrupt_on_damage
 	ticks.wall_half_extents = definition.wall_half_extents
 	ticks.wall_forward_m = definition.wall_forward_m
+	ticks.taunt_ticks = seconds_to_ticks(definition.taunt_s)
 	if definition.dash_distance_m > 0.0:
 		ticks.dash_from_ticks = seconds_to_ticks(definition.dash_from_s)
 		ticks.dash_to_ticks = seconds_to_ticks(definition.dash_to_s)
@@ -1045,6 +1054,87 @@ static func _convert_ability(definition: AbilityDefinition, id: int, owner: Vect
 			or definition.wall_half_extents.z < 0.0:
 		errors.append("%s: wall_half_extents negativo" % label)
 	return ticks
+
+
+# Catalog variants (PRG-19, docs/weapons.md section 3.2): `<id>_2` improves an ability of its own weapon's pool
+# and differs from it in at least one predicted field and in no server field; at most two per weapon.
+static func _check_variants(named_abilities: Array[Resource], tables: CombatTables,
+		ability_by_def: Dictionary[Resource, int], errors: PackedStringArray) -> void:
+	var per_weapon: Dictionary[int, int] = {}
+	for i: int in named_abilities.size():
+		var variant_def: AbilityDefinition = named_abilities[i] as AbilityDefinition
+		if variant_def.upgrade_of == null:
+			continue
+		var variant: AbilityTicks = tables.abilities[i]
+		var label: String = "habilidad %s" % variant_def.id
+		if not ability_by_def.has(variant_def.upgrade_of):
+			errors.append("%s: upgrade_of no está en el catálogo" % label)
+			continue
+		var base: AbilityTicks = tables.abilities[ability_by_def[variant_def.upgrade_of] - 1]
+		variant.upgrade_of_id = base.id
+		if String(variant_def.id) != String(base.name) + "_2":
+			errors.append("%s: una variante se llama <base>_2 (su base es %s)" % [label, base.name])
+		if (named_abilities[base.id - 1] as AbilityDefinition).upgrade_of != null:
+			errors.append("%s: una variante no mejora otra variante" % label)
+		if variant.weapon_id == 0 or variant.weapon_id != base.weapon_id:
+			errors.append("%s: la variante y su base son del mismo arma" % label)
+		if variant.slot >= 0:
+			errors.append("%s: una variante va en la reserva, no en las ranuras" % label)
+		if not _differs_in_predicted(variant, base):
+			errors.append("%s: la variante no cambia ningún campo predicho" % label)
+		if _differs_in_server_fields(variant, base):
+			errors.append("%s: la variante cambia campos de servidor (eso es un modificador M)" % label)
+		per_weapon[variant.weapon_id] = per_weapon.get(variant.weapon_id, 0) + 1
+	for weapon_id: int in per_weapon:
+		if per_weapon[weapon_id] > _MAX_VARIANTS:
+			errors.append("arma %d: %d variantes (como mucho %d)" % [
+				weapon_id, per_weapon[weapon_id], _MAX_VARIANTS])
+
+
+# true if the two abilities differ in a field the client predicts.
+static func _differs_in_predicted(a: AbilityTicks, b: AbilityTicks) -> bool:
+	return a.cast_ticks != b.cast_ticks or a.active_ticks != b.active_ticks \
+			or a.recovery_ticks != b.recovery_ticks or a.cooldown_ticks != b.cooldown_ticks \
+			or a.channel != b.channel or a.channel_hold != b.channel_hold \
+			or a.channel_breaks_on_move != b.channel_breaks_on_move \
+			or a.cancel_to_dodge_from_ticks != b.cancel_to_dodge_from_ticks \
+			or a.cancel_to_attack_from_ticks != b.cancel_to_attack_from_ticks \
+			or a.move_speed_scale != b.move_speed_scale or a.turn_rate != b.turn_rate \
+			or a.lunge_speed != b.lunge_speed or a.dash_distance_m != b.dash_distance_m \
+			or a.dash_from_ticks != b.dash_from_ticks or a.dash_to_ticks != b.dash_to_ticks \
+			or a.dash_direction != b.dash_direction or a.dash_speeds != b.dash_speeds \
+			or a.usable_in_air != b.usable_in_air or a.stamina_restore != b.stamina_restore \
+			or a.blocks != b.blocks or a.projectile_id != b.projectile_id \
+			or a.projectile_count != b.projectile_count or a.projectile_spread_deg != b.projectile_spread_deg \
+			or a.projectile_speed_mps != b.projectile_speed_mps
+
+
+# true if the two abilities differ in a field only the server uses.
+static func _differs_in_server_fields(a: AbilityTicks, b: AbilityTicks) -> bool:
+	if a.self_status_id != b.self_status_id or a.self_status_applications != b.self_status_applications \
+			or a.self_heal != b.self_heal or a.interrupt_on_damage != b.interrupt_on_damage \
+			or a.wall_half_extents != b.wall_half_extents or a.wall_forward_m != b.wall_forward_m \
+			or a.taunt_ticks != b.taunt_ticks or not _same_applications(a.self_statuses, b.self_statuses):
+		return true
+	if a.hit == null or b.hit == null:
+		return a.hit != b.hit
+	return a.hit.shape != b.hit.shape or a.hit.base_damage != b.hit.base_damage \
+			or a.hit.damage_type != b.hit.damage_type or a.hit.hyper_armor != b.hit.hyper_armor \
+			or a.hit.unblockable != b.hit.unblockable or a.hit.stagger_ticks != b.hit.stagger_ticks \
+			or a.hit.stun_ticks != b.hit.stun_ticks or a.hit.knockback_speed != b.hit.knockback_speed \
+			or a.hit.on_hit_status_id != b.hit.on_hit_status_id \
+			or a.hit.on_hit_status_applications != b.hit.on_hit_status_applications \
+			or not _same_applications(a.hit.on_hit_statuses, b.hit.on_hit_statuses)
+
+
+static func _same_applications(a: Array[StatusApplicationTicks], b: Array[StatusApplicationTicks]) -> bool:
+	if a.size() != b.size():
+		return false
+	for i: int in a.size():
+		if a[i].status_id != b[i].status_id or a[i].magnitude != b[i].magnitude \
+				or a[i].duration_ticks != b[i].duration_ticks or a[i].stacks != b[i].stacks:
+			return false
+	return true
 
 
 static func _convert_status(definition: StatusEffectDefinition, id: int,

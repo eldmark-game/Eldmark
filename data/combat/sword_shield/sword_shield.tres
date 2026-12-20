@@ -11,6 +11,10 @@
 [ext_resource type="Resource" path="res://data/combat/sword_shield/abilities/shield_bash.tres" id="9_bash"]
 [ext_resource type="Resource" path="res://data/combat/sword_shield/abilities/shield_rush.tres" id="10_rush"]
 [ext_resource type="Resource" path="res://data/combat/sword_shield/abilities/shield_wall.tres" id="11_wall"]
+[ext_resource type="Resource" path="res://data/combat/sword_shield/abilities/sword_challenge.tres" id="12_challenge"]
+[ext_resource type="Resource" path="res://data/combat/sword_shield/abilities/sword_rending_thrust.tres" id="13_thrust"]
+[ext_resource type="Resource" path="res://data/combat/sword_shield/abilities/shield_bash_2.tres" id="14_bash_2"]
+[ext_resource type="Resource" path="res://data/combat/sword_shield/abilities/sword_rending_thrust_2.tres" id="15_thrust_2"]
 
 [resource]
 script = ExtResource("1_weapon")
@@ -34,5 +38,5 @@ secondary_attribute = 1
 secondary_weight = 0.5
 block_magic_mitigation = 0.5
 backstab_multiplier = 1.5
-ability_pool = Array[ExtResource("8_ability")]([ExtResource("9_bash"), ExtResource("10_rush"), ExtResource("11_wall")])
+ability_pool = Array[ExtResource("8_ability")]([ExtResource("9_bash"), ExtResource("10_rush"), ExtResource("11_wall"), ExtResource("12_challenge"), ExtResource("13_thrust"), ExtResource("14_bash_2"), ExtResource("15_thrust_2")])
 default_picks = PackedInt32Array(1, 2, 3)

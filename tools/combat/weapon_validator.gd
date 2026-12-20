@@ -10,12 +10,11 @@ extends RefCounted
 ## and its 1-based default picks), V2 (mana flag against mana costs), V3 (cooldowns), V4 (band), V5 (abilities
 ## against the light), V6 (control), V7 (burst), V8 (healing) and the shape part of V9 (reach of the hit and
 ## warning of a heavy hit). Rules that need data that does not exist yet are listed in [constant PENDING] and
-## are checked as the data arrives: variants with [code]upgrade_of[/code] (CMB-52), mana costs (CMB-48), ground
-## areas (CMB-49), ultimates (CMB-54), display texts (V10), clip sets (V11, client) and passives (V12, CMB-55).
+## are checked as the data arrives: mana costs (CMB-48), ground areas (CMB-49), ultimates (CMB-54), display
+## texts (V10), clip sets (V11, client) and passives (V12, CMB-55).
 
 ## Rules the data cannot express yet, with the package that brings it.
 const PENDING: Dictionary[String, String] = {
-	"V1 variants": "upgrade_of and the 2-variant limit wait for CMB-52",
 	"V1 pool size": "a pool of only the three base abilities is accepted until PRG-19 writes the five actives",
 	"V2 costs": "mana_cost and mana_per_s wait for CMB-48",
 	"V3 ultimates": "ultimates (>= 120 s) wait for CMB-54",
@@ -43,6 +42,8 @@ const MAX_LIGHTS: int = 4
 const MAX_POOL: int = 15
 const MIN_POOL: int = 5
 const PICKS: int = 3
+## Most catalog variants of a weapon (one per branch of its tree).
+const MAX_VARIANTS: int = 2
 ## Tolerance of the floating comparisons against a band edge.
 const _EPSILON: float = 0.0001
 
@@ -261,6 +262,16 @@ static func _check_structure(weapon: WeaponTicks, tables: CombatTables, errors: 
 	var picks: PackedInt32Array = weapon.default_picks
 	if picks.size() != PICKS:
 		errors.append("V1: %d default picks (%d)" % [picks.size(), PICKS])
+	# Catalog variants (PRG-19): at most two per weapon, each improving an ability of the same pool.
+	var variants: int = 0
+	for ability_id: int in pool:
+		var variant: AbilityTicks = tables.ability(ability_id)
+		if variant != null and variant.upgrade_of_id != 0:
+			variants += 1
+			if not pool.has(variant.upgrade_of_id):
+				errors.append("V1: variant %s improves an ability outside the pool" % variant.name)
+	if variants > MAX_VARIANTS:
+		errors.append("V1: %d variants in the pool (at most %d)" % [variants, MAX_VARIANTS])
 	var chosen: Dictionary = {}
 	for pick: int in picks:
 		# A pick is a 1-based pool index, like the nibbles of [member CombatState.ability_picks] (0 = empty).

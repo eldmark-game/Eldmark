@@ -96,3 +96,10 @@ extends Resource
 @export var wall_half_extents: Vector3 = Vector3.ZERO
 ## Distance (m) from the box center in front of the feet.
 @export var wall_forward_m: float = 0.7
+## Server only: the ability this one is a catalog variant of (PRG-19, docs/weapons.md section 3.2: `<id>_2`;
+## null = none). A variant exists only when a predicted field changes; what only touches server fields is a
+## modifier of the tree (M), not a variant.
+@export var upgrade_of: AbilityDefinition
+## Server only: seconds that the NPCs it hits are taunted (0 = none). It has no effect until the threat table
+## of MUN-54 exists.
+@export var taunt_s: float = 0.0

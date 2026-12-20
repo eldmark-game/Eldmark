@@ -26,7 +26,7 @@ func test_data_directory_loads_without_errors() -> void:
 	assert_eq(_names_starting_with(tables.weapon_ids, "bow").size(), 1, "the bow")
 	assert_eq(tables.attacks.size(), 14, "14 attacks in total")
 	assert_eq(tables.weapons.size(), 6, "6 weapons in total")
-	assert_eq(tables.abilities.size(), 8, "6 abilities (3 for sword and shield, 3 for bow) and 2 potions")
+	assert_eq(tables.abilities.size(), 12, "10 abilities (7 for sword and shield: 3 base, 2 branch and 2 variants; 3 for bow) and 2 potions")
 	assert_eq(tables.statuses.size(), 11, "11 effects: bleed, potion_regen, rooted and slowed, the six of CMB-46 and damage_up (rules.statuses)")
 	assert_eq(tables.projectiles.size(), 1, "one projectile: the arrow")
 	assert_eq(tables.templates.size(), 2, "2 templates: squire and shooter")

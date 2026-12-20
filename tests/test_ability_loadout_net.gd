@@ -141,7 +141,8 @@ func test_picks_and_weapon_swaps_predict_without_unexplained_corrections() -> vo
 	assert_true(state_picked, "and so does the server's")
 
 	# --- Invalid requests are refused and change nothing. ------------------------------------------------------
-	for bad: PackedInt32Array in [PackedInt32Array([1, 1, 2]), PackedInt32Array([1, 2, 4]), PackedInt32Array([0, 1, 2])]:
+	var outside: int = CombatCatalog.ability_pool(sword).size() + 1
+	for bad: PackedInt32Array in [PackedInt32Array([1, 1, 2]), PackedInt32Array([1, 2, outside]), PackedInt32Array([0, 1, 2])]:
 		var refused: ProgressMessages.BuildState = await _set_abilities(SWORD, bad)
 		if refused != null:
 			assert_eq(refused.code, ProgressMessages.BuildState.Result.INVALID, "%s is refused" % [bad])

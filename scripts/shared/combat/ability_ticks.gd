@@ -82,6 +82,9 @@ var self_heal: int = 0
 var interrupt_on_damage: bool = false
 var wall_half_extents: Vector3 = Vector3.ZERO
 var wall_forward_m: float = 0.7
+## ID of the ability this one is a catalog variant of (PRG-19; 0 = none) and the seconds it taunts for.
+var upgrade_of_id: int = 0
+var taunt_ticks: int = 0
 
 
 ## true if it is one of the consumables in [member CombatRules.consumables].
