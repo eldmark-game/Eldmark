@@ -240,6 +240,65 @@ static func _cases() -> Array:
 	cases.append_array(_s7_cases(kit, play))
 	cases.append_array(_s8_cases(kit))
 	cases.append_array(_s9_cases(attributes_kit, spent))
+	cases.append_array(_mastery_cases())
+	return cases
+
+
+# Weapon mastery (PRG-18, INV-15): the XP of each family, which only goes down with a GM action or a REVERSAL. The
+# shape of the list is S1.
+static func _mastery_cases() -> Array:
+	var cases: Array = []
+	var ok: String = "applied"
+	var flow := Flow.new()
+	var kit: Dictionary = flow.kit()
+	flow.player.add_mastery_xp(&"sword_shield", 5580)
+	flow.player.add_mastery_xp(&"bow", 1310)
+	var saved: Dictionary = flow.save()
+	cases.append(_case("valid_masteries", "La maestría de las dos familias (5580 la espada y el escudo, 1310 el arco): "
+			+ "S10 la admite", [[42, kit, ok], [42, saved, ok]]))
+	# A zone that does not know the mastery yet (format 2 without masteries) keeps the stored one.
+	cases.append(_case("valid_format_2_without_masteries_keeps_them", "Un cuerpo en formato 2 sin masteries: se aplica "
+			+ "y no toca la maestría guardada", [[42, kit, ok], [42, saved, ok],
+			[42, _changed(saved, func(p: Dictionary) -> void: p.erase("masteries")), ok]]))
+	# It only goes down with a GM action that sets it (mastery_set) in the same save.
+	var down := Flow.new()
+	var down_kit: Dictionary = down.kit()
+	down.player.add_mastery_xp(&"bow", 1310)
+	var down_first: Dictionary = down.save()
+	down.player.begin_op(EconomyOp.Kind.GM, GM_ACCOUNT, "maestría de prueba",
+			gm_detail("mastery_set", ["42", "bow", "100"], 41))
+	assert(down.player.set_mastery_xp(&"bow", 100))
+	cases.append(_case("valid_mastery_down_with_gm", "La maestría del arco baja de 1310 a 100 con una GM (mastery_set) en "
+			+ "el mismo guardado", [[42, down_kit, ok], [42, down_first, ok], [42, down.save(), ok]]))
+	# S1: the shape of the list.
+	var shape: Array = [
+		["s1_masteries_in_format_1", "masteries en un cuerpo en formato 1", func(p: Dictionary) -> void:
+			p.erase("attributes")
+			p["progress_format"] = 1],
+		["s1_masteries_not_a_list", "masteries que no es una lista", func(p: Dictionary) -> void: p["masteries"] = {}],
+		["s1_masteries_unknown_key", "Una clave de más en una maestría",
+			func(p: Dictionary) -> void: p["masteries"][0]["level"] = 10],
+		["s1_masteries_missing_key", "Una clave de menos en una maestría",
+			func(p: Dictionary) -> void: (p["masteries"][0] as Dictionary).erase("xp")],
+		["s1_masteries_not_an_integer", "Una XP que no es un número entero",
+			func(p: Dictionary) -> void: p["masteries"][0]["xp"] = 2.5],
+		["s1_masteries_repeated_family", "La misma familia dos veces",
+			func(p: Dictionary) -> void: p["masteries"].append({"family": "bow", "xp": 1})],
+		["s1_masteries_family_format", "Una familia con mayúsculas",
+			func(p: Dictionary) -> void: p["masteries"][0]["family"] = "Bow"],
+	]
+	for row: Array in shape:
+		cases.append(_case(row[0], row[1], [[42, kit, ok], [42, _changed(saved, row[2]), "S1"]]))
+	# S10: the XP is between 0 and the total of the curve and never goes down without a GM or a REVERSAL.
+	var rows: Array = [
+		["s10_mastery_negative", "Una XP negativa", func(p: Dictionary) -> void: p["masteries"][0]["xp"] = -1],
+		["s10_mastery_above_the_curve", "Una XP por encima del total de la curva (21 111)",
+			func(p: Dictionary) -> void: p["masteries"][0]["xp"] = MasteryRules.total_xp() + 1],
+		["s10_mastery_goes_down", "La XP del arco baja de 1310 a 100 sin GM ni REVERSAL",
+			func(p: Dictionary) -> void: p["masteries"][0]["xp"] = 100],
+	]
+	for row: Array in rows:
+		cases.append(_case(row[0], row[1], [[42, kit, ok], [42, saved, ok], [42, _changed(saved, row[2]), "S10"]]))
 	return cases
 
 
@@ -251,6 +310,7 @@ static func _valid_cases(kit: Dictionary, attributes_kit: Dictionary, spent: Dic
 	# A zone that does not know the attributes (format 1) keeps the stored split.
 	var legacy: Dictionary = _changed(spent, func(p: Dictionary) -> void:
 		p.erase("attributes")
+		p.erase("masteries")
 		p["progress_format"] = 1)
 	cases.append(_case("valid_format_1_keeps_the_split", "Un cuerpo en formato 1 (sin attributes): se aplica y no toca "
 			+ "el reparto guardado", [[42, attributes_kit, ok], [42, spent, ok], [42, legacy, ok]]))

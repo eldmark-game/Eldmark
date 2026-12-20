@@ -26,6 +26,7 @@ func _rich_record(with_location: bool = true) -> ProgressRecord:
 	record.level = 6
 	record.xp_total = 12345
 	record.attributes = PackedInt32Array(SPENT)
+	record.masteries = {&"sword_shield": 5580, &"bow": 1310}
 	record.realm_points = 420
 	record.played_seconds = 5400
 	record.active_weapon_slot = 1
@@ -62,7 +63,7 @@ func _assert_same(actual: ProgressRecord, expected: ProgressRecord, label: Strin
 		return
 	for field: String in ["race_id", "appearance", "level", "xp_total", "realm_points", "played_seconds",
 			"bag_slots", "starter_template_id", "starter_granted", "active_weapon_slot", "health", "location",
-			"wallets", "timers", "attributes"]:
+			"wallets", "timers", "attributes", "masteries"]:
 		assert_eq(actual.get(field), expected.get(field), "%s: %s" % [label, field])
 	assert_true(actual.inventory.equals(expected.inventory), "%s: the inventory, item by item" % label)
 	assert_true(actual.equals(expected), "%s: equals" % label)
@@ -89,6 +90,7 @@ func test_new_character_has_the_defaults() -> void:
 	assert_eq(data["wallets"], [{"currency": 1, "balance": 0}, {"currency": 2, "balance": 0}],
 			"one balance per currency, in order")
 	assert_eq(data["attributes"], {"str": 0, "dex": 0, "int": 0, "foc": 0, "con": 0}, "the split by name")
+	assert_eq(data["masteries"], [], "no mastery yet")
 
 
 func test_round_trip_through_json_with_location() -> void:
@@ -129,14 +131,43 @@ null, "rarity": 0, "bound": true, "seed": "0", "affixes": []}, {"uid": "1027", "
 		assert_eq(record.attributes, PackedInt32Array([0, 0, 0, 0, 0]), "format 1 has no split: zeros")
 
 
-func test_format_1_is_read_as_a_split_of_zeros() -> void:
+func test_format_1_is_read_as_a_split_of_zeros_and_no_mastery() -> void:
 	var data: Dictionary = _through_json(_rich_record())
 	data.erase("attributes")
+	data.erase("masteries")
 	data["progress_format"] = ProgressRecord.LEGACY_FORMAT
 	var record: ProgressRecord = ProgressRecord.from_dictionary(data, null)
-	if assert_not_null(record, "format 1 without attributes is read"):
+	if assert_not_null(record, "format 1 without attributes or mastery is read"):
 		assert_eq(record.attributes, PackedInt32Array([0, 0, 0, 0, 0]), "nothing spent")
+		assert_eq(record.masteries, {}, "no mastery")
 		assert_eq(record.level, 6, "and everything else as it was")
+	# Format 1 has no mastery: a body that carries it is not read.
+	data["masteries"] = [{"family": "bow", "xp": 100}]
+	assert_null(ProgressRecord.from_dictionary(data, null), "format 1 with mastery is not read")
+
+
+## The mastery of the weapon families (PRG-18, INV-15; docs/advancement.md §13.1): a list of [code]{family, xp}[/code]
+## by family name, optional in a format 2 claim (a platform that has not been updated yet) and never in format 1.
+func test_masteries_round_trip_and_inv_15() -> void:
+	var record: ProgressRecord = _rich_record()
+	var data: Dictionary = _through_json(record)
+	assert_eq(data["masteries"].map(func(m: Dictionary) -> Array: return [m["family"], int(m["xp"])]),
+			[["bow", 1310], ["sword_shield", 5580]], "the list, by family name (the XP is a number in the JSON)")
+	assert_eq(record.to_dictionary()["masteries"], [{"family": "bow", "xp": 1310}, {"family": "sword_shield", "xp": 5580}],
+			"the save carries the same list")
+	var read: ProgressRecord = ProgressRecord.from_dictionary(data, null)
+	if assert_not_null(read, "it is read"):
+		assert_eq(read.masteries, {&"sword_shield": 5580, &"bow": 1310}, "family → XP")
+		assert_eq(MasteryRules.level_for(read.masteries[&"sword_shield"]), 10, "the level is derived, not stored")
+	var without: Dictionary = data.duplicate(true)
+	without.erase("masteries")
+	var empty: ProgressRecord = ProgressRecord.from_dictionary(without, null)
+	if assert_not_null(empty, "format 2 without mastery is read"):
+		assert_eq(empty.masteries, {}, "as none")
+		assert_eq(empty.attributes, PackedInt32Array(SPENT), "and the split as it was")
+	var top: Dictionary = data.duplicate(true)
+	top["masteries"] = [{"family": "bow", "xp": MasteryRules.total_xp()}]
+	assert_not_null(ProgressRecord.from_dictionary(top, null), "the total of the curve is valid")
 
 
 func test_to_dictionary_has_no_read_only_fields() -> void:
@@ -207,6 +238,9 @@ func test_missing_unknown_and_out_of_range_values_are_null() -> void:
 	for key: String in base:
 		var missing: Dictionary = base.duplicate(true)
 		missing.erase(key)
+		if key == ProgressRecord.MASTERY_KEY:
+			assert_not_null(ProgressRecord.from_dictionary(missing, null), "format 2 without %s is read" % key)
+			continue
 		assert_null(ProgressRecord.from_dictionary(missing, null), "without %s" % key)
 	for label: String in BROKEN_CASES:
 		var data: Dictionary = base.duplicate(true)
@@ -228,6 +262,9 @@ const BROKEN_CASES: Array[String] = [
 	"apariencia que no es base64", "apariencia en base64 no canónico", "apariencia como lista",
 	"atributo negativo", "atributo por encima de lo que da el nivel", "atributos de más", "atributo que no es entero",
 	"atributos con una clave de más", "atributos sin con", "atributos como lista",
+	"maestría negativa", "maestría por encima de la curva", "maestría que no es entero",
+	"maestría con una clave de más", "maestría sin familia", "maestría con familia vacía",
+	"maestría con familia en mayúsculas", "maestría repetida", "maestría como objeto", "maestría que no es un objeto",
 	"location sin saved_at_unix", "location con una clave de más", "location sin zona", "location con la x en texto",
 	"location como lista", "canal negativo", "moneda repetida", "moneda que no existe", "saldo por encima del tope",
 	"saldo negativo", "monedero con una clave de más", "objeto en el banco", "objeto fuera de la bolsa",
@@ -266,6 +303,26 @@ func _break(data: Dictionary, label: String) -> void:
 			(data["attributes"] as Dictionary).erase("con")
 		"atributos como lista":
 			data["attributes"] = [4, 2, 0, 0, 4]
+		"maestría negativa":
+			data["masteries"][0]["xp"] = -1
+		"maestría por encima de la curva":
+			data["masteries"][0]["xp"] = MasteryRules.total_xp() + 1
+		"maestría que no es entero":
+			data["masteries"][0]["xp"] = 2.5
+		"maestría con una clave de más":
+			data["masteries"][0]["level"] = 3
+		"maestría sin familia":
+			(data["masteries"][0] as Dictionary).erase("family")
+		"maestría con familia vacía":
+			data["masteries"][0]["family"] = ""
+		"maestría con familia en mayúsculas":
+			data["masteries"][0]["family"] = "Sword_Shield"
+		"maestría repetida":
+			data["masteries"].append((data["masteries"][0] as Dictionary).duplicate())
+		"maestría como objeto":
+			data["masteries"] = {}
+		"maestría que no es un objeto":
+			data["masteries"] = [5580]
 		"nivel que no cuadra con la XP (I8)":
 			data["level"] = 9
 		"nivel 0":

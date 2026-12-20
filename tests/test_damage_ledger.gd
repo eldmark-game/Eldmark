@@ -101,3 +101,54 @@ func test_long_fight_keeps_the_ring_bounded() -> void:
 	assert_eq(ledger.total_damage(5999), 900)
 	assert_eq(ledger.entry_count(5999), 900)
 	assert_eq(ledger.damage_by(1, 5999) + ledger.damage_by(2, 5999) + ledger.damage_by(3, 5999), 900)
+
+
+## The weapon family of each hit (PRG-18): what the mastery split is computed from.
+func test_damage_by_family() -> void:
+	var ledger := DamageLedger.new(VICTIM)
+	ledger.record(10, 1, 700, &"sword_shield")
+	ledger.record(20, 1, 300, &"bow")
+	ledger.record(30, 2, 100, &"bow")
+	ledger.record(40, 1, 50)
+	assert_eq(ledger.damage_by_family(1, 50), {&"sword_shield": 700, &"bow": 300, &"": 50},
+			"each family adds up its hits; one recorded without a family goes under an empty name")
+	assert_eq(ledger.damage_by_family(2, 50), {&"bow": 100}, "another attacker")
+	assert_eq(ledger.damage_by_family(3, 50), {}, "who did not hit")
+	assert_eq(ledger.damage_by(1, 50), 1050, "the total by attacker does not change")
+	assert_eq(ledger.damage_by_family(1, 909), {&"sword_shield": 700, &"bow": 300, &"": 50}, "still inside the window")
+	assert_eq(ledger.damage_by_family(1, 910), {&"bow": 300, &"": 50}, "the hit at tick 10 has left it")
+	# The environment and self-harm are not recorded, whatever the family.
+	ledger.record(50, 0, 100, &"bow")
+	ledger.record(50, VICTIM, 100, &"bow")
+	assert_eq(ledger.damage_by_family(0, 50), {}, "the environment has no family")
+	ledger.forget_attacker(1)
+	assert_eq(ledger.damage_by_family(1, 50), {}, "who left is forgotten")
+	assert_eq(ledger.damage_by_family(2, 50), {&"bow": 100}, "and the others keep theirs")
+
+
+## The healing the owner did to others (PRG-18), in the same window.
+func test_healing_by_family() -> void:
+	var ledger := DamageLedger.new(VICTIM)
+	ledger.record_healing(60, 400, &"life_staff")
+	ledger.record_healing(70, 100, &"life_staff")
+	ledger.record_healing(80, 0, &"bow")
+	ledger.record_healing(80, -5, &"bow")
+	assert_eq(ledger.healing_by_family(90), {&"life_staff": 500}, "only what healed something counts")
+	assert_eq(ledger.healing_count(90), 2)
+	assert_eq(ledger.healing_by_family(959), {&"life_staff": 500}, "still inside the window")
+	assert_eq(ledger.healing_by_family(960), {&"life_staff": 100}, "the heal at tick 60 has left it")
+	assert_eq(ledger.healing_count(960), 1)
+	# Healing does not mix with the damage received.
+	assert_eq(ledger.total_damage(90), 0, "healing is not damage")
+	assert_eq(ledger.damage_by_family(VICTIM, 90), {}, "and it is not recorded as a hit")
+	ledger.clear()
+	assert_eq(ledger.healing_by_family(90), {}, "respawning empties it")
+	assert_eq(ledger.healing_count(90), 0)
+
+
+func test_long_healing_keeps_the_ring_bounded() -> void:
+	var ledger := DamageLedger.new(VICTIM)
+	for tick: int in range(0, 6000):
+		ledger.record_healing(tick, 1, &"life_staff")
+	assert_eq(ledger.healing_count(5999), 900, "only the last 900 ticks count")
+	assert_eq(ledger.healing_by_family(5999), {&"life_staff": 900})

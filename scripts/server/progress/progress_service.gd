@@ -39,6 +39,12 @@ extends RefCounted
 ## changes the balance immediately (aggregate, §5.2) and reaches the owner through [method flush]; levelling up sets
 ## [member NetEntity.level], sends the LEVEL_UP ([member level_up_sink]) and marks the save as critical, as does
 ## collecting a capture reward.
+## [br][br]
+## [b]Weapon mastery[/b] (PRG-18, docs/advancement.md §6): the same credit events give mastery XP — an NPC kill
+## ([method on_npc_killed], with its rank and the level difference: a gray NPC gives none) and each war merit
+## ([method on_merits]) — split between the weapon families by the contribution of each one in the credit window
+## (the damage dealt to the victim plus the healing done to others, both from the [DamageLedger]). It is saved in the
+## record and reaches the owner as MASTERY_UPDATE (0x62), at most one every 10 ticks per family, in [method flush].
 
 ## The section's key in the save body (platform.md §7.1).
 const SECTION: StringName = &"progress"
@@ -120,6 +126,8 @@ class _Session:
 	## The last thing sent: balances (index = currency) and [level, xp_total, realm points].
 	var sent_wallets: PackedInt64Array = PackedInt64Array()
 	var sent_progress: Array[int] = []
+	## Mastery XP gained by each weapon family since its last MASTERY_UPDATE (PRG-18).
+	var pending_mastery: Dictionary[StringName, int] = {}
 	## Capture reward: timer key ([code]capture:<id>[/code]) → tick from which it pays again.
 	var capture_ready: Dictionary[String, int] = {}
 	## Circle ticks that do not yet add up to an objective merit.
@@ -185,7 +193,7 @@ var _stats: Dictionary[StringName, int] = {
 	&"syncs": 0, &"weapon_changes": 0, &"consumed": 0, &"camp_refills": 0, &"bag_full_notices": 0, &"refills": 0,
 	&"returned_to_spot": 0, &"merits": 0, &"xp": 0, &"gold": 0, &"npc_rewards": 0, &"captures_paid": 0,
 	&"captures_on_cooldown": 0, &"level_ups": 0, &"rewards_blocked": 0, &"build_requests": 0, &"build_applied": 0,
-	&"build_rejected": 0,
+	&"build_rejected": 0, &"mastery_xp": 0, &"mastery_level_ups": 0, &"mastery_updates": 0,
 }
 
 
@@ -303,8 +311,9 @@ func on_arrival(entity: NetEntity, peer: ServerPeer, s: int) -> Loadout:
 	return _loadout(player, true)
 
 
-## After its own SPAWN (§9.1 step 5): INVENTORY_FULL (in pages), one WALLET_UPDATE per currency (delta 0) and one
-## PROGRESS_UPDATE of the state. Without a [PlayerProgress], nothing.
+## After its own SPAWN (§9.1 step 5): INVENTORY_FULL (in pages), one WALLET_UPDATE per currency (delta 0), one
+## PROGRESS_UPDATE of the state, the BUILD_STATE and one MASTERY_UPDATE per weapon family (gained 0; PRG-18).
+## Without a [PlayerProgress], nothing.
 func after_spawn(entity: NetEntity, _peer: ServerPeer, _s: int) -> void:
 	var session: _Session = _sessions.get(entity.net_id) if entity != null else null
 	if session == null:
@@ -318,6 +327,7 @@ func after_spawn(entity: NetEntity, _peer: ServerPeer, _s: int) -> void:
 	player.pending_xp_source = ProgressMessages.XpSource.STATE
 	_send_progress(session)
 	_send(session, _build_state(session, 0, ProgressMessages.BuildState.Result.OK).encode())
+	_send_all_masteries(session)
 
 
 ## The equipment with which [param net_id] respawns (§8): its weapons, slot 1 active only if WEAPON_1 is empty and the
@@ -541,10 +551,10 @@ func grant_world_item(net_id: int, def_id: StringName, count: int) -> int:
 	return outcome.result
 
 
-## WALLET_UPDATE and PROGRESS_UPDATE of tick [param s] (§12): to each player, at most one every
+## WALLET_UPDATE, PROGRESS_UPDATE and MASTERY_UPDATE of tick [param s] (§12): to each player, at most one every
 ## [constant FLUSH_INTERVAL_TICKS] ticks (staggered by [code]net_id[/code]), with the summed delta of each currency that
-## has changed (and the reason for its last change) and, if the level, XP or realm points changed, the progress with
-## what was gained since the previous one.
+## has changed (and the reason for its last change), the progress with what was gained since the previous one if the
+## level, XP or realm points changed, and the mastery of each weapon family that gained XP (PRG-18).
 func flush(s: int) -> void:
 	for session: _Session in _session_list:
 		if (s + session.net_id) % FLUSH_INTERVAL_TICKS != 0:
@@ -559,6 +569,11 @@ func flush(s: int) -> void:
 			session.sent_wallets[code] = balance
 		if player.pending_xp_gain > 0 or session.sent_progress != _progress_key(player):
 			_send_progress(session)
+		for family: StringName in session.pending_mastery.keys():
+			var gained: int = session.pending_mastery[family]
+			if gained > 0:
+				_send_mastery(session, family, gained)
+		session.pending_mastery.clear()
 
 
 ## Stores in the record of [param net_id] the timer [param key] that expires at tick [param ready_tick], seen at tick
@@ -579,8 +594,9 @@ func set_timer(net_id: int, key: String, ready_tick: int, s: int) -> void:
 ## (PVP_KILL, PVP_ASSIST or OBJECTIVE) and [code]amount × 10[/code] of XP. PvP ones only with a persistent victim
 ## ([param victim_net_id]) of another realm: that of an NPC, a fake player or an ephemeral character gives nothing, and
 ## its ledger entry carries the victim's [code]character_id[/code]. Objective ones go without a victim (0). Raises realm
-## points with what is recorded (I9). Nothing without a [PlayerProgress], with [member NetEntity.gm_forced] or with a
-## platform and [code]--fake-players[/code].
+## points with what is recorded (I9). Each merit also gives its mastery XP (PRG-18), split by the damage dealt to the
+## victim in the credit window (none for an objective: the active weapon's family takes it). Nothing without a
+## [PlayerProgress], with [member NetEntity.gm_forced] or with a platform and [code]--fake-players[/code].
 func on_merits(net_id: int, amount: int, reason: int, victim_net_id: int, s: int) -> void:
 	if amount <= 0 or not EconomyReason.gives_realm_points(reason):
 		return
@@ -590,6 +606,7 @@ func on_merits(net_id: int, amount: int, reason: int, victim_net_id: int, s: int
 	if reason == EconomyReason.OBJECTIVE:
 		if victim_net_id == 0:
 			_pay_merits(session, amount, reason, LedgerEntry.RefKind.NONE, 0, ProgressMessages.XpSource.CAPTURE, s)
+			_grant_mastery(session, MasteryRules.merit_xp(amount), {}, s)
 		return
 	var victim: PlayerProgress = _players.get(victim_net_id)
 	var victim_entity: NetEntity = _entity(victim_net_id)
@@ -599,6 +616,9 @@ func on_merits(net_id: int, amount: int, reason: int, victim_net_id: int, s: int
 		return
 	_pay_merits(session, amount, reason, LedgerEntry.RefKind.CHARACTER, victim.character_id,
 			ProgressMessages.XpSource.PVP, s)
+	var victim_combatant: Combatant = _combatant(victim_net_id)
+	_grant_mastery(session, MasteryRules.merit_xp(amount),
+			victim_combatant.ledger.damage_by_family(net_id, s) if victim_combatant != null else {}, s)
 
 
 ## [param ticks] more of [param net_id] in the active circle of [param fortress_id] at tick [param s] (the signal
@@ -627,7 +647,12 @@ func on_objective_ticks(fortress_id: StringName, net_id: int, ticks: int, s: int
 ## variant ([method NpcStats.gold_reward]; a definition that does not scale keeps its literal
 ## [member NpcDefinition.gold_reward]; reason NPC_KILL, with the NPC as reference). No merits. The zone does not call
 ## it if the NPC was defending a fortress in a forced cycle.
-func on_npc_killed(npc: NpcDefinition, contributors: PackedInt32Array, s: int, level: int = 0) -> void:
+## [br][br]
+## With [param ledger] (the dead NPC's, as combat leaves it) each contributor also receives the mastery XP of the
+## NPC's rank (PRG-18), split by the weapon families it damaged it with; without a ledger, no mastery. In a normalized
+## zone there is no level difference; elsewhere it is the NPC's level minus the player's, and a gray NPC gives none.
+func on_npc_killed(npc: NpcDefinition, contributors: PackedInt32Array, s: int, level: int = 0,
+		ledger: DamageLedger = null) -> void:
 	if npc == null:
 		return
 	var at_level: int = level if level > 0 else NpcStats.level_for(npc)
@@ -635,6 +660,7 @@ func on_npc_killed(npc: NpcDefinition, contributors: PackedInt32Array, s: int, l
 	var gold: int = NpcStats.gold_reward(npc, at_level)
 	if xp <= 0 and gold <= 0:
 		return
+	var normalized: bool = _is_normalized()
 	for net_id: int in contributors:
 		var session: _Session = _collector(net_id)
 		if session == null:
@@ -644,6 +670,12 @@ func on_npc_killed(npc: NpcDefinition, contributors: PackedInt32Array, s: int, l
 			_stats[&"gold"] += session.player.gain_currency(Currency.Code.GOLD, gold, EconomyReason.NPC_KILL,
 					LedgerEntry.RefKind.NPC, _ref_id(npc.id))
 		_grant_xp(session, xp, ProgressMessages.XpSource.NPC, s)
+		if ledger == null:
+			continue
+		var difference: int = 0 if normalized else at_level - session.player.record.level
+		var mastery: int = MasteryRules.npc_xp(npc.rank, difference)
+		if mastery > 0:
+			_grant_mastery(session, mastery, ledger.damage_by_family(net_id, s), s)
 
 
 ## Real capture of [param fortress_id] by [param owner_realm] at tick [param s]
@@ -981,6 +1013,8 @@ func _impose_weapons(session: _Session, combatant: Combatant, s: int) -> void:
 	CombatDirector.commit_state(character)
 	_stats[&"weapon_changes"] += 1
 	_zone.get_combat().announce_loadout(combatant, s, before != CombatDirector.weapons_in_slot_order(combat))
+	# The new weapon may belong to a family the client has no mastery of yet (PRG-18).
+	_send_all_masteries(session)
 
 
 # The consumable charges: min(15, bag) of each (§4.4), with LOADOUT to the owner if they change (or always, with
@@ -1295,6 +1329,69 @@ func _grant_xp(session: _Session, amount: int, source: int, s: int) -> void:
 	if _saver != null and session.player.persistent:
 		_saver.mark_critical(session.net_id, CRITICAL_LEVEL_UP)
 	_log("Progreso: net_id %d (%s) sube al nivel %d" % [session.net_id, _who(session.player), result.level])
+
+
+# --- Weapon mastery (PRG-18, docs/advancement.md §6) ---------------------------------------------------
+
+# [param amount] of mastery XP from a credit event at tick [param s] for [param session], split between the weapon
+# families by [param damage] (family → damage dealt to the victim in the credit window) plus the healing the player
+# did to others in the same window ([method DamageLedger.healing_by_family]). With no contribution at all, the
+# family of the active weapon takes it. What each family gained waits in the session for the next [method flush].
+func _grant_mastery(session: _Session, amount: int, damage: Dictionary, s: int) -> void:
+	if amount <= 0:
+		return
+	var contribution: Dictionary = {}
+	for family: StringName in damage:
+		if not family.is_empty():
+			contribution[family] = int(contribution.get(family, 0)) + int(damage[family])
+	if session.combatant != null:
+		var healing: Dictionary[StringName, int] = session.combatant.ledger.healing_by_family(s)
+		for family: StringName in healing:
+			if not family.is_empty():
+				contribution[family] = int(contribution.get(family, 0)) + healing[family]
+	var parts: Dictionary[StringName, int] = MasteryRules.split(amount, contribution, _active_family(session))
+	for family: StringName in parts:
+		var result: MasteryRules.Result = session.player.add_mastery_xp(family, parts[family])
+		if result.applied <= 0:
+			continue
+		session.pending_mastery[family] = session.pending_mastery.get(family, 0) + result.applied
+		_stats[&"mastery_xp"] += result.applied
+		if result.level_after > result.level_before:
+			_stats[&"mastery_level_ups"] += 1
+			_log("Progreso: net_id %d (%s) sube la maestría de %s al nivel %d" % [session.net_id,
+					_who(session.player), family, result.level_after])
+
+
+# Family of the weapon [param session] has active (empty without a body or a weapon).
+static func _active_family(session: _Session) -> StringName:
+	if session.combatant == null or session.combatant.get_character() == null:
+		return &""
+	return CombatCatalog.family_of(session.combatant.get_character().combat.weapon_id)
+
+
+# MASTERY_UPDATE of [param family] with what it gained since the previous one (PRG-18). A family no weapon of the
+# catalog belongs to has no ID and is not sent.
+func _send_mastery(session: _Session, family: StringName, gained: int) -> void:
+	var family_id: int = CombatCatalog.family_id(family)
+	if family_id == 0:
+		return
+	_send(session, ProgressMessages.MasteryUpdate.make(family_id, session.player.mastery_xp(family), gained).encode())
+	_stats[&"mastery_updates"] += 1
+
+
+# The initial state (gained 0) of every family the character has mastery in and of the two it carries equipped.
+func _send_all_masteries(session: _Session) -> void:
+	var families: Dictionary[StringName, bool] = {}
+	for family: StringName in session.player.record.masteries:
+		families[family] = true
+	if session.combatant != null and session.combatant.get_character() != null:
+		var combat: CombatState = session.combatant.get_character().combat
+		for weapon_id: int in [combat.weapon_id, combat.alt_weapon_id]:
+			var family: StringName = CombatCatalog.family_of(weapon_id)
+			if not family.is_empty():
+				families[family] = true
+	for family: StringName in families:
+		_send_mastery(session, family, 0)
 
 
 # The saved capture timers (§8), in ticks of this session: expired ones were already removed by registration.

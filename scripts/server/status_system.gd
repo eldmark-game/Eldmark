@@ -43,6 +43,10 @@ signal event_emitted(event: NetMessages.EntityEvent, involved: PackedInt32Array)
 ## A damage-over-time pulse on [param target] from [param author_id] (0 = no author): [param amount] is
 ## [code]pulse_amount × stacks[/code], without modifiers. Applied by the [CombatDirector].
 signal pulse_damage(target: Combatant, author_id: int, status: StatusTicks, amount: int, tick: int)
+## [param healer_id] healed [param amount] of health to [param target] at [param tick], and it is not the target
+## itself (PRG-18: the [CombatDirector] records it in the healer's ledger as mastery contribution; healing oneself
+## does not count).
+signal healed_other(target: Combatant, healer_id: int, amount: int, tick: int)
 
 ## Maximum active effects per entity.
 const MAX_EFFECTS: int = 8
@@ -264,6 +268,8 @@ func heal(target: Combatant, healer_id: int, amount: int, source: int, s: int) -
 	var healer: int = 0 if healer_id == target.get_id() else healer_id
 	event_emitted.emit(NetMessages.EntityEvent.heal(target.get_id(), s, healer, healed, source),
 			_involved(target.get_id(), healer))
+	if healer != 0:
+		healed_other.emit(target, healer, healed, s)
 	return healed
 
 

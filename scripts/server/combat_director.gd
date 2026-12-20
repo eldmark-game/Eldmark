@@ -160,6 +160,7 @@ func _init(history: StateHistory, zone_id: StringName, world: Node3D, safe_areas
 	projectiles.status = status
 	status.event_emitted.connect(_emit)
 	status.pulse_damage.connect(_apply_pulse)
+	status.healed_other.connect(_on_healed)
 	downed.zone_id = zone_id
 	downed.safe_areas = safe_areas
 	downed.status = status
@@ -653,7 +654,7 @@ func _apply_impact(hit: CombatResolver.Hit, s: int) -> void:
 			rules.crit_multiplier, scale, status.mitigation_penalty(victim),
 			rules.armor_ref_for(attack.damage_type), victim.resistance_for(attack.damage_type))
 	var applied: int = victim.take_damage(result.damage, s)
-	victim.ledger.record(s, attacker.get_id(), applied)
+	victim.ledger.record(s, attacker.get_id(), applied, _family_of(attacker))
 	victim.note_enemy_hit(attacker.get_id(), attack.id, s)
 	var flags: int = 0
 	if hit.critical:
@@ -740,7 +741,7 @@ func _apply_downed_impact(hit: CombatResolver.Hit, s: int) -> void:
 			attack.charge_min_ticks, attack.charge_max_ticks, attack.charge_damage_scale, hit.critical, false,
 			0.0, 0.0, 0, 0, rules.crit_multiplier, scale, 0.0)
 	var applied: int = victim.take_downed_damage(result.damage, s)
-	victim.ledger.record(s, attacker.get_id(), applied)
+	victim.ledger.record(s, attacker.get_id(), applied, _family_of(attacker))
 	victim.note_enemy_hit(attacker.get_id(), attack.id, s)
 	var flags: int = _HIT_CRITICAL if hit.critical else 0
 	if hit.critical:
@@ -858,6 +859,25 @@ func _process_commits(s: int, list: Array[Combatant], space: PhysicsDirectSpaceS
 				stats[&"heals"] += 1
 
 
+# Weapon family with which [param combatant] is acting (PRG-18): that of its active weapon at this moment. It is
+# what the ledger records with each hit and each heal; an arrow that lands after its shooter swapped weapons counts
+# for the new family.
+static func _family_of(combatant: Combatant) -> StringName:
+	if combatant == null or combatant.get_character() == null:
+		return &""
+	return CombatCatalog.family_of(combatant.get_character().combat.weapon_id)
+
+
+# [param healer_id] healed [param amount] of health to [param target] at tick [param s] ([signal StatusSystem.healed_other],
+# PRG-18): it goes into the healer's ledger as contribution of the family it is using. Healing oneself does not
+# count and does not get here.
+func _on_healed(target: Combatant, healer_id: int, amount: int, s: int) -> void:
+	var healer: Combatant = _combatants.get(healer_id)
+	if healer == null or healer == target:
+		return
+	healer.ledger.record_healing(s, amount, _family_of(healer))
+
+
 # The projectiles of [param shooter]'s source [param source], measured in the projectiles section.
 func _fire(shooter: Combatant, source: int, s: int, space: PhysicsDirectSpaceState3D) -> void:
 	if metrics != null:
@@ -888,7 +908,7 @@ func _apply_pulse(target: Combatant, author_id: int, effect: StatusTicks, amount
 	target.mark_combat(s)
 	if author != null and author != target:
 		author.mark_combat(s)
-		target.ledger.record(s, attacker_id, applied)
+		target.ledger.record(s, attacker_id, applied, _family_of(author))
 		target.note_enemy_hit(attacker_id, source, s)
 	stats[&"pulse_hits"] += 1
 	stats[&"damage"] += applied

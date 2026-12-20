@@ -5,7 +5,7 @@ extends TestCase
 ## cases are well formed: at least one per check, valid steps read as a record with
 ## consistent operations, and S3 and S4 (repeated here as a reference) give what each case says.
 
-const CHECKS: Array[String] = ["S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8", "S9"]
+const CHECKS: Array[String] = ["S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8", "S9", "S10"]
 const APPLIED: String = "applied"
 
 

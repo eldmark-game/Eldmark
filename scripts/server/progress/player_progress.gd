@@ -166,6 +166,7 @@ func begin_op(kind: int, actor_account_id: int, note: String, detail: Dictionary
 		"ledger_balance": _ledger_balance.duplicate(), "realm_points": record.realm_points, "level": record.level,
 		"xp_total": record.xp_total, "reasons": last_currency_reasons.duplicate(), "revision": revision,
 		"pending_xp_gain": pending_xp_gain, "pending_xp_source": pending_xp_source,
+		"masteries": record.masteries.duplicate(),
 	}
 	return op
 
@@ -193,6 +194,7 @@ func abort_op(op: EconomyOp) -> bool:
 	record.realm_points = _open_mark["realm_points"]
 	record.level = _open_mark["level"]
 	record.xp_total = _open_mark["xp_total"]
+	record.masteries = _open_mark["masteries"]
 	last_currency_reasons = _open_mark["reasons"]
 	revision = _open_mark["revision"]
 	pending_xp_gain = _open_mark["pending_xp_gain"]
@@ -388,6 +390,40 @@ func spend_attributes(spent: PackedInt32Array) -> bool:
 	if not AttributeRules.is_valid(spent, record.level):
 		return false
 	record.attributes = spent.duplicate()
+	return true
+
+
+## Mastery XP of the weapon family [param family] (PRG-18); 0 if it has none.
+func mastery_xp(family: StringName) -> int:
+	return record.masteries.get(family, 0)
+
+
+## Adds [param amount] of mastery XP to the weapon family [param family] (PRG-18; [method MasteryRules.add_xp]):
+## what was applied and the levels before and after. At the cap nothing is added, and a family that gets nothing
+## is not added to the record. An empty family name is refused (nothing is applied).
+func add_mastery_xp(family: StringName, amount: int) -> MasteryRules.Result:
+	var current: int = record.masteries.get(family, 0)
+	var result: MasteryRules.Result = MasteryRules.add_xp(current, amount)
+	if family.is_empty():
+		result.applied = 0
+		result.xp = current
+		result.level_after = result.level_before
+		return result
+	if result.applied > 0:
+		record.masteries[family] = result.xp
+	return result
+
+
+## Sets the mastery XP of the weapon family [param family] to [param xp] (a GM command; INV-15). false, and nothing
+## changes, if [param xp] is outside the curve. With 0 the family leaves the record (only the families that have
+## gained something are kept).
+func set_mastery_xp(family: StringName, xp: int) -> bool:
+	if family.is_empty() or not MasteryRules.is_valid_xp(xp):
+		return false
+	if xp <= 0:
+		record.masteries.erase(family)
+	else:
+		record.masteries[family] = xp
 	return true
 
 
@@ -653,13 +689,13 @@ func _snapshot(live: Live) -> Dictionary:
 		"starter_granted": record.starter_granted, "bag_slots": record.bag_slots,
 		"active_weapon_slot": _effective_active_slot(slot), "wallets": record.wallets.duplicate(),
 		"revision": revision, "timers": record.timers.duplicate(), "location": location.duplicate(),
-		"health": health, "attributes": record.attributes.duplicate(),
+		"health": health, "attributes": record.attributes.duplicate(), "masteries": record.masteries.duplicate(),
 	}
 
 
 static func _differs(now: Dictionary, confirmed: Dictionary) -> bool:
 	for key: String in ["level", "xp_total", "realm_points", "starter_granted", "bag_slots", "active_weapon_slot",
-			"wallets", "revision", "timers", "health", "attributes"]:
+			"wallets", "revision", "timers", "health", "attributes", "masteries"]:
 		if now.get(key) != confirmed.get(key):
 			return true
 	var here: Dictionary = now.get("location", {})

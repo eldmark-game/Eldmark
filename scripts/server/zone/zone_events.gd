@@ -183,7 +183,7 @@ func _reward_npc_death(victim: NetEntity, s: int) -> void:
 		return
 	var combatant: Combatant = _z._combat.get_combatant(victim.net_id)
 	if combatant != null:
-		_z._progress.on_npc_killed(definition, combatant.ledger.contributors(s), s, level)
+		_z._progress.on_npc_killed(definition, combatant.ledger.contributors(s), s, level, combatant.ledger)
 
 
 # The definition of NPC [param entity] (that of the spawner system, which may override the catalog's in tests), or

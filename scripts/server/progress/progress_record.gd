@@ -7,7 +7,9 @@ extends RefCounted
 ## [br][br]
 ## [b]JSON[/b] ([code]progress_format[/code] 2, [docs/advancement.md] §13.1): every id ([code]uid[/code], [code]seed[/code])
 ## is a decimal string (platform.md §4.1) and the remaining integers are exact numbers ([ProgressJson]). Format 1, without
-## [member attributes], is still read (a claim from a platform that has not been updated) and gives a split of zeros.
+## [member attributes] and [member masteries], is still read (a claim from a platform that has not been updated) and
+## gives a split of zeros and no mastery. In format 2 [member masteries] is always written, but a claim without it is
+## still read (a platform that has not been updated yet).
 ## [method to_claim_dictionary] gives the claim's shape, with the read-only fields ([code]race_id[/code],
 ## [code]appearance[/code], [code]starter_template_id[/code] and [code]location.saved_at_unix[/code]); [method to_dictionary],
 ## the save's, without them (S1 rejects them). [method from_dictionary] reads the claim's, strictly: on a missing or unknown
@@ -17,12 +19,15 @@ extends RefCounted
 ## [code]progress_format[/code]; equal to [constant ZonePlatform.RECORD_FORMAT] (checked by
 ## [code]test_progress_record[/code]).
 const FORMAT: int = 2
-## The previous [code]progress_format[/code], which is read: it has no [member attributes].
+## The previous [code]progress_format[/code], which is read: it has no [member attributes] or [member masteries].
 const LEGACY_FORMAT: int = 1
+## Key of [member masteries], the only one of format 2 that a claim may leave out.
+const MASTERY_KEY: String = "masteries"
 ## Keys of the save shape ([method to_dictionary]), in alphabetical order.
 const SAVE_KEYS: Array[String] = ["active_weapon_slot", "attributes", "bag_slots", "health", "items", "level", "location",
-		"played_seconds", "progress_format", "realm_points", "starter_granted", "timers", "wallets", "xp_total"]
-## Those of [constant LEGACY_FORMAT]: the same without [code]attributes[/code].
+		"masteries", "played_seconds", "progress_format", "realm_points", "starter_granted", "timers", "wallets",
+		"xp_total"]
+## Those of [constant LEGACY_FORMAT]: the same without [code]attributes[/code] and [code]masteries[/code].
 const LEGACY_SAVE_KEYS: Array[String] = ["active_weapon_slot", "bag_slots", "health", "items", "level", "location",
 		"played_seconds", "progress_format", "realm_points", "starter_granted", "timers", "wallets", "xp_total"]
 ## Those that only go in the claim (§3.4).
@@ -52,6 +57,9 @@ var xp_total: int = 0
 ## Points spent in each attribute, in the order of [constant AttributeRules.IDS] (INV-14): each ≥ 0 and their sum
 ## at most [method AttributeRules.points_at] of [member level]. Not stored as free points: they are derived.
 var attributes: PackedInt32Array = PackedInt32Array([0, 0, 0, 0, 0])
+## Mastery XP of each weapon family (PRG-18, INV-15): family → XP, between 0 and the total of the [MasteryCurve].
+## The level is derived from the XP and is not stored.
+var masteries: Dictionary[StringName, int] = {}
 ## They rise with gameplay merits and only fall when those are reverted (I9).
 var realm_points: int = 0
 ## The loaded time plus the time played since registration.
@@ -127,6 +135,7 @@ func to_dictionary() -> Dictionary:
 		"items": item_list,
 		"timers": timer_list,
 		"attributes": attributes_dictionary(),
+		"masteries": masteries_list(),
 	}
 
 
@@ -135,6 +144,20 @@ func attributes_dictionary() -> Dictionary:
 	var result: Dictionary = {}
 	for index: int in AttributeRules.COUNT:
 		result[String(AttributeRules.IDS[index])] = attributes[index]
+	return result
+
+
+## The mastery as it goes in the JSON: [code][{"family": "sword_shield", "xp": 5580}, …][/code], by family name. A
+## family with no XP is not listed (the record only keeps the families that have gained something).
+func masteries_list() -> Array:
+	var families: Array[String] = []
+	for family: StringName in masteries:
+		if masteries[family] > 0:
+			families.append(String(family))
+	families.sort()
+	var result: Array = []
+	for family: String in families:
+		result.append({"family": family, "xp": masteries[StringName(family)]})
 	return result
 
 
@@ -154,20 +177,29 @@ func to_claim_dictionary(saved_at_unix: int) -> Dictionary:
 ## does not fit: a missing or unknown key, an id that is not a decimal string (an id as a number is not valid) or that
 ## exceeds 2^53 − 1, an integer that is not exact or is out of range, an appearance that is not 8 B in base64, level
 ## and XP that do not satisfy I8 with [method LevelCurve.shared], a split that does not satisfy INV-14
-## ([method AttributeRules.is_valid]), a repeated or nonexistent currency, an item that
+## ([method AttributeRules.is_valid]), a mastery that does not satisfy INV-15 ([method MasteryRules.is_valid_xp],
+## a repeated family), a repeated or nonexistent currency, an item that
 ## cannot be read ([method ItemInstance.from_dictionary]) or does not fit where it is (container 0 or 1, bag slot
 ## below [code]bag_slots[/code], in equipment only weapons in slots 0 and 1), two items with the same [code]uid[/code]
 ## or in the same slot, or an invalid timer (key, repeated, more than 16). [code]progress_format[/code] 1 is read as
-## a split of zeros.
+## a split of zeros and no mastery; in format 2 [constant MASTERY_KEY] may be missing (none).
 static func from_dictionary(data: Dictionary, db: ItemDatabase) -> ProgressRecord:
 	if db == null:
 		db = ItemDatabase.shared()
 	if not ProgressJson.is_int(data.get("progress_format"), LEGACY_FORMAT, FORMAT):
 		return null
-	var keys: Array[String] = SAVE_KEYS if int(data["progress_format"]) == FORMAT else LEGACY_SAVE_KEYS
-	if data.size() != keys.size() + CLAIM_ONLY_KEYS.size():
+	var legacy: bool = int(data["progress_format"]) == LEGACY_FORMAT
+	var keys: Array[String] = LEGACY_SAVE_KEYS if legacy else SAVE_KEYS
+	var required: Array[String] = []
+	for key: String in keys:
+		if key != MASTERY_KEY:
+			required.append(key)
+	var has_masteries: bool = data.has(MASTERY_KEY)
+	if legacy and has_masteries:
 		return null
-	for key: String in keys + CLAIM_ONLY_KEYS:
+	if data.size() != required.size() + CLAIM_ONLY_KEYS.size() + (1 if has_masteries else 0):
+		return null
+	for key: String in required + CLAIM_ONLY_KEYS:
 		if not data.has(key):
 			return null
 	var record := ProgressRecord.new()
@@ -193,6 +225,8 @@ static func from_dictionary(data: Dictionary, db: ItemDatabase) -> ProgressRecor
 	if curve.level_for(record.xp_total) != record.level:
 		return null
 	if int(data["progress_format"]) == FORMAT and not _read_attributes(data["attributes"], record):
+		return null
+	if has_masteries and not _read_masteries(data[MASTERY_KEY], record):
 		return null
 	record.realm_points = int(data["realm_points"])
 	record.played_seconds = int(data["played_seconds"])
@@ -223,7 +257,7 @@ func equals(other: ProgressRecord) -> bool:
 			and starter_template_id == other.starter_template_id and starter_granted == other.starter_granted \
 			and active_weapon_slot == other.active_weapon_slot and health == other.health \
 			and location == other.location and wallets == other.wallets and timers == other.timers \
-			and attributes == other.attributes \
+			and attributes == other.attributes and masteries == other.masteries \
 			and inventory.equals(other.inventory)
 
 
@@ -235,6 +269,7 @@ func duplicate_record() -> ProgressRecord:
 	copy.level = level
 	copy.xp_total = xp_total
 	copy.attributes = attributes.duplicate()
+	copy.masteries = masteries.duplicate()
 	copy.realm_points = realm_points
 	copy.played_seconds = played_seconds
 	copy.bag_slots = bag_slots
@@ -288,6 +323,28 @@ static func _read_attributes(value: Variant, record: ProgressRecord) -> bool:
 	if not AttributeRules.is_valid(spent, record.level):
 		return false
 	record.attributes = spent
+	return true
+
+
+# The mastery of the weapon families (PRG-18, INV-15): a list of objects with exactly a family id and its XP, an
+# exact integer between 0 and the total of the curve; false if it is not one (an unknown key, a missing one, a value
+# that is not an integer or is out of range, or a repeated family).
+static func _read_masteries(value: Variant, record: ProgressRecord) -> bool:
+	if typeof(value) != TYPE_ARRAY:
+		return false
+	var most: int = MasteryRules.total_xp()
+	for entry: Variant in value:
+		if typeof(entry) != TYPE_DICTIONARY:
+			return false
+		var mastery: Dictionary = entry
+		if mastery.size() != 2 or not mastery.has("family") or not mastery.has("xp"):
+			return false
+		if not _is_text_id(mastery["family"], false) or not ProgressJson.is_int(mastery["xp"], 0, most):
+			return false
+		var family := StringName(mastery["family"])
+		if record.masteries.has(family):
+			return false
+		record.masteries[family] = int(mastery["xp"])
 	return true
 
 
