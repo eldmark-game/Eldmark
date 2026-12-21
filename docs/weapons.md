@@ -323,7 +323,7 @@ knockback or knockdown; stun still applies). All are server-only (W13). Common s
 | `unstoppable` | UNSTOPPABLE | n/a | 4 s | refreshes |
 | `empowered` | DAMAGE_UP (exists) | 0.15 | 8 s | the strongest |
 | `burning` | DAMAGE_OVER_TIME | 15 fire every 1 s | 4 s | refreshes |
-| `poisoned` | DAMAGE_OVER_TIME | 20 every 1 s | 5 s | up to 2 |
+| `poisoned` (exists) | DAMAGE_OVER_TIME | 20 piercing every 1 s | 5 s | up to 2 |
 | `chilled` | SLOW | ×0.7 | 2 s | the strongest |
 | `hasted`, `hasted_strong` | SLOW with scale > 1 | ×1.2 and ×1.3 | 4 s | the strongest |
 | `slowed`, `rooted`, `bleed` | exist | | | |
@@ -399,8 +399,8 @@ Sustained physical ranged and mobility. Attacks as in abilities.md §2.3: the qu
 | `bow_volley` Volley | Base | 0.3 / 1 tick / 0.4 | 10 s | 3 arrows at ±7°, 45 m/s, 55 piercing each |
 | `bow_slowing_shot` Slowing Arrow | Base | 0.35 / 1 tick / 0.3 | 12 s | 55 m/s, 60 piercing, `slowed` ×0.6 for 3 s |
 | `bow_evasive_shot` Evasive Shot | Base | 0.3 with a 4 m backward dash / 1 tick / 0.25 | 14 s | Fires on commitment, 50 m/s, 60 piercing |
-| `bow_piercing_shot` Piercing Arrow | Marksman | 0.5 / 1 tick / 0.3 | 16 s | 70 m/s, 140 piercing, goes through up to 3 enemies (`pierce_count`) |
-| `bow_poison_arrow` Poison Arrow | Tracker | 0.35 / 1 tick / 0.3 | 14 s | 55 m/s, 50 piercing and `poisoned` (20 per second for 5 s) |
+| `bow_piercing_shot` Piercing Arrow | Marksman | 0.5 / 1 tick / 0.3 | 16 s | 70 m/s, 140 piercing; going through up to 3 enemies (`pierce_count`) waits for CMB-50 |
+| `bow_poison_arrow` Poison Arrow | Tracker | 0.35 / 1 tick / 0.3 | 16 s | 55 m/s, 50 piercing and `poisoned` (20 per second for 5 s) |
 
 **Variants: none.** The tree's upgrades (wounding poison, longer slow) are server fields. Reserve: `bow_arrow_rain`
 (it would repeat the Hunter's ultimate), `bow_trackers_stride`.

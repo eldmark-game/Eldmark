@@ -448,7 +448,7 @@ Shield Wall (`shield_wall`) and the branch abilities **Challenge** (`sword_chall
 piercing and `vulnerable` +10 % for 6 s, cooldown 12 s); the bow has Volley (`bow_volley`), Slowing Arrow (`bow_slowing_shot`) and
 Evasive Shot (`bow_evasive_shot`) and the branch abilities **Piercing Arrow** (`bow_piercing_shot`: 70 m/s, 140 piercing, passes
 through up to 3 enemies, cooldown 16 s) and **Poison Arrow** (`bow_poison_arrow`: 55 m/s, 50 piercing and `poisoned`, cooldown
-14 s). Figures here are starting points, to measure with `tools/combat_balance.gd`. The states (`fortified`, `vulnerable`,
+16 s). Figures here are starting points, to measure with `tools/combat_balance.gd`. The states (`fortified`, `vulnerable`,
 `poisoned`, `bleed`, `slowed`) are the server states of CMB-46.
 
 **Sword and shield · Bulwark branch (defense and control)**
@@ -535,6 +535,12 @@ The earlier cooldown nodes (Shield Bash 12 → 10 s, Rush 16 → 14 s, Volley 10
 the later weapons (hatchet, life staff, fire staff, crossbow, frost gauntlet, hammer, greatsword, spear) arrive with a tree of the
 same shape, 2 new abilities and 30 nodes each, which the validator accepts or rejects.
 
+In the bow's tree as implemented (21 December 2026, N7) three nodes differ from the tables, because the closed set cannot express
+them: Flanking is +12 % damage with arrows that hit from behind (the conditional cap of the set, not ×1.25), Tainted Tip makes quick
+shots poison their target for 3 s once per target every 6 s (the set has no counter) and Harrying is +2 % per stack of `poisoned`
+(max +6 %; the set counts the stacks of one status, not distinct effects). Piercing Arrow does not pass through enemies yet: that is
+`pierce_count`, CMB-50.
+
 **As implemented (20 December 2026, PRG-19: the data, its rules, the server and the platform; CMB-52 for the sword's abilities):**
 
 - Shared: `ActionModifier`, `TalentNode`, `TalentTree`, `TalentRules`, `TalentSet` and `TalentCatalog`, and the tree of the sword and
@@ -567,10 +573,29 @@ same shape, 2 new abilities and 30 nodes each, which the validator accepts or re
 - Platform: migration `0015_talents` (`character_talents`, and `ref_kind` 7, 8 and 9 in `ledger_entries`) and the INV-16 part of S10 (§13.4);
   `RESPEC` is admitted in PLAYER operations (S2).
 - Protocol 12: `BUILD_REQUEST` ops 3 (12 B) and 4 (8 B) and a `BUILD_STATE` of 37 B with the two masks.
-- What is missing: the validator of PRG-51; then the bow's tree and its two abilities (N7). The window K (UI-30) has the tree and, since
+- What is missing: the validator of PRG-51. The window K (UI-30) has the tree and, since
   21 December, the bar and the pool of each weapon's abilities (the three carried, the ones an A node opens and the variants of the V
   nodes, with the tooltip that says why one is not available); the ultimate's F slot is a line of text until the specialization (PRG-49)
   and dragging to the action bar is not there.
+
+**As implemented (21 December 2026, N7: the bow's tree and its two abilities, the other half of CMB-52):**
+
+- Data: the `poisoned` status (`data/combat/shared/status/poisoned.tres`: damage over time, 20 per second for 5 s, up to 2 stacks,
+  piercing), Piercing Arrow (`bow_piercing_shot`: 0.5 / 1 tick / 0.3, 16 s, 70 m/s, 140 piercing) and Poison Arrow (`bow_poison_arrow`:
+  0.35 / 1 tick / 0.3, 16 s, 55 m/s, 50 piercing and `poisoned`; with the 14 s of the table the bow's strongest triple added 25.7 % of
+  the light, over the 25 % of V5) in the bow's pool, which has 5 entries with the base triple as the
+  default bar. The bow has no catalog variant: its upgrades are M nodes (server fields).
+- The tree in `data/progression/talents/bow.tres`: 30 nodes, Marksman (precision and distance) and Tracker (mobility and poison); the A
+  nodes of row 2 open the 4th and the 5th ability, the capstones are Killing Shot and Plague, and the three nodes the closed set could
+  not express as designed are the ones described above.
+- The closed set grows with five passives: Flanking, Tainted Tip, Venom Rush, Harrying and Plague (47 in all).
+- Server: the pulses of a damage-over-time effect deal the fraction that the application's magnitude adds (`StatusSystem`), which is
+  how the node that strengthens Poison Arrow's poison works (+25 % per pulse).
+- Client: the texts of the two abilities and of the `poisoned` status, in English and Spanish; with two trees, the window K shows one at a
+  time, with a tab per weapon, and opens on the weapon in hand.
+- Platform: `weapon_families` and `talent_trees` of the exported rules carry the bow's pool and its tree.
+- What is missing: the validator of PRG-51 (which must measure that each tree stays within 8 % of efficacy), Piercing Arrow's
+  pass-through (CMB-50) and the balance pass of the two abilities (`tools/combat_balance.gd`).
 
 ### 7.3 Passives: a closed set (`PassiveDefinition`)
 

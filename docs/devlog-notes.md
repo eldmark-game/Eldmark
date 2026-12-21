@@ -63,3 +63,44 @@ Commits `eb1aca81`, `14b7c7f8` (golden) and `68e29069` (capture).
   `ventana_talentos_puntos_gastados.png` (six nodes spent), `ventana_talentos_habilidades.png` (Challenge, opened by
   its talent, in the third slot of the bar) and `ventana_talentos_reinicio_bloqueado.png` (the reset refused away
   from the Master of the Orders).
+
+## 2026-12-21 · PRG-19 N7, CMB-52 · the bow's tree with Piercing Arrow and Poison Arrow
+
+Commits `25127d57` (data, texts, window and rules), `5ed40c11` (the poison's pulses) and `15884b0b` (capture).
+
+- **EN.** The bow now has its own tree, 30 nodes in two branches, Marksman (precision and distance) and Tracker
+  (mobility and poison), and its two branch abilities: Piercing Arrow (16 s, 70 m/s, 140 piercing damage) and Poison
+  Arrow (16 s, 55 m/s, 50 piercing damage and `poisoned`, 20 per second for 5 s, up to 2 stacks), in a pool of five.
+  The bow has no catalog variants: its upgrades are server-side nodes, and one of them makes the poison of Poison
+  Arrow deal 25 % more per pulse. The closed set of passives grows with five (Flanking, Tainted Tip, Venom Rush,
+  Harrying and Plague). Three nodes differ from the design because the closed set cannot express them (Flanking is
+  +12 % from behind, Tainted Tip poisons once per target every 6 s, Harrying counts the stacks of `poisoned`),
+  Piercing Arrow does not pass through enemies yet (CMB-50) and Poison Arrow has a 16 s cooldown (with 14 s the
+  bow's strongest triple was over the 25 % of the weapon validator). With two trees the window K shows one at a time,
+  with a tab per weapon, and opens on the weapon in hand. The exported rules for the platform carry the bow's pool
+  and its tree.
+- **ES.** El arco ya tiene su árbol, de 30 nodos en dos ramas, Tirador (precisión y distancia) y Rastreador
+  (movilidad y veneno), y sus dos habilidades de rama: Flecha perforante (16 s, 70 m/s, 140 de daño perforante) y
+  Flecha envenenada (16 s, 55 m/s, 50 de daño perforante y «envenenado», 20 por segundo durante 5 s, hasta 2
+  acumulaciones), en una reserva de cinco. El arco no tiene variantes de catálogo: sus mejoras son nodos de servidor,
+  y uno de ellos hace que el veneno de la Flecha envenenada haga un 25 % más por pulso. El conjunto cerrado de pasivas
+  crece con cinco (Flanqueo, Punta contaminada, Furia del veneno, Persecución y Peste). Tres nodos difieren del diseño
+  porque el conjunto cerrado no puede expresarlos (Flanqueo es +12 % por la espalda, Punta contaminada envenena una vez
+  por objetivo cada 6 s, Persecución cuenta las acumulaciones de «envenenado»), la Flecha perforante todavía no
+  atraviesa enemigos (CMB-50) y la Flecha envenenada tiene 16 s de enfriamiento (con 14 s la terna más fuerte del arco
+  se pasaba del 25 % del validador de armas). Con dos árboles, la ventana K enseña uno a la vez, con una pestaña por
+  arma, y abre en el arma que llevas en mano. Las reglas exportadas para la plataforma llevan la reserva y el árbol
+  del arco.
+- **Tests.** `test_talent_rules` (the bow's tree as data and what a branch gives), `test_ability_variants` (the two
+  abilities and the `poisoned` status as the design says), `test_modifier_system` (the poison of Poison Arrow lasts 2 s
+  longer and deals 25 % more per pulse; the arrows of Volley poison for 2 s), `test_status_effects` (the poison's
+  pulses with the fraction an application adds), `test_talent_window` (the two trees, the tabs, the bow's pool),
+  `test_talent_server` (the bow with its own tree), `test_weapon_lint` and `test_combat_balance` (the bow passes the
+  validator) and `test_passive_system` (47 passives); in Go, the rules of the pool and of the trees. Full suite:
+  3,603 tests in 268 files, green (1,032 + 930 + 892 + 749).
+- **Captures.** `Eldmark-capturas/2026-12-21_talentos_arco/{en,es}/progreso/`:
+  `ventana_talentos_arco_inicial.png` (the bow's tree with its points, its pool of five and the tabs),
+  `ventana_talentos_arco_habilidades.png` (six nodes spent and Piercing Arrow, opened by its talent, in the third
+  slot of the bar), and the four of the sword and shield as before (`ventana_talentos_inicial.png`,
+  `ventana_talentos_puntos_gastados.png`, `ventana_talentos_habilidades.png`,
+  `ventana_talentos_reinicio_bloqueado.png`).
