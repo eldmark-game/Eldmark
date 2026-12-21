@@ -573,7 +573,7 @@ shots poison their target for 3 s once per target every 6 s (the set has no coun
 - Platform: migration `0015_talents` (`character_talents`, and `ref_kind` 7, 8 and 9 in `ledger_entries`) and the INV-16 part of S10 (§13.4);
   `RESPEC` is admitted in PLAYER operations (S2).
 - Protocol 12: `BUILD_REQUEST` ops 3 (12 B) and 4 (8 B) and a `BUILD_STATE` of 37 B with the two masks.
-- What is missing: the validator of PRG-51. The window K (UI-30) has the tree and, since
+- What is missing: the measure of each tree's 8 % budget with bots (PRG-51, PRG-31). The window K (UI-30) has the tree and, since
   21 December, the bar and the pool of each weapon's abilities (the three carried, the ones an A node opens and the variants of the V
   nodes, with the tooltip that says why one is not available); the ultimate's F slot is a line of text until the specialization (PRG-49)
   and dragging to the action bar is not there.
@@ -594,7 +594,7 @@ shots poison their target for 3 s once per target every 6 s (the set has no coun
 - Client: the texts of the two abilities and of the `poisoned` status, in English and Spanish; with two trees, the window K shows one at a
   time, with a tab per weapon, and opens on the weapon in hand.
 - Platform: `weapon_families` and `talent_trees` of the exported rules carry the bow's pool and its tree.
-- What is missing: the validator of PRG-51 (which must measure that each tree stays within 8 % of efficacy), Piercing Arrow's
+- What is missing: the measure that each tree stays within 8 % of efficacy (PRG-51, with bots), Piercing Arrow's
   pass-through (CMB-50) and the balance pass of the two abilities (`tools/combat_balance.gd`).
 
 ### 7.3 Passives: a closed set (`PassiveDefinition`)
@@ -979,14 +979,16 @@ Changes to existing resources:
   `mastery_curve.tres` and `pve_scale.tres` with a "generated, do not edit" header. Deterministic; `tests/test_progression_tables.gd`
   regenerates in memory and fails if the repo differs. It is the progression half of PRG-52 and shares the header and the test pattern
   with `tools/content/build_items.gd` ([items.md](items.md) §17).
-- `tools/progression/simulate_leveling.gd` (PRG-22): a player with the mix of §2.5 per band; it gives the hours of each band and fails
-  if they differ more than ±10 % from §1.1.
-- `tests/test_progression_data.gd` (the progression part of the PRG-29 validator): a strictly increasing curve of 59 values; tables of
-  60; trees with the shape of §7.1, unique ids, parents in the same branch and in an earlier row, A nodes that open abilities of their
-  family, M only with server fields, V only where a predicted field changes, no cooldown node, the caps of §7.3, and that every capstone
-  is reachable with 20 points (11 + 9); specializations with 5 ranks at `spec_rank_levels`, an ultimate with cooldown ≥ 120 s and cap
-  ≤ 10 targets, its areas exempt from the weapon area caps of [weapons.md](weapons.md) §3.8 and V9 (radius ≤ 10 m, ≤ 10 targets per pulse), ≥ 40 % of general value, a favored weapon for every weapon, and `available` consistent with the catalog; normalization with
-  the static budget E ≤ 1.15.
+- `tools/progression/simulate_leveling.gd` (PRG-51, done 21 December 2026): a player with the mix of §2.5 per band; it gives the hours of each band and what
+  the mix asks for (normal NPCs, quests, merits... per hour) and fails (`--check`) if a band differs more than ±10 % from §1.1. The numbers come from
+  `LevelingSimulator` (`tools/progression/leveling_simulator.gd`), which the validator test uses too.
+- `tests/test_progression_data.gd` (PRG-51, done 21 December 2026; the progression part of the PRG-29 validator): a strictly increasing curve of 59
+  values and its table of 60 rows, the XP of every band and its hours within ±10 %, the sources of §2.1 as fractions of the pace (with the XP of a
+  normal NPC in the NPC scaling table), the mastery curve, trees with the shape of §7.1, unique ids, requirements in the same branch and in a row not
+  later, A nodes that open abilities of their family, M only with server fields (the modifier has no predicted field, so there is no cooldown node), V
+  only as catalog variants, the caps of §7.3, a capstone reachable with 20 points (11 + 9) in each branch, and the unlock table opening the rows at the
+  levels the rules ask for. It detects a malformed tree and a curve out of margin seeded on purpose. Missing: the 8 % budget per tree, which §10.1
+  measures with bots, and the specializations (PRG-49, PRG-50), which do not exist yet.
 - `tools/combat_balance.gd` gains `--sheet=<veteran|newcomer|reference>` and the measure of E (§10.1).
 - **Texts:** English in the `.tres` and the translation in `es.po`, with the contexts `talent`, `talent_desc`, `specialization`,
   `specialization_desc`, `passive_desc`, `attribute` and `ability` / `ability_desc` (if they do not exist yet). Numbers come from the data

@@ -104,3 +104,27 @@ Commits `25127d57` (data, texts, window and rules), `5ed40c11` (the poison's pul
   slot of the bar), and the four of the sword and shield as before (`ventana_talentos_inicial.png`,
   `ventana_talentos_puntos_gastados.png`, `ventana_talentos_habilidades.png`,
   `ventana_talentos_reinicio_bloqueado.png`).
+
+## 2026-12-21 · PRG-51 · the progression data validator and the leveling simulator
+
+Commit `2c497b66`.
+
+- **EN.** The progression data now has a validator and a simulator. `tests/test_progression_data.gd` checks the level
+  curve (59 increasing values, the 60 rows of its table, 1,327,360 XP to level 60), the XP and the hours of every
+  band, the experience sources as fractions of the pace, the mastery curve, the talent trees (shape, requirements in
+  the same branch and in a row not later, what each kind of node may do, the caps of the closed set, a capstone within
+  20 points) and the unlock table, and it detects a malformed tree and a curve out of margin seeded on purpose.
+  `tools/progression/simulate_leveling.gd` walks the curve with the expected mix of each band and reports its hours
+  (3.5, 6.5, 10.0, 12.9 and 17.2 h; 50.1 h in total) and what the mix asks for (40 normal NPCs per hour in the first
+  band, for instance); with `--check` it fails if a band drifts more than ±10 % from the design.
+- **ES.** Los datos de progresión ya tienen validador y simulador. `tests/test_progression_data.gd` comprueba la
+  curva de nivel (59 valores crecientes, las 60 filas de su tabla, 1 327 360 XP hasta el nivel 60), el XP y las
+  horas de cada banda, las fuentes de experiencia como fracciones del ritmo, la curva de maestría, los árboles de
+  talentos (forma, requisitos en la misma rama y en una fila no posterior, lo que puede hacer cada tipo de nodo, los
+  topes del conjunto cerrado, un remate alcanzable con 20 puntos) y la tabla de desbloqueos, y detecta un árbol
+  malformado y una curva fuera de margen plantados a propósito. `tools/progression/simulate_leveling.gd` recorre la
+  curva con la mezcla esperada de cada banda e informa de sus horas (3,5; 6,5; 10,0; 12,9 y 17,2 h; 50,1 h en
+  total) y de lo que pide la mezcla (40 PNJ normales por hora en la primera banda, por ejemplo); con `--check` falla
+  si una banda se desvía más del ±10 % del diseño.
+- **Tests.** `test_progression_data` (6 tests). Full suite: 3,609 tests in 269 files, green (1,029 + 951 + 874 + 755).
+- **Captures.** None (a tool and a test).
