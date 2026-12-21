@@ -2,6 +2,19 @@ label	Talentos
 button	✕
 label	Espada y escudo
 label	Puntos: 2 / 3
+label	Habilidades
+label	Barra
+button	Golpe de escudo
+button	Embestida
+button	Muro de escudos
+button	Golpe de escudo
+button	Embestida
+button	Muro de escudos
+button	Desafío
+button	Estocada desgarradora
+button	Golpe rápido
+button	Estocada rápida
+label	Definitiva (F): llega con la especialización.
 label	Baluarte
 button	Golpe de escudo
 button	Guardia sólida
