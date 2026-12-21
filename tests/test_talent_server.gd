@@ -246,8 +246,8 @@ func test_set_talents_validates_applies_the_tree_and_refuses_while_busy() -> voi
 	var sword_id: int = CombatCatalog.family_id(SWORD)
 	var bow_id: int = CombatCatalog.family_id(BOW)
 	assert_true(sword_id > 0 and bow_id > 0 and sword_id != bow_id, "the two weapon families have their ids")
-	# Refused without changing anything: an unknown family, family 0, the bow (carried but without a tree), two nodes
-	# with one mastery point and a bit outside the tree.
+	# Refused without changing anything: an unknown family, family 0, the bow (carried, with no mastery points), two
+	# nodes with one mastery point and a bit outside the tree.
 	for entry: Array in [[999, BASH_STUN], [0, BASH_STUN], [bow_id, BASH_STUN],
 			[sword_id, BASH_STUN | SOLID_GUARD], [sword_id, 1 << 30]]:
 		var refused: ProgressMessages.BuildState = await _set_talents(int(entry[0]), int(entry[1]))
@@ -262,7 +262,7 @@ func test_set_talents_validates_applies_the_tree_and_refuses_while_busy() -> voi
 	if applied != null:
 		assert_eq(applied.code, ProgressMessages.BuildState.Result.OK, "one node of tier 0 is accepted at mastery 1")
 		assert_eq(applied.talents_2, BASH_STUN, "BUILD_STATE carries the mask of the weapon in slot 2")
-		assert_eq(applied.talents_1, 0, "and the bow has no tree and no mask")
+		assert_eq(applied.talents_1, 0, "and the bow, with no talents of its own, has no mask")
 	assert_eq(_player().record.talents.get(SWORD, PackedStringArray()), PackedStringArray(["ss_b0_bash_stun"]),
 			"the record keeps the node")
 	assert_eq(_modifiers_of(&"shield_bash"), 1, "the body has the modifier of Shield Bash")
@@ -391,12 +391,14 @@ func test_reset_talents_is_free_or_charged_in_gold_and_refuses_without_money() -
 	assert_eq(_gold(), 20, "no gold was charged")
 	assert_eq(_player().journal().size(), ops_before, "and no operation was opened")
 	assert_eq(_player().talent_mask(SWORD), 0, "the record has no talents")
-	# A family without a tree is refused.
-	for family_id: int in [999, bow_id]:
-		var refused: ProgressMessages.BuildState = await _reset_talents(family_id)
-		if refused != null:
-			assert_eq(refused.code, ProgressMessages.BuildState.Result.INVALID,
-					"family %d cannot be reset" % family_id)
+	# An unknown family is refused; a family with a tree and no talents is answered OK without touching anything.
+	var unknown: ProgressMessages.BuildState = await _reset_talents(999)
+	if unknown != null:
+		assert_eq(unknown.code, ProgressMessages.BuildState.Result.INVALID, "an unknown family cannot be reset")
+	var bow_empty: ProgressMessages.BuildState = await _reset_talents(bow_id)
+	if bow_empty != null:
+		assert_eq(bow_empty.code, ProgressMessages.BuildState.Result.OK, "the bow, with no talents, is answered OK")
+		assert_eq(bow_empty.talents_1, 0, "and its mask is still empty")
 	await _assert_client_clean()
 
 
@@ -506,7 +508,7 @@ func test_arrival_applies_the_saved_talents_and_drops_an_invalid_mask() -> void:
 		return build != null and build.request_id == 0 and build.talents_2 == two, 300)
 	if assert_true(arrived, "the BUILD_STATE of the entry carries the saved mask"):
 		var build: ProgressMessages.BuildState = _client.get_progress().get_build()
-		assert_eq(build.talents_1, 0, "the bow has no tree and no mask")
+		assert_eq(build.talents_1, 0, "the bow, with no talents of its own, has no mask")
 		assert_eq(build.code, ProgressMessages.BuildState.Result.OK, "with OK")
 	assert_eq(_passive_names(), _names([&"solid_guard"]), "the passive of the saved nodes reaches the body")
 	assert_eq(_modifiers_of(&"shield_bash"), 1, "and so does their modifier")

@@ -9,6 +9,8 @@
 [ext_resource type="Resource" path="res://data/combat/bow/abilities/bow_volley.tres" id="7_volley"]
 [ext_resource type="Resource" path="res://data/combat/bow/abilities/bow_slowing_shot.tres" id="8_slowing"]
 [ext_resource type="Resource" path="res://data/combat/bow/abilities/bow_evasive_shot.tres" id="9_evasive"]
+[ext_resource type="Resource" path="res://data/combat/bow/abilities/bow_piercing_shot.tres" id="10_piercing"]
+[ext_resource type="Resource" path="res://data/combat/bow/abilities/bow_poison_arrow.tres" id="11_poison"]
 
 [resource]
 script = ExtResource("1_weapon")
@@ -32,5 +34,5 @@ secondary_attribute = 0
 secondary_weight = 0.5
 block_magic_mitigation = 0.3
 backstab_multiplier = 1.5
-ability_pool = Array[ExtResource("3_ability")]([ExtResource("7_volley"), ExtResource("8_slowing"), ExtResource("9_evasive")])
+ability_pool = Array[ExtResource("3_ability")]([ExtResource("7_volley"), ExtResource("8_slowing"), ExtResource("9_evasive"), ExtResource("10_piercing"), ExtResource("11_poison")])
 default_picks = PackedInt32Array(1, 2, 3)

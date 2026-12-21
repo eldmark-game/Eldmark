@@ -1,7 +1,8 @@
 class_name TalentWindow
 extends UIWindow
 ## Talent tree window (key K; docs/advancement.md sections 7.1 and 14, UI-30): the tree of each equipped weapon
-## family that has one, with the points spent and the mastery points of the family. A node that can be taken is
+## family that has one, with the points spent and the mastery points of the family. One tree is shown at a time, with
+## a tab per family (the window opens on the weapon in hand). A node that can be taken is
 ## added with a SET_TALENTS (talents only add: taking one away is the reset) and the whole tree goes back with a
 ## RESET_TALENTS, which the server only allows at the Master of the Orders. Under the header, the weapon's bar and
 ## the pool of its abilities (CMB-45): the three it carries and the ones the talents open, which a click puts in
@@ -72,6 +73,8 @@ const ABILITY_TEXTS: Dictionary = {  # l10n ctx=ability fields=name,description
 	&"bow_volley": {"name": "Volley", "description": "Three arrows in a fan."},
 	&"bow_slowing_shot": {"name": "Slowing Arrow", "description": "An arrow that slows its target."},
 	&"bow_evasive_shot": {"name": "Evasive Shot", "description": "You jump back and shoot."},
+	&"bow_piercing_shot": {"name": "Piercing Arrow", "description": "A heavy arrow that hits hard at long range."},
+	&"bow_poison_arrow": {"name": "Poison Arrow", "description": "An arrow that poisons its target."},
 }
 const ABILITIES_TITLE: String = "Abilities"  # l10n ctx=talent_window
 const BAR_TITLE: String = "Bar"  # l10n ctx=talent_window
@@ -123,6 +126,8 @@ var _weapon_ids: PackedInt32Array = PackedInt32Array([0, 0])
 var _sections: Array[Section] = []
 var _notice: Label = null
 var _empty_label: Label = null
+## A tab per weapon family with a tree (hidden when there is only one): the tree that is shown.
+var _tabs: TabBar = null
 ## The last BUILD_STATE seen (to notice the answer to a request in [method refresh]).
 var _seen_build: ProgressMessages.BuildState = null
 ## Id of the last BUILD_REQUEST sent (0 = none).
@@ -145,6 +150,12 @@ func _init() -> void:
 	_notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_notice.custom_minimum_size = Vector2(NOTICE_WIDTH, 0.0)
 	_empty_label = _add_label(content, &"Vacio", &"DimLabel")
+	_tabs = TabBar.new()
+	_tabs.name = "Pestanas"
+	_tabs.focus_mode = Control.FOCUS_NONE
+	_tabs.visible = false
+	_tabs.tab_changed.connect(_on_tab_changed)
+	content.add_child(_tabs)
 	opened.connect(_on_opened)
 	closed.connect(_on_closed)
 	refresh()
@@ -197,7 +208,10 @@ func refresh() -> void:
 	_notice.text = L10n.t(NO_CONNECTION_TEXT, CONTEXT) if _no_connection else _result_text(_last_result)
 	var can_send: bool = _can_send()
 	var level: int = _progress.get_level() if _progress != null else 1
-	for section: Section in _sections:
+	for index: int in _sections.size():
+		var section: Section = _sections[index]
+		if index < _tabs.tab_count:
+			_tabs.set_tab_title(index, L10n.t(FAMILY_NAMES.get(section.family, String(section.family)), CONTEXT))
 		_refresh_section(section, build, level, can_send)
 
 
@@ -209,6 +223,26 @@ func get_section_count() -> int:
 ## The family of the tree [param index] (0 = the active weapon's).
 func get_section_family(index: int) -> StringName:
 	return _sections[index].family if index >= 0 and index < _sections.size() else &""
+
+
+## The index of the tree that is shown (0 = the active weapon's; the window opens on it).
+func get_selected_section() -> int:
+	return _tabs.current_tab if _tabs.current_tab >= 0 and _tabs.current_tab < _sections.size() else 0
+
+
+## Shows the tree of the weapon family [param index] (0 = the active weapon's).
+func select_section(index: int) -> void:
+	_select(index)
+
+
+## true if the tree [param index] is the one shown (its tab is selected).
+func is_section_shown(index: int) -> bool:
+	return index >= 0 and index < _sections.size() and _sections[index].box.visible
+
+
+## The bar with a tab per weapon family that has a tree (hidden when there is only one).
+func get_tab_bar() -> TabBar:
+	return _tabs
 
 
 ## The button of the node [param node_index] (its position in the tree's wire order) of the tree [param index].
@@ -318,7 +352,27 @@ func _rebuild() -> void:
 			continue
 		seen[family] = true
 		_sections.append(_build_section(slot, family, tree))
+	_tabs.clear_tabs()
+	for _section: Section in _sections:
+		_tabs.add_tab("")
+	_tabs.visible = _sections.size() > 1
+	_select(0)
 	refresh()
+
+
+# Shows the tree of the section [param index] (its tab).
+func _select(index: int) -> void:
+	if index < 0 or index >= _sections.size():
+		return
+	if _tabs.current_tab == index:
+		_on_tab_changed(index)
+	else:
+		_tabs.current_tab = index
+
+
+func _on_tab_changed(index: int) -> void:
+	for i: int in _sections.size():
+		_sections[i].box.visible = i == index
 
 
 func _build_section(slot: int, family: StringName, tree: TalentTree) -> Section:

@@ -90,10 +90,12 @@ func test_the_new_status_effects_read_in_both_languages() -> void:
 	var english: Dictionary[StringName, String] = {
 		&"fortified": "Fortified", &"vulnerable": "Vulnerable", &"weakened": "Weakened",
 		&"wounded": "Grievous wounds", &"lifesteal": "Lifesteal", &"unstoppable": "Unstoppable",
+		&"poisoned": "Poisoned",
 	}
 	var spanish: Dictionary[StringName, String] = {
 		&"fortified": "Fortalecido", &"vulnerable": "Vulnerable", &"weakened": "Debilitado",
 		&"wounded": "Heridas graves", &"lifesteal": "Robo de vida", &"unstoppable": "Imparable",
+		&"poisoned": "Envenenado",
 	}
 	for status_name: StringName in english:
 		assert_eq(StatusText.title(status_name), english[status_name], "%s in English" % status_name)

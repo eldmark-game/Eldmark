@@ -19,14 +19,15 @@ func TestCheckTalentsRule(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(rules.TalentTrees.Trees) != 1 || rules.TalentTrees.Trees[0].Family != "sword_shield" {
+	if len(rules.TalentTrees.Trees) != 2 || rules.TalentTrees.Trees[0].Family != "bow" ||
+		rules.TalentTrees.Trees[1].Family != "sword_shield" {
 		t.Fatalf("talent_trees: %+v", rules.TalentTrees)
 	}
 	if gates := rules.TalentTrees.Gates; gates.MaxPoints != 20 || len(gates.Points) != 6 || len(gates.Levels) != 6 {
 		t.Fatalf("talent_trees.gates: %+v", gates)
 	}
 	twentyOne := make([]string, 0, 21)
-	for _, n := range rules.TalentTrees.Trees[0].Nodes {
+	for _, n := range rules.TalentTrees.Trees[1].Nodes {
 		if len(twentyOne) == 21 {
 			break
 		}
@@ -50,6 +51,14 @@ func TestCheckTalentsRule(t *testing.T) {
 	// Four points under row 2 in branch 0 (two of row 0 and two of row 1) plus the A node and the node that requires it.
 	tier2WithRequires := []string{"ss_b0_bash_stun", "ss_b0_solid_guard", "ss_b1_rush_knockback", "ss_b1_hardness",
 		"ss_b2_challenge", "ss_b2_challenge_fortified"}
+	// The bow (N7): 10 points in the lower rows of the Tracker branch (level 25) and its capstone.
+	bowTrackerCapstone := []string{
+		"bw_t0_evasive_damage", "bw_t0_harass",
+		"bw_t1_slowing_duration", "bw_t1_elusive", "bw_t1_tainted_tip",
+		"bw_t2_poison_arrow", "bw_t2_toxins",
+		"bw_t3_volley_poison", "bw_t3_hit_and_run", "bw_t3_venom_rush",
+		"bw_t5_plague",
+	}
 	cases := []struct {
 		name   string
 		family string
@@ -85,6 +94,12 @@ func TestCheckTalentsRule(t *testing.T) {
 		{"missing requires", "sword_shield", 8, []string{"ss_b0_bash_stun", "ss_b0_solid_guard",
 			"ss_b1_rush_knockback", "ss_b1_hardness", "ss_b2_challenge_fortified"}, "S10",
 			"requiere el nodo ss_b2_challenge", 0},
+		{"bow row 0 node", "bow", 1, []string{"bw_m0_drawn_damage"}, "", "", 0},
+		{"bow row 2 with its requires", "bow", 8, []string{"bw_m0_drawn_damage", "bw_m0_steady_eye",
+			"bw_m1_volley_damage", "bw_m1_flanking", "bw_m2_piercing_shot", "bw_m2_piercing_damage"}, "", "", 0},
+		{"bow capstone of branch 1", "bow", 25, bowTrackerCapstone, "", "", 0},
+		{"bow with a node of the other tree", "bow", 60, []string{"ss_b0_bash_stun"}, "S10",
+			"no existe en el árbol de bow", 0},
 	}
 	for _, c := range cases {
 		family := c.family
@@ -104,7 +119,7 @@ func TestCheckTalentsRule(t *testing.T) {
 		}
 		if xp > 0 {
 			sec.hasMasteries = true
-			sec.masteries = []mastery{{family: "sword_shield", xp: xp}}
+			sec.masteries = []mastery{{family: family, xp: xp}}
 		}
 		a := &apply{s: &Store{rules: rules}, sec: sec}
 		err := a.checkTalents()

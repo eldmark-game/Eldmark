@@ -1,7 +1,7 @@
 extends TestCase
-## The talent trees (PRG-19, docs/advancement.md sections 7.1 and 7.2): the tree of the sword and shield as data
-## (30 nodes, two branches of six rows), the gates that decide which nodes can be held, what a set of nodes
-## gives and what the catalog rejects.
+## The talent trees (PRG-19, docs/advancement.md sections 7.1 and 7.2): the trees of the sword and shield and of the
+## bow (N7) as data (30 nodes, two branches of six rows), the gates that decide which nodes can be held, what a
+## set of nodes gives and what the catalog rejects.
 
 
 func after_each() -> void:
@@ -15,8 +15,8 @@ func test_the_sword_and_shield_tree_loads_and_is_valid() -> void:
 		return
 	assert_eq(tree.branch_names, PackedStringArray(["Bulwark", "Steel"]), "its two branches")
 	assert_eq(tree.nodes.size(), 30, "30 nodes")
-	assert_null(TalentCatalog.tree(&"bow"), "the bow has none yet")
-	assert_eq(TalentCatalog.trees().size(), 1, "one tree in the catalog")
+	assert_not_null(TalentCatalog.tree(&"bow"), "the bow has its own tree (N7)")
+	assert_eq(TalentCatalog.trees().size(), 2, "two trees in the catalog")
 	# The wire order: branch 0, rows 0 to 5, and then branch 1.
 	var expected: Array[StringName] = [
 		&"ss_b0_bash_stun", &"ss_b0_solid_guard",
@@ -41,7 +41,68 @@ func test_the_sword_and_shield_tree_loads_and_is_valid() -> void:
 	assert_eq(tree.index_of(&"ss_b5_unbreakable"), 14, "the capstone of the first branch is bit 14")
 	assert_eq(tree.mask_of([&"ss_b0_solid_guard", &"no_existe"]), 1 << 1, "a mask from names (the unknown ones are ignored)")
 	TalentCatalog.reload()
-	assert_eq(TalentCatalog.trees().size(), 1, "reloading reads the folder again")
+	assert_eq(TalentCatalog.trees().size(), 2, "reloading reads the folder again")
+
+
+## The bow's tree (N7, the other half of CMB-52): 30 nodes in wire order, the two branch abilities that its A nodes
+## open, no variant (its upgrades are server fields) and the passives of its P nodes.
+func test_the_bow_tree_loads_and_is_valid() -> void:
+	assert_eq(TalentCatalog.errors(), PackedStringArray(), "every tree of data/progression/talents is valid")
+	var tree: TalentTree = TalentCatalog.tree(&"bow")
+	if not assert_not_null(tree, "the bow has a tree"):
+		return
+	assert_eq(tree.branch_names, PackedStringArray(["Marksman", "Tracker"]), "its two branches")
+	assert_eq(tree.nodes.size(), 30, "30 nodes")
+	var expected: Array[StringName] = [
+		&"bw_m0_drawn_damage", &"bw_m0_steady_eye",
+		&"bw_m1_volley_damage", &"bw_m1_flanking", &"bw_m1_taut_string",
+		&"bw_m2_piercing_shot", &"bw_m2_piercing_damage", &"bw_m2_hawk_eye",
+		&"bw_m3_slowing_damage", &"bw_m3_steady_shooter", &"bw_m3_quick_hand",
+		&"bw_m4_piercing_armor", &"bw_m4_elite_aim", &"bw_m4_drawn_armor",
+		&"bw_m5_killing_shot",
+		&"bw_t0_evasive_damage", &"bw_t0_harass",
+		&"bw_t1_slowing_duration", &"bw_t1_elusive", &"bw_t1_tainted_tip",
+		&"bw_t2_poison_arrow", &"bw_t2_poison_duration", &"bw_t2_toxins",
+		&"bw_t3_volley_poison", &"bw_t3_hit_and_run", &"bw_t3_venom_rush",
+		&"bw_t4_evasive_damage_2", &"bw_t4_harrying", &"bw_t4_poison_pulse",
+		&"bw_t5_plague",
+	]
+	assert_eq(tree.names_of((1 << 30) - 1), expected, "the nodes in wire order")
+	var letters: String = ""
+	for node: TalentNode in tree.nodes:
+		letters += node.type_letter()
+	assert_eq(letters, "MP" + "MPP" + "AMP" + "MPP" + "MPM" + "P" + "MP" + "MPP" + "AMP" + "MPP" + "MPM" + "P",
+			"the type of each node, row by row (no V node: the bow has no catalog variant)")
+	assert_eq([tree.index_of(&"bw_m5_killing_shot"), tree.index_of(&"bw_t5_plague")], [14, 29],
+			"the capstones are bits 14 and 29")
+	# The whole Tracker branch (15 points at level 25): valid, and this is what it gives.
+	var tracker: Array[StringName] = expected.slice(15)
+	var mask: int = tree.mask_of(tracker)
+	assert_eq(TalentRules.errors_of_mask(tree, mask, 15, 25), PackedStringArray(), "the 15 nodes of a branch are a valid build")
+	var set: TalentSet = TalentCatalog.build_set(tree, mask)
+	assert_eq(set.unlocked_ability_ids, PackedInt32Array([CombatCatalog.ability_id(&"bow_poison_arrow")]),
+			"its A node opens Poison Arrow")
+	assert_eq(set.variant_ids, PackedInt32Array(), "and there is no variant")
+	var passive_names: Array[StringName] = []
+	for passive_id: int in set.passive_ids:
+		passive_names.append(PassiveCatalog.passive(passive_id).name)
+	assert_eq(passive_names, [&"harass", &"elusive", &"tainted_tip", &"toxins", &"hit_and_run", &"venom_rush",
+			&"harrying", &"plague"], "the passives of its P nodes")
+	var improved: Array = set.ability_modifiers.keys()
+	improved.sort()
+	assert_eq(improved, [CombatCatalog.ability_id(&"bow_evasive_shot"), CombatCatalog.ability_id(&"bow_poison_arrow"),
+			CombatCatalog.ability_id(&"bow_slowing_shot"), CombatCatalog.ability_id(&"bow_volley")],
+			"the abilities its M nodes improve")
+	assert_eq(set.attack_modifiers.keys(), [], "the Tracker branch improves no attack")
+	# The A node of the other branch opens Piercing Arrow, and its two nodes on the drawn shot only count at full draw.
+	var marksman: TalentSet = TalentCatalog.build_set(tree, tree.mask_of([&"bw_m2_piercing_shot", &"bw_m0_drawn_damage",
+			&"bw_m4_drawn_armor"]))
+	assert_eq(marksman.unlocked_ability_ids, PackedInt32Array([CombatCatalog.ability_id(&"bow_piercing_shot")]),
+			"the Marksman A node opens Piercing Arrow")
+	var drawn: Array = marksman.attack_modifiers[CombatCatalog.attack_id(&"bow_drawn")]
+	if assert_eq(drawn.size(), 2, "and its two nodes improve the drawn shot"):
+		assert_true((drawn[0] as ActionModifier).full_charge_only and (drawn[1] as ActionModifier).full_charge_only,
+				"only at full draw")
 
 
 func test_the_gates_of_a_tree() -> void:

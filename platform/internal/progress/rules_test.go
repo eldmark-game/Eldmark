@@ -179,7 +179,8 @@ func TestEmbeddedRules(t *testing.T) {
 		t.Errorf("mastery_curve: max_level %d, total %d, %d values", m.MaxLevel, m.Total, len(m.XPToNext))
 	}
 	wantFamilies := []progress.WeaponFamily{
-		{Family: "bow", Pool: []string{"bow_volley", "bow_slowing_shot", "bow_evasive_shot"}},
+		{Family: "bow", Pool: []string{"bow_volley", "bow_slowing_shot", "bow_evasive_shot", "bow_piercing_shot",
+			"bow_poison_arrow"}},
 		{Family: "sword_shield", Pool: []string{"shield_bash", "shield_rush", "shield_wall", "sword_challenge",
 			"sword_rending_thrust", "shield_bash_2", "sword_rending_thrust_2"}},
 	}
@@ -196,13 +197,24 @@ func TestEmbeddedRules(t *testing.T) {
 		g.ResetCostPerLevel != 4 || g.ResetCostPerMastery != 10 || g.FreeResetMastery != 5 || g.FreeResetLevel != 15 {
 		t.Errorf("talent_trees.gates: %+v", g)
 	}
-	if len(r.TalentTrees.Trees) != 1 || r.TalentTrees.Trees[0].Family != "sword_shield" ||
-		len(r.TalentTrees.Trees[0].Nodes) != 30 {
+	if len(r.TalentTrees.Trees) != 2 || r.TalentTrees.Trees[0].Family != "bow" ||
+		r.TalentTrees.Trees[1].Family != "sword_shield" || len(r.TalentTrees.Trees[0].Nodes) != 30 ||
+		len(r.TalentTrees.Trees[1].Nodes) != 30 {
 		t.Fatalf("talent_trees: %+v", r.TalentTrees.Trees)
 	}
 	byID := map[string]progress.TalentNode{}
-	for _, n := range r.TalentTrees.Trees[0].Nodes {
+	for _, n := range r.TalentTrees.Trees[1].Nodes {
 		byID[n.ID] = n
+	}
+	bowByID := map[string]progress.TalentNode{}
+	for _, n := range r.TalentTrees.Trees[0].Nodes {
+		bowByID[n.ID] = n
+	}
+	if n := bowByID["bw_t2_poison_arrow"]; n.Branch != 1 || n.Tier != 2 || n.Type != "A" || n.Ability != "bow_poison_arrow" {
+		t.Errorf("bw_t2_poison_arrow: %+v", n)
+	}
+	if n := bowByID["bw_t5_plague"]; !n.Capstone || n.Tier != 5 || n.Branch != 1 {
+		t.Errorf("bw_t5_plague: %+v", n)
 	}
 	if n := byID["ss_b0_solid_guard"]; n.Branch != 0 || n.Tier != 0 || n.Type != "P" || n.Requires != "" ||
 		strings.Join(n.Passives, ",") != "solid_guard" {

@@ -342,6 +342,272 @@ msgctxt "npc_title"
 msgid "Pack Alpha"
 msgstr "Alfa de la manada"
 
+#: data/progression/talents/bow.tres
+msgctxt "talent"
+msgid "Drawn Shot"
+msgstr "Disparo tensado"
+
+#: data/progression/talents/bow.tres
+msgctxt "talent"
+msgid "Elite Aim"
+msgstr "Puntería de élite"
+
+#: data/progression/talents/bow.tres
+msgctxt "talent"
+msgid "Elusive"
+msgstr "Escurridizo"
+
+#: data/progression/talents/bow.tres
+msgctxt "talent"
+msgid "Evasive Shot"
+msgstr "Salto atrás con disparo"
+
+#: data/progression/talents/bow.tres
+msgctxt "talent"
+msgid "Flanking"
+msgstr "Flanqueo"
+
+#: data/progression/talents/bow.tres
+msgctxt "talent"
+msgid "Harass"
+msgstr "Hostigar"
+
+#: data/progression/talents/bow.tres
+msgctxt "talent"
+msgid "Harrying"
+msgstr "Persecución"
+
+#: data/progression/talents/bow.tres
+msgctxt "talent"
+msgid "Hawk Eye"
+msgstr "Ojo de halcón"
+
+#: data/progression/talents/bow.tres
+msgctxt "talent"
+msgid "Hit and Run"
+msgstr "Golpear y huir"
+
+#: data/progression/talents/bow.tres
+msgctxt "talent"
+msgid "Killing Shot"
+msgstr "Disparo letal"
+
+#: data/progression/talents/bow.tres
+msgctxt "talent"
+msgid "Piercing Arrow"
+msgstr "Flecha perforante"
+
+#: data/progression/talents/bow.tres
+msgctxt "talent"
+msgid "Plague"
+msgstr "Peste"
+
+#: data/progression/talents/bow.tres
+msgctxt "talent"
+msgid "Poison Arrow"
+msgstr "Flecha envenenada"
+
+#: data/progression/talents/bow.tres
+msgctxt "talent"
+msgid "Quick Hand"
+msgstr "Mano rápida"
+
+#: data/progression/talents/bow.tres
+msgctxt "talent"
+msgid "Slowing Arrow"
+msgstr "Flecha lastrante"
+
+#: data/progression/talents/bow.tres
+msgctxt "talent"
+msgid "Steady Eye"
+msgstr "Ojo firme"
+
+#: data/progression/talents/bow.tres
+msgctxt "talent"
+msgid "Steady Shooter"
+msgstr "Tirador firme"
+
+#: data/progression/talents/bow.tres
+msgctxt "talent"
+msgid "Tainted Tip"
+msgstr "Punta contaminada"
+
+#: data/progression/talents/bow.tres
+msgctxt "talent"
+msgid "Taut String"
+msgstr "Cuerda tensa"
+
+#: data/progression/talents/bow.tres
+msgctxt "talent"
+msgid "Toxins"
+msgstr "Toxinas"
+
+#: data/progression/talents/bow.tres
+msgctxt "talent"
+msgid "Venom Rush"
+msgstr "Furia del veneno"
+
+#: data/progression/talents/bow.tres
+msgctxt "talent"
+msgid "Volley"
+msgstr "Abanico"
+
+#: data/progression/talents/bow.tres
+msgctxt "talent_branch"
+msgid "Marksman"
+msgstr "Tirador"
+
+#: data/progression/talents/bow.tres
+msgctxt "talent_branch"
+msgid "Tracker"
+msgstr "Rastreador"
+
+#: data/progression/talents/bow.tres
+msgctxt "talent_desc"
+msgid "+2 % damage per stack of poison on the target (max +6 %)."
+msgstr "+2 % de daño por cada acumulación de veneno en el objetivo (máx. +6 %)."
+
+#: data/progression/talents/bow.tres
+msgctxt "talent_desc"
+msgid "+4 % damage beyond 25 m."
+msgstr "+4 % de daño a más de 25 m."
+
+#: data/progression/talents/bow.tres
+msgctxt "talent_desc"
+msgid "+4 % damage of the bow abilities."
+msgstr "+4 % de daño de las habilidades del arco."
+
+#: data/progression/talents/bow.tres
+msgctxt "talent_desc"
+msgid "+5 % damage of fully drawn shots."
+msgstr "+5 % de daño de los disparos a tensión completa."
+
+#: data/progression/talents/bow.tres
+msgctxt "talent_desc"
+msgid "+5 % damage of quick shots."
+msgstr "+5 % de daño de los disparos rápidos."
+
+#: data/progression/talents/bow.tres
+msgctxt "talent_desc"
+msgid "+6 % damage if you have not moved for 1 s."
+msgstr "+6 % de daño si no te has movido durante 1 s."
+
+#: data/progression/talents/bow.tres
+msgctxt "talent_desc"
+msgid "+6 % damage of quick shots within 12 m."
+msgstr "+6 % de daño de los disparos rápidos a menos de 12 m."
+
+#: data/progression/talents/bow.tres
+msgctxt "talent_desc"
+msgid "+6 % damage of the bow abilities beyond 20 m."
+msgstr "+6 % de daño de las habilidades del arco a más de 20 m."
+
+#: data/progression/talents/bow.tres
+msgctxt "talent_desc"
+msgid "+6 % damage within 8 m."
+msgstr "+6 % de daño a menos de 8 m."
+
+#: data/progression/talents/bow.tres
+#: data/progression/talents/sword_shield.tres
+msgctxt "talent_desc"
+msgid "After a dodge, +6 % damage for 3 s (8 s internal cooldown)."
+msgstr "Tras esquivar, +6 % de daño durante 3 s (8 s de reutilización interna)."
+
+#: data/progression/talents/bow.tres
+msgctxt "talent_desc"
+msgid "Arrows that hit from behind deal 12 % more damage."
+msgstr "Las flechas que golpean por la espalda hacen un 12 % más de daño."
+
+#: data/progression/talents/bow.tres
+msgctxt "talent_desc"
+msgid "At full draw, Drawn Shot ignores part of the armor (15 %)."
+msgstr "A tensión completa, el Disparo tensado ignora parte de la armadura (15 %)."
+
+#: data/progression/talents/bow.tres
+msgctxt "talent_desc"
+msgid "Downing or killing a poisoned enemy gives +8 % damage for 4 s (8 s internal cooldown)."
+msgstr "Derribar o matar a un enemigo envenenado da +8 % de daño durante 4 s (8 s de reutilización interna)."
+
+#: data/progression/talents/bow.tres
+msgctxt "talent_desc"
+msgid "Drawn Shot deals 10 % more damage at full draw."
+msgstr "El Disparo tensado hace un 10 % más de daño a tensión completa."
+
+#: data/progression/talents/bow.tres
+msgctxt "talent_desc"
+msgid "Evasive Shot deals 15 more damage."
+msgstr "El Salto atrás con disparo hace 15 más de daño."
+
+#: data/progression/talents/bow.tres
+msgctxt "talent_desc"
+msgid "Fully drawn shots against targets under 35 % health deal 18 % more damage."
+msgstr "Los disparos a tensión completa contra objetivos con vida por debajo del 35 % hacen un 18 % más de daño."
+
+#: data/progression/talents/bow.tres
+msgctxt "talent_desc"
+msgid "Opens Piercing Arrow: a heavy arrow that hits hard at long range."
+msgstr "Abre Flecha perforante: una flecha pesada que golpea fuerte a larga distancia."
+
+#: data/progression/talents/bow.tres
+msgctxt "talent_desc"
+msgid "Opens Poison Arrow: an arrow that poisons its target."
+msgstr "Abre Flecha envenenada: una flecha que envenena a su objetivo."
+
+#: data/progression/talents/bow.tres
+msgctxt "talent_desc"
+msgid "Piercing Arrow deals 20 more damage."
+msgstr "La Flecha perforante hace 20 más de daño."
+
+#: data/progression/talents/bow.tres
+msgctxt "talent_desc"
+msgid "Piercing Arrow ignores part of the armor (15 %)."
+msgstr "La Flecha perforante ignora parte de la armadura (15 %)."
+
+#: data/progression/talents/bow.tres
+msgctxt "talent_desc"
+msgid "Quick shots poison their target for 3 s (once per target every 6 s)."
+msgstr "Los disparos rápidos envenenan a su objetivo durante 3 s (una vez por objetivo cada 6 s)."
+
+#: data/progression/talents/bow.tres
+msgctxt "talent_desc"
+msgid "Slowing Arrow deals 15 more damage."
+msgstr "La Flecha lastrante hace 15 más de daño."
+
+#: data/progression/talents/bow.tres
+msgctxt "talent_desc"
+msgid "The arrows of Volley apply poison for 2 s."
+msgstr "Las flechas del Abanico aplican veneno durante 2 s."
+
+#: data/progression/talents/bow.tres
+msgctxt "talent_desc"
+msgid "The poison of Poison Arrow deals 25 % more damage per pulse."
+msgstr "El veneno de la Flecha envenenada hace un 25 % más de daño por pulso."
+
+#: data/progression/talents/bow.tres
+msgctxt "talent_desc"
+msgid "The poison that Poison Arrow applies lasts 2 s longer."
+msgstr "El veneno que aplica la Flecha envenenada dura 2 s más."
+
+#: data/progression/talents/bow.tres
+msgctxt "talent_desc"
+msgid "The slow that Slowing Arrow applies lasts 1 s longer."
+msgstr "La ralentización que aplica la Flecha lastrante dura 1 s más."
+
+#: data/progression/talents/bow.tres
+msgctxt "talent_desc"
+msgid "Volley deals 7 more damage per arrow."
+msgstr "El Abanico hace 7 más de daño por flecha."
+
+#: data/progression/talents/bow.tres
+msgctxt "talent_desc"
+msgid "When a poisoned enemy dies or is downed, the poison jumps to up to 3 enemies within 5 m (20 s internal cooldown)."
+msgstr "Cuando un enemigo envenenado muere o es derribado, el veneno salta hasta a 3 enemigos en un radio de 5 m (20 s de reutilización interna)."
+
+#: data/progression/talents/bow.tres
+msgctxt "talent_desc"
+msgid "Your damage over time is 10 % higher."
+msgstr "Tu daño en el tiempo es un 10 % mayor."
+
 #: data/progression/talents/sword_shield.tres
 msgctxt "talent"
 msgid "Bastion"
@@ -506,11 +772,6 @@ msgstr "+8 % más de daño a enemigos con menos del 30 % de vida."
 msgctxt "talent_desc"
 msgid "A fully charged heavy attack applies 2 stacks of bleed."
 msgstr "Un golpe pesado a carga completa aplica 2 acumulaciones de sangrado."
-
-#: data/progression/talents/sword_shield.tres
-msgctxt "talent_desc"
-msgid "After a dodge, +6 % damage for 3 s (8 s internal cooldown)."
-msgstr "Tras esquivar, +6 % de daño durante 3 s (8 s de reutilización interna)."
 
 #: data/progression/talents/sword_shield.tres
 msgctxt "talent_desc"
@@ -1282,6 +1543,11 @@ msgstr "Haces menos daño. Cada acumulación suma."
 
 #: scripts/client/l10n/status_text.gd
 msgctxt "status_description"
+msgid "You lose health every second. Each stack adds to it."
+msgstr "Pierdes vida cada segundo. Cada acumulación suma."
+
+#: scripts/client/l10n/status_text.gd
+msgctxt "status_description"
 msgid "You receive less healing."
 msgstr "Recibes menos curación."
 
@@ -1314,6 +1580,11 @@ msgstr "Heridas graves"
 msgctxt "status_title"
 msgid "Lifesteal"
 msgstr "Robo de vida"
+
+#: scripts/client/l10n/status_text.gd
+msgctxt "status_title"
+msgid "Poisoned"
+msgstr "Envenenado"
 
 #: scripts/client/l10n/status_text.gd
 msgctxt "status_title"
@@ -2103,8 +2374,18 @@ msgstr "Ajustes"
 
 #: scripts/client/ui/talent_window.gd
 msgctxt "ability"
+msgid "A heavy arrow that hits hard at long range."
+msgstr "Una flecha pesada que golpea fuerte a larga distancia."
+
+#: scripts/client/ui/talent_window.gd
+msgctxt "ability"
 msgid "A piercing thrust that makes its target vulnerable."
 msgstr "Una estocada perforante que vuelve vulnerable a su objetivo."
+
+#: scripts/client/ui/talent_window.gd
+msgctxt "ability"
+msgid "An arrow that poisons its target."
+msgstr "Una flecha que envenena a su objetivo."
 
 #: scripts/client/ui/talent_window.gd
 msgctxt "ability"
@@ -2125,6 +2406,16 @@ msgstr "Salto atrás con disparo"
 msgctxt "ability"
 msgid "Hold to block in a wide arc and stop the arrows of those behind you."
 msgstr "Mantén para bloquear de frente en un arco amplio y parar las flechas de los que tienes detrás."
+
+#: scripts/client/ui/talent_window.gd
+msgctxt "ability"
+msgid "Piercing Arrow"
+msgstr "Flecha perforante"
+
+#: scripts/client/ui/talent_window.gd
+msgctxt "ability"
+msgid "Poison Arrow"
+msgstr "Flecha envenenada"
 
 #: scripts/client/ui/talent_window.gd
 msgctxt "ability"

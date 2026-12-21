@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="PassiveDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/shared/progression/passive_definition.gd" id="1_passive"]
+
+[resource]
+script = ExtResource("1_passive")
+id = &"venom_rush"
+kind = 1
+family = &"bow"
+condition = 6
+status = &"poisoned"
+event = 3
+icd_s = 8.0
+effect = &"damage_up"
+effect_magnitude = 0.08
+effect_duration_s = 4.0

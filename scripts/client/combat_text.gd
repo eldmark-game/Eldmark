@@ -37,6 +37,7 @@ const STATUS_LABELS: Dictionary[StringName, String] = {
 	&"slowed": "una ralentización",
 	&"rooted": "un enraizamiento",
 	&"potion_regen": "una curación",
+	&"poisoned": "un envenenamiento",
 }
 ## Title of each ability (action bar and its tooltip).
 const ABILITY_TITLES: Dictionary[StringName, String] = {

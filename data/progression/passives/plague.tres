@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="PassiveDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/shared/progression/passive_definition.gd" id="1_passive"]
+
+[resource]
+script = ExtResource("1_passive")
+id = &"plague"
+kind = 1
+family = &"bow"
+condition = 6
+status = &"poisoned"
+event = 3
+icd_s = 20.0
+effect = &"poisoned"
+effect_target = 3
+radius_m = 5.0
+max_targets = 3
+capstone = true

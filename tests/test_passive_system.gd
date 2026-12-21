@@ -254,7 +254,7 @@ func _context(changes: Dictionary = {}) -> PassiveContext:
 func test_the_closed_set_loads_validates_and_numbers_its_passives() -> void:
 	assert_eq(PassiveCatalog.errors(), PackedStringArray(), "every passive of the folder is valid")
 	var all: Array[PassiveTicks] = PassiveCatalog.passives()
-	assert_eq(all.size(), 42, "the closed set of today: the two trees' passives and the attribute thresholds'")
+	assert_eq(all.size(), 47, "the closed set of today: the two trees' passives and the attribute thresholds'")
 	var previous: String = ""
 	for i: int in all.size():
 		var passive: PassiveTicks = all[i]
@@ -279,7 +279,7 @@ func test_the_closed_set_loads_validates_and_numbers_its_passives() -> void:
 	assert_true(threshold.icd_per_target, "the INT 100 threshold counts its ICD per target")
 	assert_eq(threshold.source, Source.DAMAGE_TYPE, "and only listens to elemental hits")
 	PassiveCatalog.reload()
-	assert_eq(PassiveCatalog.passives().size(), 42, "reloading reads the folder again")
+	assert_eq(PassiveCatalog.passives().size(), 47, "reloading reads the folder again")
 
 
 func test_the_catalog_rejects_what_breaks_the_caps_of_the_closed_set() -> void:

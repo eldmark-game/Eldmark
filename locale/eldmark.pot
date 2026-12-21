@@ -339,6 +339,272 @@ msgctxt "npc_title"
 msgid "Pack Alpha"
 msgstr ""
 
+#: data/progression/talents/bow.tres
+msgctxt "talent"
+msgid "Drawn Shot"
+msgstr ""
+
+#: data/progression/talents/bow.tres
+msgctxt "talent"
+msgid "Elite Aim"
+msgstr ""
+
+#: data/progression/talents/bow.tres
+msgctxt "talent"
+msgid "Elusive"
+msgstr ""
+
+#: data/progression/talents/bow.tres
+msgctxt "talent"
+msgid "Evasive Shot"
+msgstr ""
+
+#: data/progression/talents/bow.tres
+msgctxt "talent"
+msgid "Flanking"
+msgstr ""
+
+#: data/progression/talents/bow.tres
+msgctxt "talent"
+msgid "Harass"
+msgstr ""
+
+#: data/progression/talents/bow.tres
+msgctxt "talent"
+msgid "Harrying"
+msgstr ""
+
+#: data/progression/talents/bow.tres
+msgctxt "talent"
+msgid "Hawk Eye"
+msgstr ""
+
+#: data/progression/talents/bow.tres
+msgctxt "talent"
+msgid "Hit and Run"
+msgstr ""
+
+#: data/progression/talents/bow.tres
+msgctxt "talent"
+msgid "Killing Shot"
+msgstr ""
+
+#: data/progression/talents/bow.tres
+msgctxt "talent"
+msgid "Piercing Arrow"
+msgstr ""
+
+#: data/progression/talents/bow.tres
+msgctxt "talent"
+msgid "Plague"
+msgstr ""
+
+#: data/progression/talents/bow.tres
+msgctxt "talent"
+msgid "Poison Arrow"
+msgstr ""
+
+#: data/progression/talents/bow.tres
+msgctxt "talent"
+msgid "Quick Hand"
+msgstr ""
+
+#: data/progression/talents/bow.tres
+msgctxt "talent"
+msgid "Slowing Arrow"
+msgstr ""
+
+#: data/progression/talents/bow.tres
+msgctxt "talent"
+msgid "Steady Eye"
+msgstr ""
+
+#: data/progression/talents/bow.tres
+msgctxt "talent"
+msgid "Steady Shooter"
+msgstr ""
+
+#: data/progression/talents/bow.tres
+msgctxt "talent"
+msgid "Tainted Tip"
+msgstr ""
+
+#: data/progression/talents/bow.tres
+msgctxt "talent"
+msgid "Taut String"
+msgstr ""
+
+#: data/progression/talents/bow.tres
+msgctxt "talent"
+msgid "Toxins"
+msgstr ""
+
+#: data/progression/talents/bow.tres
+msgctxt "talent"
+msgid "Venom Rush"
+msgstr ""
+
+#: data/progression/talents/bow.tres
+msgctxt "talent"
+msgid "Volley"
+msgstr ""
+
+#: data/progression/talents/bow.tres
+msgctxt "talent_branch"
+msgid "Marksman"
+msgstr ""
+
+#: data/progression/talents/bow.tres
+msgctxt "talent_branch"
+msgid "Tracker"
+msgstr ""
+
+#: data/progression/talents/bow.tres
+msgctxt "talent_desc"
+msgid "+2 % damage per stack of poison on the target (max +6 %)."
+msgstr ""
+
+#: data/progression/talents/bow.tres
+msgctxt "talent_desc"
+msgid "+4 % damage beyond 25 m."
+msgstr ""
+
+#: data/progression/talents/bow.tres
+msgctxt "talent_desc"
+msgid "+4 % damage of the bow abilities."
+msgstr ""
+
+#: data/progression/talents/bow.tres
+msgctxt "talent_desc"
+msgid "+5 % damage of fully drawn shots."
+msgstr ""
+
+#: data/progression/talents/bow.tres
+msgctxt "talent_desc"
+msgid "+5 % damage of quick shots."
+msgstr ""
+
+#: data/progression/talents/bow.tres
+msgctxt "talent_desc"
+msgid "+6 % damage if you have not moved for 1 s."
+msgstr ""
+
+#: data/progression/talents/bow.tres
+msgctxt "talent_desc"
+msgid "+6 % damage of quick shots within 12 m."
+msgstr ""
+
+#: data/progression/talents/bow.tres
+msgctxt "talent_desc"
+msgid "+6 % damage of the bow abilities beyond 20 m."
+msgstr ""
+
+#: data/progression/talents/bow.tres
+msgctxt "talent_desc"
+msgid "+6 % damage within 8 m."
+msgstr ""
+
+#: data/progression/talents/bow.tres
+#: data/progression/talents/sword_shield.tres
+msgctxt "talent_desc"
+msgid "After a dodge, +6 % damage for 3 s (8 s internal cooldown)."
+msgstr ""
+
+#: data/progression/talents/bow.tres
+msgctxt "talent_desc"
+msgid "Arrows that hit from behind deal 12 % more damage."
+msgstr ""
+
+#: data/progression/talents/bow.tres
+msgctxt "talent_desc"
+msgid "At full draw, Drawn Shot ignores part of the armor (15 %)."
+msgstr ""
+
+#: data/progression/talents/bow.tres
+msgctxt "talent_desc"
+msgid "Downing or killing a poisoned enemy gives +8 % damage for 4 s (8 s internal cooldown)."
+msgstr ""
+
+#: data/progression/talents/bow.tres
+msgctxt "talent_desc"
+msgid "Drawn Shot deals 10 % more damage at full draw."
+msgstr ""
+
+#: data/progression/talents/bow.tres
+msgctxt "talent_desc"
+msgid "Evasive Shot deals 15 more damage."
+msgstr ""
+
+#: data/progression/talents/bow.tres
+msgctxt "talent_desc"
+msgid "Fully drawn shots against targets under 35 % health deal 18 % more damage."
+msgstr ""
+
+#: data/progression/talents/bow.tres
+msgctxt "talent_desc"
+msgid "Opens Piercing Arrow: a heavy arrow that hits hard at long range."
+msgstr ""
+
+#: data/progression/talents/bow.tres
+msgctxt "talent_desc"
+msgid "Opens Poison Arrow: an arrow that poisons its target."
+msgstr ""
+
+#: data/progression/talents/bow.tres
+msgctxt "talent_desc"
+msgid "Piercing Arrow deals 20 more damage."
+msgstr ""
+
+#: data/progression/talents/bow.tres
+msgctxt "talent_desc"
+msgid "Piercing Arrow ignores part of the armor (15 %)."
+msgstr ""
+
+#: data/progression/talents/bow.tres
+msgctxt "talent_desc"
+msgid "Quick shots poison their target for 3 s (once per target every 6 s)."
+msgstr ""
+
+#: data/progression/talents/bow.tres
+msgctxt "talent_desc"
+msgid "Slowing Arrow deals 15 more damage."
+msgstr ""
+
+#: data/progression/talents/bow.tres
+msgctxt "talent_desc"
+msgid "The arrows of Volley apply poison for 2 s."
+msgstr ""
+
+#: data/progression/talents/bow.tres
+msgctxt "talent_desc"
+msgid "The poison of Poison Arrow deals 25 % more damage per pulse."
+msgstr ""
+
+#: data/progression/talents/bow.tres
+msgctxt "talent_desc"
+msgid "The poison that Poison Arrow applies lasts 2 s longer."
+msgstr ""
+
+#: data/progression/talents/bow.tres
+msgctxt "talent_desc"
+msgid "The slow that Slowing Arrow applies lasts 1 s longer."
+msgstr ""
+
+#: data/progression/talents/bow.tres
+msgctxt "talent_desc"
+msgid "Volley deals 7 more damage per arrow."
+msgstr ""
+
+#: data/progression/talents/bow.tres
+msgctxt "talent_desc"
+msgid "When a poisoned enemy dies or is downed, the poison jumps to up to 3 enemies within 5 m (20 s internal cooldown)."
+msgstr ""
+
+#: data/progression/talents/bow.tres
+msgctxt "talent_desc"
+msgid "Your damage over time is 10 % higher."
+msgstr ""
+
 #: data/progression/talents/sword_shield.tres
 msgctxt "talent"
 msgid "Bastion"
@@ -502,11 +768,6 @@ msgstr ""
 #: data/progression/talents/sword_shield.tres
 msgctxt "talent_desc"
 msgid "A fully charged heavy attack applies 2 stacks of bleed."
-msgstr ""
-
-#: data/progression/talents/sword_shield.tres
-msgctxt "talent_desc"
-msgid "After a dodge, +6 % damage for 3 s (8 s internal cooldown)."
 msgstr ""
 
 #: data/progression/talents/sword_shield.tres
@@ -1279,6 +1540,11 @@ msgstr ""
 
 #: scripts/client/l10n/status_text.gd
 msgctxt "status_description"
+msgid "You lose health every second. Each stack adds to it."
+msgstr ""
+
+#: scripts/client/l10n/status_text.gd
+msgctxt "status_description"
 msgid "You receive less healing."
 msgstr ""
 
@@ -1310,6 +1576,11 @@ msgstr ""
 #: scripts/client/l10n/status_text.gd
 msgctxt "status_title"
 msgid "Lifesteal"
+msgstr ""
+
+#: scripts/client/l10n/status_text.gd
+msgctxt "status_title"
+msgid "Poisoned"
 msgstr ""
 
 #: scripts/client/l10n/status_text.gd
@@ -2100,7 +2371,17 @@ msgstr ""
 
 #: scripts/client/ui/talent_window.gd
 msgctxt "ability"
+msgid "A heavy arrow that hits hard at long range."
+msgstr ""
+
+#: scripts/client/ui/talent_window.gd
+msgctxt "ability"
 msgid "A piercing thrust that makes its target vulnerable."
+msgstr ""
+
+#: scripts/client/ui/talent_window.gd
+msgctxt "ability"
+msgid "An arrow that poisons its target."
 msgstr ""
 
 #: scripts/client/ui/talent_window.gd
@@ -2121,6 +2402,16 @@ msgstr ""
 #: scripts/client/ui/talent_window.gd
 msgctxt "ability"
 msgid "Hold to block in a wide arc and stop the arrows of those behind you."
+msgstr ""
+
+#: scripts/client/ui/talent_window.gd
+msgctxt "ability"
+msgid "Piercing Arrow"
+msgstr ""
+
+#: scripts/client/ui/talent_window.gd
+msgctxt "ability"
+msgid "Poison Arrow"
 msgstr ""
 
 #: scripts/client/ui/talent_window.gd

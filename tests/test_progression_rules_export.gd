@@ -75,8 +75,8 @@ func test_talent_trees_section() -> void:
 			"reset_cost_per_level": 4, "reset_cost_per_mastery": 10, "free_reset_mastery": 5, "free_reset_level": 15},
 			"the gates of docs/advancement.md section 7.1")
 	var trees: Array = section["trees"]
-	assert_eq(trees.map(func(t: Dictionary) -> String: return t["family"]), ["sword_shield"], "the tree of today")
-	var nodes: Array = trees[0]["nodes"]
+	assert_eq(trees.map(func(t: Dictionary) -> String: return t["family"]), ["bow", "sword_shield"], "the two trees of today")
+	var nodes: Array = trees[1]["nodes"]
 	assert_eq(nodes.size(), 30, "30 nodes")
 	assert_eq(nodes[0], {"id": "ss_b0_bash_stun", "branch": 0, "tier": 0, "requires": "", "type": "M", "capstone": false,
 			"ability": "", "passives": []}, "the first one, an M node")
@@ -86,13 +86,22 @@ func test_talent_trees_section() -> void:
 	assert_eq(nodes[6]["requires"], "ss_b2_challenge", "and its modifier asks for it")
 	assert_eq(nodes[11]["ability"], "shield_bash_2", "the V node puts Quick Bash on the bar")
 	assert_eq(nodes[14]["capstone"], true, "the capstone of the first branch")
+	# The bow's (N7): its two A nodes open the branch abilities and it has no V node.
+	var bow_nodes: Array = trees[0]["nodes"]
+	assert_eq(bow_nodes.size(), 30, "30 nodes")
+	assert_eq(bow_nodes[5], {"id": "bw_m2_piercing_shot", "branch": 0, "tier": 2, "requires": "", "type": "A",
+			"capstone": false, "ability": "bow_piercing_shot", "passives": []}, "the Marksman A node opens Piercing Arrow")
+	assert_eq(bow_nodes[20], {"id": "bw_t2_poison_arrow", "branch": 1, "tier": 2, "requires": "", "type": "A",
+			"capstone": false, "ability": "bow_poison_arrow", "passives": []}, "the Tracker A node opens Poison Arrow")
+	assert_eq(bow_nodes[29]["capstone"], true, "and Plague is the capstone of the second branch")
 
 
 ## The weapon families (CMB-45): each one with the ids of the abilities of its pool, in ID order.
 func test_weapon_families_section() -> void:
 	var families: Array = ProgressionRulesExport.build()["weapon_families"]
 	assert_eq(families.map(func(f: Dictionary) -> String: return f["family"]), ["bow", "sword_shield"], "the two families")
-	assert_eq(families[0]["pool"], ["bow_volley", "bow_slowing_shot", "bow_evasive_shot"], "the bow's pool, in pool order")
+	assert_eq(families[0]["pool"], ["bow_volley", "bow_slowing_shot", "bow_evasive_shot", "bow_piercing_shot", "bow_poison_arrow"],
+			"the bow's pool, in pool order: the base triple and the two branch abilities")
 	assert_eq(families[1]["pool"], ["shield_bash", "shield_rush", "shield_wall", "sword_challenge", "sword_rending_thrust",
 			"shield_bash_2", "sword_rending_thrust_2"],
 			"the sword and shield's: the base triple, the two branch abilities and the two variants")

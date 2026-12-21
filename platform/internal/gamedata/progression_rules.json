@@ -481,6 +481,343 @@
 		},
 		"trees": [
 			{
+				"family": "bow",
+				"nodes": [
+					{
+						"ability": "",
+						"branch": 0,
+						"capstone": false,
+						"id": "bw_m0_drawn_damage",
+						"passives": [],
+						"requires": "",
+						"tier": 0,
+						"type": "M"
+					},
+					{
+						"ability": "",
+						"branch": 0,
+						"capstone": false,
+						"id": "bw_m0_steady_eye",
+						"passives": [
+							"steady_eye"
+						],
+						"requires": "",
+						"tier": 0,
+						"type": "P"
+					},
+					{
+						"ability": "",
+						"branch": 0,
+						"capstone": false,
+						"id": "bw_m1_volley_damage",
+						"passives": [],
+						"requires": "",
+						"tier": 1,
+						"type": "M"
+					},
+					{
+						"ability": "",
+						"branch": 0,
+						"capstone": false,
+						"id": "bw_m1_flanking",
+						"passives": [
+							"flanking"
+						],
+						"requires": "",
+						"tier": 1,
+						"type": "P"
+					},
+					{
+						"ability": "",
+						"branch": 0,
+						"capstone": false,
+						"id": "bw_m1_taut_string",
+						"passives": [
+							"taut_string"
+						],
+						"requires": "",
+						"tier": 1,
+						"type": "P"
+					},
+					{
+						"ability": "bow_piercing_shot",
+						"branch": 0,
+						"capstone": false,
+						"id": "bw_m2_piercing_shot",
+						"passives": [],
+						"requires": "",
+						"tier": 2,
+						"type": "A"
+					},
+					{
+						"ability": "",
+						"branch": 0,
+						"capstone": false,
+						"id": "bw_m2_piercing_damage",
+						"passives": [],
+						"requires": "bw_m2_piercing_shot",
+						"tier": 2,
+						"type": "M"
+					},
+					{
+						"ability": "",
+						"branch": 0,
+						"capstone": false,
+						"id": "bw_m2_hawk_eye",
+						"passives": [
+							"hawk_eye"
+						],
+						"requires": "",
+						"tier": 2,
+						"type": "P"
+					},
+					{
+						"ability": "",
+						"branch": 0,
+						"capstone": false,
+						"id": "bw_m3_slowing_damage",
+						"passives": [],
+						"requires": "",
+						"tier": 3,
+						"type": "M"
+					},
+					{
+						"ability": "",
+						"branch": 0,
+						"capstone": false,
+						"id": "bw_m3_steady_shooter",
+						"passives": [
+							"steady_shooter"
+						],
+						"requires": "",
+						"tier": 3,
+						"type": "P"
+					},
+					{
+						"ability": "",
+						"branch": 0,
+						"capstone": false,
+						"id": "bw_m3_quick_hand",
+						"passives": [
+							"quick_hand"
+						],
+						"requires": "",
+						"tier": 3,
+						"type": "P"
+					},
+					{
+						"ability": "",
+						"branch": 0,
+						"capstone": false,
+						"id": "bw_m4_piercing_armor",
+						"passives": [],
+						"requires": "",
+						"tier": 4,
+						"type": "M"
+					},
+					{
+						"ability": "",
+						"branch": 0,
+						"capstone": false,
+						"id": "bw_m4_elite_aim",
+						"passives": [
+							"elite_aim"
+						],
+						"requires": "",
+						"tier": 4,
+						"type": "P"
+					},
+					{
+						"ability": "",
+						"branch": 0,
+						"capstone": false,
+						"id": "bw_m4_drawn_armor",
+						"passives": [],
+						"requires": "",
+						"tier": 4,
+						"type": "M"
+					},
+					{
+						"ability": "",
+						"branch": 0,
+						"capstone": true,
+						"id": "bw_m5_killing_shot",
+						"passives": [
+							"killing_shot"
+						],
+						"requires": "",
+						"tier": 5,
+						"type": "P"
+					},
+					{
+						"ability": "",
+						"branch": 1,
+						"capstone": false,
+						"id": "bw_t0_evasive_damage",
+						"passives": [],
+						"requires": "",
+						"tier": 0,
+						"type": "M"
+					},
+					{
+						"ability": "",
+						"branch": 1,
+						"capstone": false,
+						"id": "bw_t0_harass",
+						"passives": [
+							"harass"
+						],
+						"requires": "",
+						"tier": 0,
+						"type": "P"
+					},
+					{
+						"ability": "",
+						"branch": 1,
+						"capstone": false,
+						"id": "bw_t1_slowing_duration",
+						"passives": [],
+						"requires": "",
+						"tier": 1,
+						"type": "M"
+					},
+					{
+						"ability": "",
+						"branch": 1,
+						"capstone": false,
+						"id": "bw_t1_elusive",
+						"passives": [
+							"elusive"
+						],
+						"requires": "",
+						"tier": 1,
+						"type": "P"
+					},
+					{
+						"ability": "",
+						"branch": 1,
+						"capstone": false,
+						"id": "bw_t1_tainted_tip",
+						"passives": [
+							"tainted_tip"
+						],
+						"requires": "",
+						"tier": 1,
+						"type": "P"
+					},
+					{
+						"ability": "bow_poison_arrow",
+						"branch": 1,
+						"capstone": false,
+						"id": "bw_t2_poison_arrow",
+						"passives": [],
+						"requires": "",
+						"tier": 2,
+						"type": "A"
+					},
+					{
+						"ability": "",
+						"branch": 1,
+						"capstone": false,
+						"id": "bw_t2_poison_duration",
+						"passives": [],
+						"requires": "bw_t2_poison_arrow",
+						"tier": 2,
+						"type": "M"
+					},
+					{
+						"ability": "",
+						"branch": 1,
+						"capstone": false,
+						"id": "bw_t2_toxins",
+						"passives": [
+							"toxins"
+						],
+						"requires": "",
+						"tier": 2,
+						"type": "P"
+					},
+					{
+						"ability": "",
+						"branch": 1,
+						"capstone": false,
+						"id": "bw_t3_volley_poison",
+						"passives": [],
+						"requires": "",
+						"tier": 3,
+						"type": "M"
+					},
+					{
+						"ability": "",
+						"branch": 1,
+						"capstone": false,
+						"id": "bw_t3_hit_and_run",
+						"passives": [
+							"hit_and_run"
+						],
+						"requires": "",
+						"tier": 3,
+						"type": "P"
+					},
+					{
+						"ability": "",
+						"branch": 1,
+						"capstone": false,
+						"id": "bw_t3_venom_rush",
+						"passives": [
+							"venom_rush"
+						],
+						"requires": "",
+						"tier": 3,
+						"type": "P"
+					},
+					{
+						"ability": "",
+						"branch": 1,
+						"capstone": false,
+						"id": "bw_t4_evasive_damage_2",
+						"passives": [],
+						"requires": "",
+						"tier": 4,
+						"type": "M"
+					},
+					{
+						"ability": "",
+						"branch": 1,
+						"capstone": false,
+						"id": "bw_t4_harrying",
+						"passives": [
+							"harrying"
+						],
+						"requires": "",
+						"tier": 4,
+						"type": "P"
+					},
+					{
+						"ability": "",
+						"branch": 1,
+						"capstone": false,
+						"id": "bw_t4_poison_pulse",
+						"passives": [],
+						"requires": "",
+						"tier": 4,
+						"type": "M"
+					},
+					{
+						"ability": "",
+						"branch": 1,
+						"capstone": true,
+						"id": "bw_t5_plague",
+						"passives": [
+							"plague"
+						],
+						"requires": "",
+						"tier": 5,
+						"type": "P"
+					}
+				]
+			},
+			{
 				"family": "sword_shield",
 				"nodes": [
 					{
@@ -823,7 +1160,9 @@
 			"pool": [
 				"bow_volley",
 				"bow_slowing_shot",
-				"bow_evasive_shot"
+				"bow_evasive_shot",
+				"bow_piercing_shot",
+				"bow_poison_arrow"
 			]
 		},
 		{

@@ -46,9 +46,13 @@ func test_player_weapons_declare_roles_tags_band_and_attributes() -> void:
 	assert_true(bow.roles & WeaponDefinition.Role.RANGED != 0, "the bow is ranged")
 	assert_near(sword.block_magic_mitigation, 0.5, 0.0001, "the shield stops half of magic")
 	assert_false(sword.uses_mana or bow.uses_mana, "neither uses mana")
-	# CMB-45: the three base abilities are the pool until PRG-19 writes the five actives of each weapon.
+	# CMB-45 and PRG-19: the pool is the base triple plus what the tree opens (the bow's two branch abilities; the
+	# sword and shield's two branch abilities and its two variants).
 	var bow_id: int = CombatCatalog.weapon_id(&"bow")
-	assert_eq(CombatCatalog.ability_pool(bow_id), bow.ability_ids, "the pool is the base triple")
+	assert_eq(CombatCatalog.ability_pool(bow_id), PackedInt32Array([CombatCatalog.ability_id(&"bow_volley"),
+			CombatCatalog.ability_id(&"bow_slowing_shot"), CombatCatalog.ability_id(&"bow_evasive_shot"),
+			CombatCatalog.ability_id(&"bow_piercing_shot"), CombatCatalog.ability_id(&"bow_poison_arrow")]),
+			"the bow's pool: the base triple and its two branch abilities")
 	assert_eq(CombatCatalog.default_picks(bow_id), PackedInt32Array([1, 2, 3]),
 			"the default bar is the base triple (1-based pool indices)")
 

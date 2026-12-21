@@ -43,6 +43,7 @@ const CONSUMABLE_COLORS: Dictionary[StringName, Color] = {
 ## Color of each effect; those not listed here take the color of their type.
 const STATUS_COLORS: Dictionary[StringName, Color] = {
 	&"bleed": Color(0.62, 0.1, 0.12, 1.0),
+	&"poisoned": Color(0.3, 0.58, 0.2, 1.0),
 	&"slowed": Color(0.3, 0.42, 0.72, 1.0),
 	&"rooted": Color(0.48, 0.36, 0.18, 1.0),
 	&"potion_regen": Color(0.24, 0.58, 0.3, 1.0),

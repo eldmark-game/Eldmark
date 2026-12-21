@@ -41,6 +41,7 @@ var _sword_id: int = 0
 var _bow_id: int = 0
 var _family_id: int = 0
 var _tree: TalentTree = null
+var _bow_tree: TalentTree = null
 
 
 func before_each() -> void:
@@ -52,6 +53,7 @@ func before_each() -> void:
 	_bow_id = CombatCatalog.weapon_id(BOW)
 	_family_id = CombatCatalog.family_id(SWORD)
 	_tree = TalentCatalog.tree(SWORD)
+	_bow_tree = TalentCatalog.tree(BOW)
 	var root := Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_track(root)
@@ -91,6 +93,20 @@ func _button(node_id: StringName) -> Button:
 	return _window.get_node_button(0, _index(node_id))
 
 
+## The index of the section of the weapon family [param family] (-1 if the window does not show it).
+func _section_of(family: StringName) -> int:
+	for index: int in _window.get_section_count():
+		if _window.get_section_family(index) == family:
+			return index
+	return -1
+
+
+## The button of the node [param node_id] of the tree of [param family], in whichever section it is shown.
+func _button_of(family: StringName, node_id: StringName) -> Button:
+	var tree: TalentTree = _tree if family == SWORD else _bow_tree
+	return _window.get_node_button(_section_of(family), tree.index_of(node_id))
+
+
 func _set_level(level: int) -> void:
 	var curve: LevelCurve = LevelCurve.shared()
 	_progress.on_progress(ProgressMessages.ProgressUpdate.make(curve, level, curve.total_to(level), 0,
@@ -124,6 +140,10 @@ func _slot(slot: int) -> Button:
 	return _window.get_slot_button(0, slot)
 
 
+func _slot_of(section: int, slot: int) -> Button:
+	return _window.get_slot_button(section, slot)
+
+
 func _pool(pick: int) -> Button:
 	return _window.get_pool_button(0, pick)
 
@@ -136,41 +156,69 @@ func _tooltip_of(button: Button) -> Dictionary:
 
 # --- Tests ------------------------------------------------------------------------------------
 
-## One tree per equipped weapon family that has one (the bow has none), with a button per node and the texts of
-## the data in English and Spanish.
+## One tree per equipped weapon family (the sword and shield's and the bow's), with a button per node and the texts
+## of the data in English and Spanish.
 func test_the_window_shows_the_tree_of_each_equipped_weapon_that_has_one() -> void:
 	assert_eq(_window.get_section_count(), 0, "without weapons there is no tree")
 	assert_true(_window.get_empty_label().visible, "and the window says so")
 	_window.set_weapons(_sword_id, _bow_id)
-	assert_eq(_window.get_section_count(), 1, "only the sword and shield has a tree")
-	assert_eq(_window.get_section_family(0), SWORD, "the family of the tree")
+	assert_eq(_window.get_section_count(), 2, "the tree of the sword and shield and the one of the bow")
+	assert_eq([_window.get_section_family(0), _window.get_section_family(1)], [SWORD, BOW], "in the order of the weapons")
 	assert_false(_window.get_empty_label().visible, "the empty text is hidden")
+	# One tree at a time, with a tab per family: the window opens on the weapon in hand.
+	assert_true(_window.get_tab_bar().visible, "with two trees there is a tab per family")
+	assert_eq([_window.get_tab_bar().get_tab_title(0), _window.get_tab_bar().get_tab_title(1)],
+			["Sword and Shield", "Bow"], "named after them")
+	assert_eq([_window.get_selected_section(), _window.is_section_shown(0), _window.is_section_shown(1)],
+			[0, true, false], "the weapon in hand is the one shown")
+	_window.select_section(1)
+	assert_eq([_window.get_selected_section(), _window.is_section_shown(0), _window.is_section_shown(1)],
+			[1, false, true], "the other tab shows the other tree")
+	_window.select_section(0)
 	var buttons: int = 0
 	for index: int in _tree.nodes.size():
 		if _window.get_node_button(0, index) != null:
 			buttons += 1
 	assert_eq(buttons, TalentRules.NODES, "one button per node")
+	var bow_buttons: int = 0
+	for index: int in _bow_tree.nodes.size():
+		if _window.get_node_button(1, index) != null:
+			bow_buttons += 1
+	assert_eq(bow_buttons, TalentRules.NODES, "and in the bow's")
 	assert_eq(_window.window_title, "Talents", "the title")
-	assert_eq(_window.get_name_label(0).text, "Sword and Shield", "the name of the family")
+	assert_eq([_window.get_name_label(0).text, _window.get_name_label(1).text], ["Sword and Shield", "Bow"],
+			"the name of each family")
 	assert_eq([_window.get_branch_label(0, 0).text, _window.get_branch_label(0, 1).text], ["Bulwark", "Steel"],
 			"the two branches")
+	assert_eq([_window.get_branch_label(1, 0).text, _window.get_branch_label(1, 1).text], ["Marksman", "Tracker"],
+			"and the bow's")
 	assert_eq([_button(&"ss_b0_solid_guard").text, _button(&"ss_b4_quick_bash").text],
 			["Solid Guard", "Quick Bash"], "the names of the nodes")
+	assert_eq([_button_of(BOW, &"bw_m0_steady_eye").text, _button_of(BOW, &"bw_t5_plague").text], ["Steady Eye", "Plague"],
+			"and the bow's")
 	# Spanish: the same window with the catalog's translations.
 	with_locale("es")
 	_window.refresh()
 	assert_eq(_window.window_title, "Talentos", "the title in Spanish")
-	assert_eq(_window.get_name_label(0).text, "Espada y escudo", "the family in Spanish")
+	assert_eq([_window.get_name_label(0).text, _window.get_name_label(1).text], ["Espada y escudo", "Arco"],
+			"the families in Spanish")
+	assert_eq([_window.get_tab_bar().get_tab_title(0), _window.get_tab_bar().get_tab_title(1)],
+			["Espada y escudo", "Arco"], "and the tabs")
 	assert_eq([_window.get_branch_label(0, 0).text, _window.get_branch_label(0, 1).text], ["Baluarte", "Acero"],
 			"the branches in Spanish")
+	assert_eq([_window.get_branch_label(1, 0).text, _window.get_branch_label(1, 1).text], ["Tirador", "Rastreador"],
+			"and the bow's")
 	assert_eq([_button(&"ss_b0_solid_guard").text, _button(&"ss_b4_quick_bash").text],
 			["Guardia sólida", "Golpe rápido"], "the nodes in Spanish")
+	assert_eq([_button_of(BOW, &"bw_m0_steady_eye").text, _button_of(BOW, &"bw_t5_plague").text], ["Ojo firme", "Peste"],
+			"and the bow's")
 	assert_eq(_button(&"ss_b0_bash_stun").text, "Golpe de escudo", "the name of an ability is the one of the bar")
-	# A family carried twice is shown once; the bow alone has no tree.
+	# A family carried twice is shown once, without tabs; without weapons there is no tree.
 	_window.set_weapons(_sword_id, _sword_id)
 	assert_eq(_window.get_section_count(), 1, "a family carried twice is shown once")
-	_window.set_weapons(_bow_id, 0)
-	assert_eq(_window.get_section_count(), 0, "the bow has no tree")
+	assert_false(_window.get_tab_bar().visible, "and with one tree there are no tabs")
+	_window.set_weapons(0, 0)
+	assert_eq(_window.get_section_count(), 0, "without weapons there is no tree")
 	assert_true(_window.get_empty_label().visible, "and the window says so again")
 
 
@@ -295,28 +343,32 @@ func test_the_other_weapon_slot_and_the_capstone_of_a_branch() -> void:
 	var unbreakable: StringName = &"ss_b5_unbreakable"
 	var thirst: StringName = &"ss_s5_thirst_for_steel"
 	var final_slash: StringName = &"ss_s0_final_slash"
-	# The sword and shield is in slot 2: its tree is the second mask, and the first one is another weapon's.
+	# The sword and shield is in slot 2 (the second section): its tree is the second mask, and the first one is the
+	# bow's, whose bit 30 is not a node.
+	assert_eq([_window.get_section_family(0), _window.get_section_family(1)], [BOW, SWORD], "the bow and then the sword")
+	var sword: int = _section_of(SWORD)
 	_build(1 << 30, _mask([final_slash]))
-	assert_eq(_button(final_slash).text, "Final Slash", "the tree of the weapon in slot 2")
-	assert_eq(_button(final_slash).get_theme_color(&"font_disabled_color"), UIPalette.TITLE, "with its node taken")
-	assert_eq(_window.get_points_label(0).text, "Points: 1 / 20", "one point spent")
+	assert_eq(_button_of(SWORD, final_slash).text, "Final Slash", "the tree of the weapon in slot 2")
+	assert_eq(_button_of(SWORD, final_slash).get_theme_color(&"font_disabled_color"), UIPalette.TITLE,
+			"with its node taken")
+	assert_eq(_window.get_points_label(sword).text, "Points: 1 / 20", "one point spent")
 	# The capstone of the Bulwark branch: 10 points under its row and level 25.
 	_build(1 << 30, _mask(branch_0))
-	assert_eq([_button(unbreakable).disabled, _button(thirst).disabled], [false, true],
+	assert_eq([_button_of(SWORD, unbreakable).disabled, _button_of(SWORD, thirst).disabled], [false, true],
 			"the capstone is open with 10 points in its branch; the other branch's has none")
-	_button(unbreakable).pressed.emit()
+	_button_of(SWORD, unbreakable).pressed.emit()
 	assert_eq([_sent.back().op, _sent.back().family, _sent.back().mask],
 			[ProgressMessages.BuildRequest.Op.SET_TALENTS, _family_id, _mask(branch_0) | (1 << _index(unbreakable))],
 			"SET_TALENTS with the capstone")
 	# With the capstone taken, the points left (9) do not open the other branch's row 5 (it asks 10).
 	_build(1 << 30, _mask(branch_0) | (1 << _index(unbreakable)), OK, _sent.back().request_id)
-	assert_eq(_button(unbreakable).text, "Unbreakable", "the capstone the server accepted")
-	assert_eq(_button(unbreakable).get_theme_color(&"font_disabled_color"), UIPalette.TITLE, "shown lit")
-	assert_eq(_window.get_points_label(0).text, "Points: 11 / 20", "eleven points spent")
-	assert_true(_button(thirst).disabled, "the other capstone asks 10 points in its branch")
+	assert_eq(_button_of(SWORD, unbreakable).text, "Unbreakable", "the capstone the server accepted")
+	assert_eq(_button_of(SWORD, unbreakable).get_theme_color(&"font_disabled_color"), UIPalette.TITLE, "shown lit")
+	assert_eq(_window.get_points_label(sword).text, "Points: 11 / 20", "eleven points spent")
+	assert_true(_button_of(SWORD, thirst).disabled, "the other capstone asks 10 points in its branch")
 	# Under level 25 the capstone is closed even with its 10 points.
 	_set_level(24)
-	assert_true(_button(unbreakable).disabled, "the capstone asks level 25")
+	assert_true(_button_of(SWORD, unbreakable).disabled, "the capstone asks level 25")
 
 
 ## The bar of each weapon (the three abilities it carries) and the pool it takes them from: the default bar until
@@ -334,7 +386,9 @@ func test_the_bar_and_the_pool_of_each_weapon_follow_the_server() -> void:
 			["Shield Bash", "Shield Rush", "Shield Wall", "Challenge", "Rending Thrust", "Quick Bash", "Quick Thrust"],
 			"every ability of its pool")
 	assert_null(_window.get_pool_button(0, 8), "the pool has seven abilities")
-	assert_null(_window.get_slot_button(1, 0), "the bow has no tree, so it has no block either")
+	assert_eq([_window.get_pool_button(1, 4).text, _window.get_pool_button(1, 5).text], ["Piercing Arrow", "Poison Arrow"],
+			"the bow's block shows its own pool")
+	assert_null(_window.get_pool_button(1, 6), "which has five abilities")
 	assert_eq([_slot(0).disabled, _pool(1).disabled, _pool(4).disabled], [true, true, true],
 			"without the build nothing can be changed")
 	_build(0)
@@ -397,11 +451,13 @@ func test_the_bar_and_the_pool_of_each_weapon_follow_the_server() -> void:
 	_pool(2).pressed.emit()
 	assert_eq(_sent.size(), 3, "nothing was sent")
 	assert_eq(_window.get_notice_label().text, "No connection to the server", "the window says why")
-	# The weapon in the other slot reads the second picks of the BUILD_STATE.
+	# The weapon in the other slot reads the second picks of the BUILD_STATE (the second section).
 	_window.set_weapons(_bow_id, _sword_id)
 	_build(EIGHT | QUICK_BASH, EIGHT | QUICK_BASH, OK, 0, PackedInt32Array([1, 2, 3]), PackedInt32Array([4, 6, 3]))
-	assert_eq([_slot(0).text, _slot(1).text, _slot(2).text], ["Challenge", "Quick Bash", "Shield Wall"],
+	assert_eq([_slot_of(1, 0).text, _slot_of(1, 1).text, _slot_of(1, 2).text], ["Challenge", "Quick Bash", "Shield Wall"],
 			"the sword and shield in slot 2: picks_2")
+	assert_eq([_slot_of(0, 0).text, _slot_of(0, 1).text, _slot_of(0, 2).text], ["Volley", "Slowing Arrow", "Evasive Shot"],
+			"and the bow in slot 1: picks_1")
 
 
 ## The tooltip of a bar slot and of an ability of the pool (its description and its cooldown, whether it is carried,
