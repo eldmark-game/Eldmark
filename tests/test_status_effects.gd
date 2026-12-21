@@ -1,6 +1,7 @@
 extends TestCase
 ## Tests for the [StatusSystem] inside the [CombatDirector] (docs/abilities.md, sections 4.1 and 4.3; CMB-20,
-## package H3a): a bleed does exactly N pulses at [code]anchor + 60k[/code], stacking, refreshing and
+## package H3a): a bleed does exactly N pulses at [code]anchor + 60k[/code], the poison's pulses with the fraction
+## an application adds to them, stacking, refreshing and
 ## the strongest, healing over time, a pulse does not interrupt, a pulse that knocks down (or kills, if the
 ## author is not a player of another realm) in the middle of the list does not change what is iterated, cleanup on death, on
 ## being knocked down, on respawn and when the author leaves, STATUS with its
@@ -168,6 +169,24 @@ func test_a_bleed_does_exactly_six_pulses_at_the_anchor_plus_sixty_k() -> void:
 		assert_true(_events.find(pulses[5]) < _events.find(statuses[1]), "the last pulse before the expiry")
 	assert_true(victim.effects.is_empty(), "no longer carries it")
 	assert_eq(_director.stats[&"pulse_hits"], 6)
+
+
+## The poison (N7): 20 per second for 5 s, up to 2 stacks, and an application that carries a magnitude (the talent
+## that strengthens the poison of Poison Arrow) makes its pulses deal that fraction on top.
+func test_the_poison_pulses_and_the_fraction_an_application_adds_to_them() -> void:
+	var author: Combatant = _body(1, VARDHEIM, Vector3.ZERO)
+	var victim: Combatant = _body(2, SOLMARCH, Vector3(0.0, 0.0, -1.5), PI)
+	var poisoned: int = _status_id(&"poisoned")
+	var data: StatusTicks = CombatCatalog.status(poisoned)
+	assert_eq([data.duration_ticks, data.pulse_ticks, data.pulse_amount, data.max_stacks], [300, 60, 20, 2], "5 s of poison")
+	assert_true(_director.status.apply(victim, poisoned, author.get_id(), S, 0, 1, 0.25), "it is applied with +25 %")
+	_run(S, S + 400)
+	var pulses: Array[NetMessages.EntityEvent] = _events_of(HIT, 2)
+	assert_eq(_ticks_of(pulses), [S + 60, S + 120, S + 180, S + 240, S + 300], "exactly 5 pulses, at anchor + 60k")
+	for pulse: NetMessages.EntityEvent in pulses:
+		assert_eq(pulse.amount, 25, "20 + 25 % = 25 per pulse")
+		assert_eq(pulse.damage_type, DamageFormula.DamageType.PIERCE, "piercing")
+	assert_eq(victim.health, 1000 - 125, "125 health in total")
 
 
 func test_a_pulse_goes_to_the_combat_log_with_the_name_of_its_effect() -> void:

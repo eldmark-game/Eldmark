@@ -41,7 +41,8 @@ extends RefCounted
 ## A STATUS or HEAL event and the net_ids involved (the affected one and the author).
 signal event_emitted(event: NetMessages.EntityEvent, involved: PackedInt32Array)
 ## A damage-over-time pulse on [param target] from [param author_id] (0 = no author): [param amount] is
-## [code]pulse_amount × stacks[/code], without modifiers. Applied by the [CombatDirector].
+## [code]pulse_amount × stacks[/code] plus the fraction that the application's magnitude adds, without the passives'
+## modifiers. Applied by the [CombatDirector].
 signal pulse_damage(target: Combatant, author_id: int, status: StatusTicks, amount: int, tick: int)
 ## [param healer_id] healed [param amount] of health to [param target] at [param tick], and it is not the target
 ## itself (PRG-18: the [CombatDirector] records it in the healer's ledger as mastery contribution; healing oneself
@@ -131,6 +132,7 @@ class _Pulse:
 	var status: StatusTicks
 	var source_id: int = 0
 	var stacks: int = 1
+	var magnitude: float = 0.0
 
 
 ## Applies the catalog effect [param status_id] to [param target] at tick [param s], set by [param source_id] (0 = no
@@ -138,9 +140,9 @@ class _Pulse:
 ## applies it several times: a STACK effect adds that many stacks, up to its maximum; the others take it as one and
 ## the result is a single STATUS event). Does nothing on a dead target, a knocked down one
 ## (docs/abilities.md, section 4.3) or with an effect that does not exist. [param magnitude] above 0 replaces the
-## status's own for this application; a second application keeps the higher of the two (and the later end) in a
-## STRONGEST effect, takes the new one in a REFRESH effect and the higher in a STACK one. Returns whether it was
-## applied.
+## status's own for this application (in a damage-over-time effect it is the fraction added to its pulses, N7); a
+## second application keeps the higher of the two (and the later end) in a STRONGEST effect, takes the new one in a
+## REFRESH effect and the higher in a STACK one. Returns whether it was applied.
 func apply(target: Combatant, status_id: int, source_id: int, s: int, duration_ticks: int = 0,
 		applications: int = 1, magnitude: float = 0.0) -> bool:
 	var status: StatusTicks = CombatCatalog.status(status_id)
@@ -231,6 +233,7 @@ func step(s: int, list: Array[Combatant]) -> void:
 			pulse.status = status
 			pulse.source_id = effect.source_id
 			pulse.stacks = effect.stacks
+			pulse.magnitude = effect.magnitude
 			pulses.append(pulse)
 	for pulse: _Pulse in pulses:
 		if not _takes_pulses(pulse.target):
@@ -238,6 +241,10 @@ func step(s: int, list: Array[Combatant]) -> void:
 		stats[&"pulses"] += 1
 		var amount: int = pulse.status.pulse_amount * pulse.stacks
 		if pulse.status.kind == _KIND_DOT:
+			# A talent may strengthen the poison it applies: the application's magnitude is the fraction its pulses
+			# deal on top (N7).
+			if pulse.magnitude > 0.0:
+				amount = roundi(float(amount) * (1.0 + pulse.magnitude))
 			pulse_damage.emit(pulse.target, pulse.source_id, pulse.status, amount, s)
 		elif pulse.status.kind == _KIND_HOT:
 			heal(pulse.target, pulse.source_id, amount,

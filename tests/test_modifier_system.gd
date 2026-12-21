@@ -88,6 +88,26 @@ func _tree_set(nodes: Array[StringName]) -> TalentSet:
 	return TalentCatalog.build_set(tree, tree.mask_of(nodes))
 
 
+## The [TalentSet] of the real tree for the nodes [param nodes] of the bow.
+func _bow_set(nodes: Array[StringName]) -> TalentSet:
+	var tree: TalentTree = TalentCatalog.tree(&"bow")
+	assert_not_null(tree, "the bow has a tree")
+	return TalentCatalog.build_set(tree, tree.mask_of(nodes))
+
+
+## Leaves in [param fighter]'s queue the input simulated at [param s] with the camera toward [param point] (the
+## canonical ray passes through it), as test_projectiles.gd does to shoot at a target that is not in front of the muzzle.
+func _aim_at(fighter: Combatant, s: int, point: Vector3) -> void:
+	var look: Vector2 = AimRay.look_for(fighter.entity.get_position(), point, false)
+	var input := PlayerInput.new()
+	input.tick = s
+	input.look_yaw = look.x
+	input.look_pitch = look.y
+	fighter.queue.reset(s - 1, NetProtocol.neutral_input(s - 1, look.x))
+	fighter.queue.push(input.quantized(), 0, s)
+	fighter.queue.take(s)
+
+
 ## A [TalentSet] with the [ActionModifier]s of the test, grouped by their ability or attack id as the catalog does.
 func _custom_set(modifiers: Array) -> TalentSet:
 	var set := TalentSet.new()
@@ -339,6 +359,42 @@ func test_modifier_status_adds_apply_to_the_hit_s_own_statuses() -> void:
 		assert_near(effect.magnitude, 0.15, 0.0001, "0.10 + 0.05")
 		assert_eq(effect.until_tick, S + 480, "6 s + 2 s")
 	assert_eq(victim.health, 1000 - 110, "its damage is unchanged")
+
+
+## The bow's nodes on its branch abilities (N7): with the two M nodes of the Tracker branch the poison of the real
+## Poison Arrow lasts 2 s longer and its pulses deal 25 % more, and the node of Volley makes its arrows poison for 2 s.
+func test_the_bow_nodes_lengthen_and_strengthen_the_poison_of_its_arrows() -> void:
+	var duel: Array[Combatant] = _duel()
+	var archer: Combatant = duel[0]
+	var victim: Combatant = duel[1]
+	_director.modifiers.set_sets(archer, [_bow_set([&"bw_t2_poison_duration", &"bw_t4_poison_pulse"])])
+	var arrow: AbilityTicks = _ability_ticks(&"bow_poison_arrow")
+	_start_ability(archer, &"bow_poison_arrow", S - arrow.cast_ticks)
+	for tick: int in range(S, S + 6):
+		_tick(tick)
+	var effect: StatusSystem.ActiveEffect = _effect_of(victim, &"poisoned")
+	if assert_not_null(effect, "Poison Arrow poisons its target"):
+		assert_eq(effect.until_tick - effect.anchor_tick, 420, "5 s + 2 s")
+		assert_near(effect.magnitude, 0.25, 0.0001, "its pulses deal 25 % more")
+		assert_eq(victim.health, 1000 - 50, "the arrow's damage is unchanged")
+		var health_before: int = victim.health
+		_tick(effect.anchor_tick + 60)
+		assert_eq(victim.health, health_before - 25, "the first pulse deals 20 + 25 % = 25")
+	# Volley: aimed at the center of a target 10 m away, only the middle arrow of the fan hits, and it poisons for
+	# the node's 2 s.
+	var fan_archer: Combatant = _body(3, VARDHEIM, Vector3(20.0, 0.0, 0.0), 0.0)
+	var target: Combatant = _body(4, SOLMARCH, Vector3(20.0, 0.0, -10.0), PI)
+	_director.modifiers.set_sets(fan_archer, [_bow_set([&"bw_t3_volley_poison"])])
+	var volley: AbilityTicks = _ability_ticks(&"bow_volley")
+	_start_ability(fan_archer, &"bow_volley", S + 100 - volley.cast_ticks)
+	_aim_at(fan_archer, S + 100, target.entity.get_position() + Vector3(0.0, 0.9, 0.0))
+	for tick: int in range(S + 100, S + 130):
+		_tick(tick)
+	var poisoned: StatusSystem.ActiveEffect = _effect_of(target, &"poisoned")
+	if assert_not_null(poisoned, "the arrow of Volley poisons its target"):
+		assert_eq(poisoned.until_tick - poisoned.anchor_tick, 120, "for 2 s")
+		assert_eq(poisoned.stacks, 1, "one stack")
+	assert_eq(target.health, 1000 - 55, "and its damage is unchanged")
 
 
 func test_modifier_target_status_is_applied_on_impact_after_the_hit_s_statuses() -> void:
