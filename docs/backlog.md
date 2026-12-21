@@ -30,6 +30,8 @@ On 20 December 2026 the server and the platform sides of the talent trees (PRG-1
 
 On 20 December 2026 the talent tree window (UI-30, the K key) landed: the tree of each equipped weapon with its gates, spending and resetting through the server (SET_TALENTS and RESET_TALENTS, `LOCKED` away from the Master of the Orders), in English and Spanish. What comes next in UI-30 is the list of abilities of each weapon with the three carried ones; then the bow's tree (N7).
 
+On 21 December 2026 the abilities list of the window K (UI-30) landed: under the header of each tree, the bar of the weapon (the three abilities it carries, from the picks of the BUILD_STATE, or the weapon's default bar until they arrive) and its pool (the 7 abilities of the sword and shield, with the ones an A node opens and the variants of the V nodes in place of their base), in English and Spanish. A click on an open ability puts it in the selected slot with SET_ABILITIES (swapping it with the slot it was in), nothing is enabled in combat or in the middle of an action, and the tooltip says the description, the cooldown and why a locked one is not available. `test_talent_window` (6 tests) covers it. What comes next is the bow's tree with its two abilities (N7) and the validator of PRG-51.
+
 ## First playable goal
 
 Minimal vertical slice of phases 2-4: the network, sword-and-shield combat with rewind, hit feel, the NPCs and the captain, the fort logic and the bots that capture. In order:

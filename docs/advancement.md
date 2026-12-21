@@ -567,7 +567,10 @@ same shape, 2 new abilities and 30 nodes each, which the validator accepts or re
 - Platform: migration `0015_talents` (`character_talents`, and `ref_kind` 7, 8 and 9 in `ledger_entries`) and the INV-16 part of S10 (§13.4);
   `RESPEC` is admitted in PLAYER operations (S2).
 - Protocol 12: `BUILD_REQUEST` ops 3 (12 B) and 4 (8 B) and a `BUILD_STATE` of 37 B with the two masks.
-- What is missing: the abilities list of the window K (UI-30; its talent tree is in), the validator of PRG-51; then the bow's tree and its two abilities (N7).
+- What is missing: the validator of PRG-51; then the bow's tree and its two abilities (N7). The window K (UI-30) has the tree and, since
+  21 December, the bar and the pool of each weapon's abilities (the three carried, the ones an A node opens and the variants of the V
+  nodes, with the tooltip that says why one is not available); the ultimate's F slot is a line of text until the specialization (PRG-49)
+  and dragging to the action bar is not there.
 
 ### 7.3 Passives: a closed set (`PassiveDefinition`)
 
