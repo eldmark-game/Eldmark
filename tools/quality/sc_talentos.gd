@@ -7,8 +7,9 @@ extends RefCounted
 ## [br][br]
 ## Captures ([code]progreso/[/code]): [code]ventana_talentos_inicial[/code] (the tree with its points),
 ## [code]ventana_talentos_puntos_gastados[/code] (six nodes taken: the lit ones, the ones still open and the locked
-## ones) and [code]ventana_talentos_reinicio_bloqueado[/code] (the reset away from the Master of the Orders: LOCKED
-## and why). Run it once per language ([code]--locale en[/code] and [code]--locale es[/code]).
+## ones), [code]ventana_talentos_habilidades[/code] (the bar and the pool of the weapon's abilities: Challenge, which
+## its talent opened, in the third slot) and [code]ventana_talentos_reinicio_bloqueado[/code] (the reset away from the
+## Master of the Orders: LOCKED and why). Run it once per language ([code]--locale en[/code] and [code]--locale es[/code]).
 
 const CAMP: Vector2 = Vector2(0.0, -134.0)
 ## Character level the debug command sets: every row is open by level (the points are the mastery's).
@@ -65,6 +66,13 @@ func run(drv: Variant) -> void:
 	await d.shot("progreso/ventana_talentos_puntos_gastados.png",
 			"La ventana de talentos tras gastar seis puntos: los nodos adquiridos, los que siguen abiertos y los cerrados",
 			"sc_talentos: %d nodos pulsados, cada uno con su SET_TALENTS y el BUILD_STATE del servidor" % spent)
+	# The bar of the weapon: Challenge, which its talent opened, goes to the third slot (SET_ABILITIES).
+	window.get_slot_button(0, 2).pressed.emit()
+	window.get_pool_button(0, 4).pressed.emit()
+	await d.wait(1.0)
+	await d.shot("progreso/ventana_talentos_habilidades.png",
+			"La barra de habilidades del arma: Challenge, abierta por su talento, en la tercera ranura",
+			"sc_talentos: SET_ABILITIES con la habilidad 4 de la reserva en la ranura 3, BUILD_STATE del servidor")
 	# The reset away from the Master of the Orders: the server refuses and the window says why.
 	window.get_reset_button(0).pressed.emit()
 	await d.wait(1.0)
