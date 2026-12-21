@@ -3,12 +3,35 @@ extends TestCase
 ## [ClientProgress]. The tree of each equipped weapon family that has one, the gates of every node (points in the
 ## branch under its row, level, the node it requires, the points left), the SET_TALENTS that adds a node and the
 ## RESET_TALENTS that takes the tree back, the server's answer (the mask it sends back and the reason of a
-## refusal), and the texts in English and Spanish.
+## refusal), the bar and the pool of the weapon's abilities (SET_ABILITIES, CMB-45), and the texts in English and
+## Spanish.
 
 const SWORD: StringName = &"sword_shield"
 const BOW: StringName = &"bow"
 const OK: int = ProgressMessages.BuildState.Result.OK
 const LOCKED: int = ProgressMessages.BuildState.Result.LOCKED
+const SET_ABILITIES: int = ProgressMessages.BuildRequest.Op.SET_ABILITIES
+## The first eight nodes of the Bulwark branch (rows 0 to 2, Challenge among them) and the Quick Bash variant.
+const EIGHT: int = (1 << 8) - 1
+const QUICK_BASH: int = 1 << 11
+
+
+## A client that is not in a session: it only says whether it is in combat.
+class FakeClient:
+	extends NetClient
+	var busy: bool = false
+
+	func is_in_combat() -> bool:
+		return busy
+
+	func is_dead() -> bool:
+		return false
+
+	func is_downed() -> bool:
+		return false
+
+	func get_character() -> PlayerCharacter:
+		return null
 
 var _nodes: Array[Node] = []
 var _progress: ClientProgress
@@ -79,19 +102,36 @@ func _set_mastery(level: int) -> void:
 			MasteryCurve.shared().total_to(level), 0))
 
 
-## The server's BUILD_STATE with the mask of loadout slot 1 and of slot 2.
-func _build(mask_1: int, mask_2: int = 0, code: int = OK, request_id: int = 0) -> void:
+## The server's BUILD_STATE with the mask of loadout slot 1 and of slot 2 and the picks of the bar of each slot.
+func _build(mask_1: int, mask_2: int = 0, code: int = OK, request_id: int = 0,
+		picks_1: PackedInt32Array = PackedInt32Array(), picks_2: PackedInt32Array = PackedInt32Array()) -> void:
 	var state := ProgressMessages.BuildState.new()
 	state.request_id = request_id
 	state.code = code
 	state.level = _progress.get_level()
 	state.talents_1 = mask_1
 	state.talents_2 = mask_2
+	state.picks_1 = picks_1
+	state.picks_2 = picks_2
 	_progress.on_build_state(state)
 
 
 func _mask(node_ids: Array) -> int:
 	return _tree.mask_of(node_ids)
+
+
+func _slot(slot: int) -> Button:
+	return _window.get_slot_button(0, slot)
+
+
+func _pool(pick: int) -> Button:
+	return _window.get_pool_button(0, pick)
+
+
+## What the tooltip of [param button] would show: what the provider bound to it gives.
+func _tooltip_of(button: Button) -> Dictionary:
+	var provider: Callable = button.get_meta(UITooltip.PROVIDER_META, Callable())
+	return provider.call() if provider.is_valid() else {}
 
 
 # --- Tests ------------------------------------------------------------------------------------
@@ -277,3 +317,135 @@ func test_the_other_weapon_slot_and_the_capstone_of_a_branch() -> void:
 	# Under level 25 the capstone is closed even with its 10 points.
 	_set_level(24)
 	assert_true(_button(unbreakable).disabled, "the capstone asks level 25")
+
+
+## The bar of each weapon (the three abilities it carries) and the pool it takes them from: the default bar until
+## the server sends the picks, the abilities that the talents open (an A node's ability, a V node's variant in place
+## of its base), the SET_ABILITIES that puts an open ability in the selected slot (swapping it with the one that was
+## there) and nothing while in combat.
+func test_the_bar_and_the_pool_of_each_weapon_follow_the_server() -> void:
+	var client: FakeClient = _track(FakeClient.new()) as FakeClient
+	_window.bind(_progress, client)
+	_window.set_weapons(_sword_id, _bow_id)
+	# Until the server sends the build nothing can change, and the bar is the weapon's default one.
+	assert_eq([_slot(0).text, _slot(1).text, _slot(2).text], ["Shield Bash", "Shield Rush", "Shield Wall"],
+			"the default bar of the sword and shield")
+	assert_eq([_pool(1).text, _pool(2).text, _pool(3).text, _pool(4).text, _pool(5).text, _pool(6).text, _pool(7).text],
+			["Shield Bash", "Shield Rush", "Shield Wall", "Challenge", "Rending Thrust", "Quick Bash", "Quick Thrust"],
+			"every ability of its pool")
+	assert_null(_window.get_pool_button(0, 8), "the pool has seven abilities")
+	assert_null(_window.get_slot_button(1, 0), "the bow has no tree, so it has no block either")
+	assert_eq([_slot(0).disabled, _pool(1).disabled, _pool(4).disabled], [true, true, true],
+			"without the build nothing can be changed")
+	_build(0)
+	assert_eq([_slot(0).disabled, _slot(1).disabled, _slot(2).disabled], [false, false, false],
+			"with the build a slot can be selected")
+	assert_eq([_pool(1).disabled, _pool(2).disabled, _pool(3).disabled], [false, false, false],
+			"the abilities the weapon comes with are open")
+	assert_eq([_pool(4).disabled, _pool(5).disabled, _pool(6).disabled, _pool(7).disabled], [true, true, true, true],
+			"the others ask for a talent")
+	assert_eq([_pool(1).has_theme_color_override(&"font_color"), _pool(4).has_theme_color_override(&"font_color")],
+			[true, false], "the carried ones are lit")
+	# A slot is selected, and a click on an open ability puts it there; if it was in another slot, they swap.
+	assert_eq([_window.get_selected_slot(0), _slot(0).button_pressed, _slot(1).button_pressed], [0, true, false],
+			"the first slot is selected")
+	_slot(1).pressed.emit()
+	assert_eq([_window.get_selected_slot(0), _slot(0).button_pressed, _slot(1).button_pressed], [1, false, true],
+			"the second slot is selected")
+	_pool(2).pressed.emit()
+	assert_eq(_sent.size(), 0, "the ability that is already in the selected slot sends nothing")
+	_pool(4).pressed.emit()
+	assert_eq(_sent.size(), 0, "nor does one that is not open")
+	_pool(3).pressed.emit()
+	assert_eq([_sent[0].op, _sent[0].request_id, _sent[0].family, _sent[0].picks],
+			[SET_ABILITIES, 1, _family_id, PackedInt32Array([1, 3, 2])],
+			"SET_ABILITIES with the family and the picks: Shield Wall and Shield Rush swap")
+	# The bar shown is the one the server sends back.
+	_build(0, 0, OK, 1, PackedInt32Array([1, 3, 2]))
+	assert_eq([_slot(0).text, _slot(1).text, _slot(2).text], ["Shield Bash", "Shield Wall", "Shield Rush"],
+			"the picks the server accepted")
+	assert_eq([_pool(2).has_theme_color_override(&"font_color"), _pool(3).has_theme_color_override(&"font_color")],
+			[true, true], "both are carried now")
+	# The talents open abilities: the one of an A node goes into the selected slot.
+	_build(EIGHT, 0, OK, 0, PackedInt32Array([1, 3, 2]))
+	assert_false(_pool(4).disabled, "Challenge is open with its node")
+	_slot(2).pressed.emit()
+	_pool(4).pressed.emit()
+	assert_eq([_sent[1].op, _sent[1].request_id, _sent[1].family, _sent[1].picks],
+			[SET_ABILITIES, 2, _family_id, PackedInt32Array([1, 3, 4])], "Challenge goes to the third slot")
+	# A V node puts the improved version in place of the base one.
+	_build(EIGHT | QUICK_BASH, 0, OK, 2, PackedInt32Array([1, 3, 4]))
+	assert_eq([_pool(1).disabled, _pool(6).disabled], [true, false], "Shield Bash is replaced by Quick Bash")
+	_slot(0).pressed.emit()
+	_pool(6).pressed.emit()
+	assert_eq([_sent[2].op, _sent[2].request_id, _sent[2].family, _sent[2].picks],
+			[SET_ABILITIES, 3, _family_id, PackedInt32Array([6, 3, 4])], "Quick Bash goes to the first slot")
+	_build(EIGHT | QUICK_BASH, 0, OK, 3, PackedInt32Array([6, 3, 4]))
+	assert_eq(_slot(0).text, "Quick Bash", "the bar the server accepted")
+	# In combat the bar cannot change.
+	client.busy = true
+	_window.refresh()
+	assert_eq([_slot(0).disabled, _pool(6).disabled, _pool(4).disabled], [true, true, true],
+			"in combat nothing is enabled")
+	_pool(4).pressed.emit()
+	assert_eq(_sent.size(), 3, "and nothing is sent")
+	client.busy = false
+	# Without a sender nothing goes out and the window says so.
+	_window.send_build = func(_message: ProgressMessages.BuildRequest) -> bool: return false
+	_window.refresh()
+	_slot(1).pressed.emit()
+	_pool(2).pressed.emit()
+	assert_eq(_sent.size(), 3, "nothing was sent")
+	assert_eq(_window.get_notice_label().text, "No connection to the server", "the window says why")
+	# The weapon in the other slot reads the second picks of the BUILD_STATE.
+	_window.set_weapons(_bow_id, _sword_id)
+	_build(EIGHT | QUICK_BASH, EIGHT | QUICK_BASH, OK, 0, PackedInt32Array([1, 2, 3]), PackedInt32Array([4, 6, 3]))
+	assert_eq([_slot(0).text, _slot(1).text, _slot(2).text], ["Challenge", "Quick Bash", "Shield Wall"],
+			"the sword and shield in slot 2: picks_2")
+
+
+## The tooltip of a bar slot and of an ability of the pool (its description and its cooldown, whether it is carried,
+## open, replaced or asks for a talent), and the texts of the block in English and Spanish.
+func test_the_tooltips_of_the_bar_and_the_pool_and_their_texts() -> void:
+	var client: FakeClient = _track(FakeClient.new()) as FakeClient
+	_window.bind(_progress, client)
+	_window.set_weapons(_sword_id, 0)
+	_build(EIGHT | QUICK_BASH, 0, OK, 0, PackedInt32Array([6, 3, 4]))
+	assert_eq([_window.get_abilities_label(0).text, _window.get_bar_label(0).text], ["Abilities", "Bar"],
+			"the titles of the block")
+	assert_eq(_window.get_ultimate_label(0).text, "Ultimate (F): it comes with the specialization.",
+			"the ultimate is a text until it comes with the specialization")
+	assert_eq(_tooltip_of(_slot(0)), {"title": "Quick Bash",
+			"body": "Shield Bash with a 10 s cooldown instead of 12 s.\nCooldown: 10 s"}, "the tooltip of a bar slot")
+	assert_eq(_tooltip_of(_pool(6)), {"title": "Quick Bash", "subtitle": "On your bar, slot 1.",
+			"body": "Shield Bash with a 10 s cooldown instead of 12 s.\nCooldown: 10 s"}, "a carried ability")
+	assert_eq(_tooltip_of(_pool(2)), {"title": "Shield Rush", "subtitle": "Open: click to put it in the selected slot.",
+			"body": "You dash 6 m forward and push whoever you find.\nCooldown: 16 s"}, "an open one that is not carried")
+	assert_eq(_tooltip_of(_pool(1)), {"title": "Shield Bash", "subtitle": "Replaced by Quick Bash.",
+			"body": "Unblockable blow that stuns whoever is in front of you.\nCooldown: 12 s"}, "the base of a variant")
+	assert_eq(_tooltip_of(_pool(5)), {"title": "Rending Thrust", "subtitle": "Needs the Rending Thrust talent.",
+			"body": "A piercing thrust that makes its target vulnerable.\nCooldown: 12 s"}, "one that asks for a talent")
+	assert_eq(_tooltip_of(_pool(7)), {"title": "Quick Thrust", "subtitle": "Needs the Quick Thrust talent.",
+			"body": "Rending Thrust with a 10 s cooldown instead of 12 s.\nCooldown: 10 s"}, "and its variant")
+	# In combat the tooltip says why the bar cannot change.
+	client.busy = true
+	assert_eq(_tooltip_of(_pool(2))["subtitle"], "Only out of combat and with no action in progress.",
+			"in combat the tooltip says why")
+	client.busy = false
+	# Spanish: the same window with the translations of the catalog.
+	with_locale("es")
+	_window.refresh()
+	assert_eq([_slot(0).text, _slot(1).text, _slot(2).text], ["Golpe rápido", "Muro de escudos", "Desafío"],
+			"the bar in Spanish")
+	assert_eq([_pool(5).text, _pool(7).text], ["Estocada desgarradora", "Estocada rápida"], "the pool in Spanish")
+	assert_eq([_window.get_abilities_label(0).text, _window.get_bar_label(0).text,
+			_window.get_ultimate_label(0).text], ["Habilidades", "Barra", "Definitiva (F): llega con la especialización."],
+			"the titles in Spanish")
+	assert_eq(_tooltip_of(_pool(5)), {"title": "Estocada desgarradora",
+			"subtitle": "Necesita el talento Estocada desgarradora.",
+			"body": "Una estocada perforante que vuelve vulnerable a su objetivo.\nEnfriamiento: 12 s"},
+			"the tooltip in Spanish")
+	assert_eq(_tooltip_of(_pool(1))["subtitle"], "Sustituida por Golpe rápido.", "the replaced one in Spanish")
+	assert_eq(_tooltip_of(_pool(2))["subtitle"], "Abierta: pulsa para ponerla en la ranura seleccionada.",
+			"the open one in Spanish")
+	assert_eq(_tooltip_of(_pool(6))["subtitle"], "En tu barra, ranura 1.", "the carried one in Spanish")

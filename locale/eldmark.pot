@@ -2099,13 +2099,133 @@ msgid "Settings"
 msgstr ""
 
 #: scripts/client/ui/talent_window.gd
+msgctxt "ability"
+msgid "A piercing thrust that makes its target vulnerable."
+msgstr ""
+
+#: scripts/client/ui/talent_window.gd
+msgctxt "ability"
+msgid "An arrow that slows its target."
+msgstr ""
+
+#: scripts/client/ui/talent_window.gd
+msgctxt "ability"
+msgid "Challenge"
+msgstr ""
+
+#: scripts/client/ui/talent_window.gd
+msgctxt "ability"
+msgid "Evasive Shot"
+msgstr ""
+
+#: scripts/client/ui/talent_window.gd
+msgctxt "ability"
+msgid "Hold to block in a wide arc and stop the arrows of those behind you."
+msgstr ""
+
+#: scripts/client/ui/talent_window.gd
+msgctxt "ability"
+msgid "Quick Bash"
+msgstr ""
+
+#: scripts/client/ui/talent_window.gd
+msgctxt "ability"
+msgid "Quick Thrust"
+msgstr ""
+
+#: scripts/client/ui/talent_window.gd
+msgctxt "ability"
+msgid "Rending Thrust"
+msgstr ""
+
+#: scripts/client/ui/talent_window.gd
+msgctxt "ability"
+msgid "Rending Thrust with a 10 s cooldown instead of 12 s."
+msgstr ""
+
+#: scripts/client/ui/talent_window.gd
+msgctxt "ability"
+msgid "Shield Bash"
+msgstr ""
+
+#: scripts/client/ui/talent_window.gd
+msgctxt "ability"
+msgid "Shield Bash with a 10 s cooldown instead of 12 s."
+msgstr ""
+
+#: scripts/client/ui/talent_window.gd
+msgctxt "ability"
+msgid "Shield Rush"
+msgstr ""
+
+#: scripts/client/ui/talent_window.gd
+msgctxt "ability"
+msgid "Shield Wall"
+msgstr ""
+
+#: scripts/client/ui/talent_window.gd
+msgctxt "ability"
+msgid "Slowing Arrow"
+msgstr ""
+
+#: scripts/client/ui/talent_window.gd
+msgctxt "ability"
+msgid "Taunts the enemies around you and fortifies you."
+msgstr ""
+
+#: scripts/client/ui/talent_window.gd
+msgctxt "ability"
+msgid "Three arrows in a fan."
+msgstr ""
+
+#: scripts/client/ui/talent_window.gd
+msgctxt "ability"
+msgid "Unblockable blow that stuns whoever is in front of you."
+msgstr ""
+
+#: scripts/client/ui/talent_window.gd
+msgctxt "ability"
+msgid "Volley"
+msgstr ""
+
+#: scripts/client/ui/talent_window.gd
+msgctxt "ability"
+msgid "You dash 6 m forward and push whoever you find."
+msgstr ""
+
+#: scripts/client/ui/talent_window.gd
+msgctxt "ability"
+msgid "You jump back and shoot."
+msgstr ""
+
+#: scripts/client/ui/talent_window.gd
+msgctxt "talent_window"
+msgid "Abilities"
+msgstr ""
+
+#: scripts/client/ui/talent_window.gd
+msgctxt "talent_window"
+msgid "Bar"
+msgstr ""
+
+#: scripts/client/ui/talent_window.gd
 msgctxt "talent_window"
 msgid "Bow"
 msgstr ""
 
 #: scripts/client/ui/talent_window.gd
 msgctxt "talent_window"
+msgid "Cooldown: {seconds} s"
+msgstr ""
+
+#: scripts/client/ui/talent_window.gd
+msgctxt "talent_window"
 msgid "Improves an ability or an attack"
+msgstr ""
+
+#: scripts/client/ui/talent_window.gd
+msgctxt "talent_window"
+msgid "Locked."
 msgstr ""
 
 #: scripts/client/ui/talent_window.gd
@@ -2116,6 +2236,11 @@ msgstr ""
 #: scripts/client/ui/talent_window.gd
 msgctxt "talent_window"
 msgid "Needs level {level}."
+msgstr ""
+
+#: scripts/client/ui/talent_window.gd
+msgctxt "talent_window"
+msgid "Needs the {talent} talent."
 msgstr ""
 
 #: scripts/client/ui/talent_window.gd
@@ -2150,12 +2275,27 @@ msgstr ""
 
 #: scripts/client/ui/talent_window.gd
 msgctxt "talent_window"
+msgid "On your bar, slot {slot}."
+msgstr ""
+
+#: scripts/client/ui/talent_window.gd
+msgctxt "talent_window"
 msgid "Only at the Master of the Orders."
 msgstr ""
 
 #: scripts/client/ui/talent_window.gd
 msgctxt "talent_window"
 msgid "Only one capstone per tree."
+msgstr ""
+
+#: scripts/client/ui/talent_window.gd
+msgctxt "talent_window"
+msgid "Only out of combat and with no action in progress."
+msgstr ""
+
+#: scripts/client/ui/talent_window.gd
+msgctxt "talent_window"
+msgid "Open: click to put it in the selected slot."
 msgstr ""
 
 #: scripts/client/ui/talent_window.gd
@@ -2176,6 +2316,11 @@ msgstr ""
 #: scripts/client/ui/talent_window.gd
 msgctxt "talent_window"
 msgid "Puts the improved version of an ability on the bar"
+msgstr ""
+
+#: scripts/client/ui/talent_window.gd
+msgctxt "talent_window"
+msgid "Replaced by {ability}."
 msgstr ""
 
 #: scripts/client/ui/talent_window.gd
@@ -2221,6 +2366,11 @@ msgstr ""
 #: scripts/client/ui/talent_window.gd
 msgctxt "talent_window"
 msgid "Too many requests, wait a moment."
+msgstr ""
+
+#: scripts/client/ui/talent_window.gd
+msgctxt "talent_window"
+msgid "Ultimate (F): it comes with the specialization."
 msgstr ""
 
 #: scripts/client/ui/talent_window.gd

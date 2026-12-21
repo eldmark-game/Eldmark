@@ -3,10 +3,13 @@ extends UIWindow
 ## Talent tree window (key K; docs/advancement.md sections 7.1 and 14, UI-30): the tree of each equipped weapon
 ## family that has one, with the points spent and the mastery points of the family. A node that can be taken is
 ## added with a SET_TALENTS (talents only add: taking one away is the reset) and the whole tree goes back with a
-## RESET_TALENTS, which the server only allows at the Master of the Orders. Everything shown comes from the
-## server's BUILD_STATE and MASTERY_UPDATE ([ClientProgress]): the window keeps no tree of its own. Client only.
+## RESET_TALENTS, which the server only allows at the Master of the Orders. Under the header, the weapon's bar and
+## the pool of its abilities (CMB-45): the three it carries and the ones the talents open, which a click puts in
+## the selected slot (SET_ABILITIES). Everything shown comes from the server's BUILD_STATE and MASTERY_UPDATE
+## ([ClientProgress]): the window keeps no tree of its own. Client only.
 ## [br][br]
-## The list of abilities of each weapon (the three carried ones) is the other half of UI-30 and is not here yet.
+## The ultimate's F slot is a line of text until the specialization (PRG-49) exists, and dragging to the action bar
+## is not here yet.
 
 ## Context of the window's own texts.
 const CONTEXT: StringName = &"talent_window"
@@ -51,6 +54,39 @@ const TYPE_TEXTS: Dictionary = {  # l10n ctx=talent_window
 const FAMILY_NAMES: Dictionary = {  # l10n ctx=talent_window
 	&"sword_shield": "Sword and Shield", &"bow": "Bow",
 }
+## Context of the names and descriptions of the abilities (the table below).
+const ABILITY_CONTEXT: StringName = &"ability"
+## English name and description of each ability a bar can carry, by the id of its resource (an ability that is
+## not here is shown with its id and without a description).
+const ABILITY_TEXTS: Dictionary = {  # l10n ctx=ability fields=name,description
+	&"shield_bash": {"name": "Shield Bash", "description": "Unblockable blow that stuns whoever is in front of you."},
+	&"shield_rush": {"name": "Shield Rush", "description": "You dash 6 m forward and push whoever you find."},
+	&"shield_wall": {"name": "Shield Wall",
+			"description": "Hold to block in a wide arc and stop the arrows of those behind you."},
+	&"sword_challenge": {"name": "Challenge", "description": "Taunts the enemies around you and fortifies you."},
+	&"sword_rending_thrust": {"name": "Rending Thrust",
+			"description": "A piercing thrust that makes its target vulnerable."},
+	&"shield_bash_2": {"name": "Quick Bash", "description": "Shield Bash with a 10 s cooldown instead of 12 s."},
+	&"sword_rending_thrust_2": {"name": "Quick Thrust",
+			"description": "Rending Thrust with a 10 s cooldown instead of 12 s."},
+	&"bow_volley": {"name": "Volley", "description": "Three arrows in a fan."},
+	&"bow_slowing_shot": {"name": "Slowing Arrow", "description": "An arrow that slows its target."},
+	&"bow_evasive_shot": {"name": "Evasive Shot", "description": "You jump back and shoot."},
+}
+const ABILITIES_TITLE: String = "Abilities"  # l10n ctx=talent_window
+const BAR_TITLE: String = "Bar"  # l10n ctx=talent_window
+const ULTIMATE_TEXT: String = "Ultimate (F): it comes with the specialization."  # l10n ctx=talent_window
+const ON_BAR_TEXT: String = "On your bar, slot {slot}."  # l10n ctx=talent_window
+const OPEN_TEXT: String = "Open: click to put it in the selected slot."  # l10n ctx=talent_window
+const NEEDS_TALENT_TEXT: String = "Needs the {talent} talent."  # l10n ctx=talent_window
+const REPLACED_TEXT: String = "Replaced by {ability}."  # l10n ctx=talent_window
+const LOCKED_TEXT: String = "Locked."  # l10n ctx=talent_window
+const COOLDOWN_TEXT: String = "Cooldown: {seconds} s"  # l10n ctx=talent_window
+const CANNOT_CHANGE_TEXT: String = "Only out of combat and with no action in progress."  # l10n ctx=talent_window
+## Size (px) of a bar slot button and of a pool button (wide enough for the longest name in both languages; the
+## pool wraps into a second row when it does not fit in one).
+const SLOT_SIZE: Vector2 = Vector2(156.0, 34.0)
+const POOL_SIZE: Vector2 = Vector2(204.0, 32.0)
 
 
 ## The widgets of the tree of one weapon.
@@ -69,6 +105,16 @@ class Section:
 	var buttons: Dictionary[int, Button] = {}
 	var reset_button: Button = null
 	var reset_label: Label = null
+	## The weapon (the pool and the bar of its abilities).
+	var weapon_id: int = 0
+	var abilities_label: Label = null
+	var bar_label: Label = null
+	## Bar slot -> its button, and the slot that the next click on the pool fills.
+	var slot_buttons: Array[Button] = []
+	var selected_slot: int = 0
+	## Pool index (1-based) -> its button.
+	var pool_buttons: Dictionary[int, Button] = {}
+	var ultimate_label: Label = null
 
 
 var _progress: ClientProgress = null
@@ -192,6 +238,40 @@ func get_reset_label(index: int) -> Label:
 	return _sections[index].reset_label if index >= 0 and index < _sections.size() else null
 
 
+## The button of bar slot [param slot] of the weapon [param index] (0 = the active weapon).
+func get_slot_button(index: int, slot: int) -> Button:
+	if index < 0 or index >= _sections.size() or slot < 0 or slot >= _sections[index].slot_buttons.size():
+		return null
+	return _sections[index].slot_buttons[slot]
+
+
+## The button of the ability at pool index [param pick] (1-based) of the weapon [param index].
+func get_pool_button(index: int, pick: int) -> Button:
+	if index < 0 or index >= _sections.size():
+		return null
+	return _sections[index].pool_buttons.get(pick, null)
+
+
+## The bar slot of the weapon [param index] that the next click on the pool fills.
+func get_selected_slot(index: int) -> int:
+	return _sections[index].selected_slot if index >= 0 and index < _sections.size() else -1
+
+
+## The label with the title of the abilities block of the weapon [param index].
+func get_abilities_label(index: int) -> Label:
+	return _sections[index].abilities_label if index >= 0 and index < _sections.size() else null
+
+
+## The label with the title of the bar in the abilities block of the weapon [param index].
+func get_bar_label(index: int) -> Label:
+	return _sections[index].bar_label if index >= 0 and index < _sections.size() else null
+
+
+## The label with the text of the ultimate ability of the weapon [param index].
+func get_ultimate_label(index: int) -> Label:
+	return _sections[index].ultimate_label if index >= 0 and index < _sections.size() else null
+
+
 ## The label with the name of the branch [param branch] of the tree [param index].
 func get_branch_label(index: int, branch: int) -> Label:
 	if index < 0 or index >= _sections.size() or branch < 0 or branch >= _sections[index].branch_labels.size():
@@ -247,6 +327,7 @@ func _build_section(slot: int, family: StringName, tree: TalentTree) -> Section:
 	section.family = family
 	section.family_id = CombatCatalog.family_id(family)
 	section.tree = tree
+	section.weapon_id = _weapon_ids[slot]
 	section.box = VBoxContainer.new()
 	section.box.name = "Arbol_%s" % family
 	section.box.add_theme_constant_override(&"separation", 6)
@@ -257,6 +338,7 @@ func _build_section(slot: int, family: StringName, tree: TalentTree) -> Section:
 	section.name_label = _add_label(head, &"Familia", &"HeaderLabel")
 	section.name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	section.points_label = _add_label(head, &"Puntos", &"DimLabel")
+	_build_abilities(section)
 	var branches := HBoxContainer.new()
 	branches.name = "Ramas"
 	branches.add_theme_constant_override(&"separation", 18)
@@ -303,6 +385,57 @@ func _build_section(slot: int, family: StringName, tree: TalentTree) -> Section:
 	return section
 
 
+# The bar and the pool of the weapon's abilities (CMB-45, UI-30): the three slots that are carried and every ability
+# the weapon's pool holds. A weapon without a pool (its slots are fixed) has no block.
+func _build_abilities(section: Section) -> void:
+	var weapon: WeaponTicks = CombatCatalog.weapon(section.weapon_id)
+	if weapon == null or weapon.ability_pool_ids.is_empty():
+		return
+	var block := VBoxContainer.new()
+	block.name = "Habilidades"
+	block.add_theme_constant_override(&"separation", 4)
+	section.box.add_child(block)
+	section.abilities_label = _add_label(block, &"Titulo", &"DimLabel")
+	var bar := HBoxContainer.new()
+	bar.name = "Barra"
+	bar.add_theme_constant_override(&"separation", 4)
+	block.add_child(bar)
+	section.bar_label = _add_label(bar, &"BarraTitulo", &"DimLabel")
+	section.bar_label.custom_minimum_size = Vector2(40.0, 0.0)
+	for index: int in CombatState.ABILITY_SLOTS:
+		var slot_button: Button = _ability_button(SLOT_SIZE)
+		slot_button.name = "Ranura%d" % index
+		slot_button.toggle_mode = true
+		slot_button.pressed.connect(_on_slot_pressed.bind(section, index))
+		bar.add_child(slot_button)
+		if _tooltip != null:
+			_tooltip.bind_source(slot_button, _slot_tooltip.bind(section, index))
+		section.slot_buttons.append(slot_button)
+	var pool := HFlowContainer.new()
+	pool.name = "Reserva"
+	pool.add_theme_constant_override(&"h_separation", 4)
+	pool.add_theme_constant_override(&"v_separation", 4)
+	block.add_child(pool)
+	for pick: int in range(1, weapon.ability_pool_ids.size() + 1):
+		var pool_button: Button = _ability_button(POOL_SIZE)
+		pool_button.name = "Reserva%d" % pick
+		pool_button.pressed.connect(_on_pool_pressed.bind(section, pick))
+		pool.add_child(pool_button)
+		if _tooltip != null:
+			_tooltip.bind_source(pool_button, _pool_tooltip.bind(section, pick))
+		section.pool_buttons[pick] = pool_button
+	section.ultimate_label = _add_label(block, &"Definitiva", &"DimLabel")
+
+
+func _ability_button(size: Vector2) -> Button:
+	var button := Button.new()
+	button.custom_minimum_size = size
+	button.add_theme_font_size_override(&"font_size", NODE_FONT_SIZE)
+	button.clip_text = true
+	button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	return button
+
+
 func _refresh_section(section: Section, build: ProgressMessages.BuildState, level: int, can_send: bool) -> void:
 	section.name_label.text = L10n.t(FAMILY_NAMES.get(section.family, String(section.family)), CONTEXT)
 	var names: PackedStringArray = section.tree.branch_names
@@ -330,6 +463,190 @@ func _refresh_section(section: Section, build: ProgressMessages.BuildState, leve
 	section.reset_label.text = (L10n.tf(RESET_COST_TEXT, {"cost": cost}, CONTEXT) if cost > 0 \
 			else L10n.t(RESET_FREE_TEXT, CONTEXT)) + " " + L10n.t(RESET_MASTER_TEXT, CONTEXT)
 	section.reset_button.disabled = not can_send or mask == 0
+	_refresh_abilities(section, build, mask, can_send)
+
+
+# The bar and the pool as the server has them: the three carried abilities (the picks of the BUILD_STATE, the
+# weapon's default bar until it arrives) and, for every ability of the pool, whether the talents open it.
+func _refresh_abilities(section: Section, build: ProgressMessages.BuildState, mask: int, can_send: bool) -> void:
+	if section.slot_buttons.is_empty():
+		return
+	var weapon: WeaponTicks = CombatCatalog.weapon(section.weapon_id)
+	section.abilities_label.text = L10n.t(ABILITIES_TITLE, CONTEXT)
+	section.bar_label.text = L10n.t(BAR_TITLE, CONTEXT)
+	section.ultimate_label.text = L10n.t(ULTIMATE_TEXT, CONTEXT)
+	var picks: PackedInt32Array = _picks_of(section, build)
+	var states: Dictionary = _pool_states(section, mask)
+	var may_change: bool = can_send and _can_change_abilities()
+	for slot: int in section.slot_buttons.size():
+		var slot_button: Button = section.slot_buttons[slot]
+		var ability_id: int = weapon.slot_ability_id(slot, picks[slot])
+		slot_button.text = _ability_name(ability_id)
+		slot_button.button_pressed = slot == section.selected_slot
+		slot_button.disabled = ability_id == 0 or not may_change
+	for pick: int in section.pool_buttons:
+		var pool_button: Button = section.pool_buttons[pick]
+		pool_button.text = _ability_name(weapon.ability_pool_ids[pick - 1])
+		pool_button.disabled = not may_change or String(states[pick]["state"]) != "open"
+		# A carried ability keeps its name lit, like a taken node.
+		if picks.has(pick):
+			pool_button.add_theme_color_override(&"font_color", UIPalette.TITLE)
+		else:
+			pool_button.remove_theme_color_override(&"font_color")
+
+
+# The picks of the bar of [param section] (pool indices): those of [param build] by loadout slot (picks_1 = slot 1,
+# picks_2 = slot 2; the active weapon is the one in slot 2 when combat.is_second_slot()) or the weapon's default bar.
+func _picks_of(section: Section, build: ProgressMessages.BuildState) -> PackedInt32Array:
+	var weapon: WeaponTicks = CombatCatalog.weapon(section.weapon_id)
+	var picks := PackedInt32Array()
+	for slot: int in CombatState.ABILITY_SLOTS:
+		picks.append(weapon.default_pick(slot) if weapon != null else 0)
+	if build == null or weapon == null:
+		return picks
+	var source: PackedInt32Array = build.picks_2 if (section.slot == 0) == _is_second_active() else build.picks_1
+	for slot: int in CombatState.ABILITY_SLOTS:
+		if slot < source.size() and weapon.has_pick(source[slot]):
+			picks[slot] = source[slot]
+	return picks
+
+
+# What the talents of [param section] (with [param mask]) do with every ability of its pool, by pool index:
+# [code]{"state": "open"}[/code], [code]{"state": "locked", "node": TalentNode}[/code] (the node that opens it, or
+# null) or [code]{"state": "replaced", "by": ability id}[/code] (a base ability whose variant is held). The open
+# ones are the base abilities of the weapon, those of the A nodes and the variants of the V nodes, as the server
+# applies them.
+func _pool_states(section: Section, mask: int) -> Dictionary:
+	var weapon: WeaponTicks = CombatCatalog.weapon(section.weapon_id)
+	var states: Dictionary = {}
+	if weapon == null:
+		return states
+	var set: TalentSet = TalentCatalog.build_set(section.tree, mask) if section.tree != null else null
+	var variants: Dictionary[int, int] = {}
+	var open_ids: Dictionary[int, bool] = {}
+	for id: int in weapon.ability_ids:
+		open_ids[id] = true
+	if set != null:
+		for i: int in set.variant_ids.size():
+			variants[set.variant_base_ids[i]] = set.variant_ids[i]
+			open_ids[set.variant_ids[i]] = true
+		for id: int in set.unlocked_ability_ids:
+			open_ids[id] = true
+	for pick: int in range(1, weapon.ability_pool_ids.size() + 1):
+		var id: int = weapon.ability_pool_ids[pick - 1]
+		if variants.has(id):
+			states[pick] = {"state": "replaced", "by": variants[id]}
+		elif open_ids.has(id):
+			states[pick] = {"state": "open"}
+		else:
+			states[pick] = {"state": "locked", "node": _node_that_opens(section.tree, id)}
+	return states
+
+
+# The node of [param tree] that opens the ability [param ability_id] (an A node's ability or a V node's variant).
+func _node_that_opens(tree: TalentTree, ability_id: int) -> TalentNode:
+	if tree == null:
+		return null
+	for node: TalentNode in tree.nodes:
+		if node == null:
+			continue
+		if node.unlock_ability != null and CombatCatalog.ability_id(node.unlock_ability.id) == ability_id:
+			return node
+		if node.variant != null and CombatCatalog.ability_id(node.variant.id) == ability_id:
+			return node
+	return null
+
+
+func _ability_name(ability_id: int) -> String:
+	var ability: AbilityTicks = CombatCatalog.ability(ability_id)
+	if ability == null:
+		return ""
+	var texts: Dictionary = ABILITY_TEXTS.get(ability.name, {})
+	return L10n.t(texts.get("name", String(ability.name)), ABILITY_CONTEXT)
+
+
+# The description and the cooldown of ability [param ability_id] for a tooltip.
+func _ability_body(ability_id: int) -> String:
+	var ability: AbilityTicks = CombatCatalog.ability(ability_id)
+	if ability == null:
+		return ""
+	var texts: Dictionary = ABILITY_TEXTS.get(ability.name, {})
+	var body: String = L10n.t(texts["description"], ABILITY_CONTEXT) if texts.has("description") else ""
+	if ability.cooldown_ticks > 0:
+		var seconds: float = float(ability.cooldown_ticks) / float(CombatCatalog.TICK_RATE)
+		var number: String = str(roundi(seconds)) if is_equal_approx(seconds, roundf(seconds)) \
+				else String.num(seconds, 1)
+		body += ("\n" if not body.is_empty() else "") + L10n.tf(COOLDOWN_TEXT, {"seconds": number}, CONTEXT)
+	return body
+
+
+func _slot_tooltip(section: Section, slot: int) -> Dictionary:
+	var weapon: WeaponTicks = CombatCatalog.weapon(section.weapon_id)
+	if weapon == null:
+		return {}
+	var picks: PackedInt32Array = _picks_of(section, _progress.get_build() if _progress != null else null)
+	var ability_id: int = weapon.slot_ability_id(slot, picks[slot])
+	if ability_id == 0:
+		return {}
+	return {"title": _ability_name(ability_id), "body": _ability_body(ability_id)}
+
+
+func _pool_tooltip(section: Section, pick: int) -> Dictionary:
+	var weapon: WeaponTicks = CombatCatalog.weapon(section.weapon_id)
+	if weapon == null or pick < 1 or pick > weapon.ability_pool_ids.size():
+		return {}
+	var ability_id: int = weapon.ability_pool_ids[pick - 1]
+	var build: ProgressMessages.BuildState = _progress.get_build() if _progress != null else null
+	var state: Dictionary = _pool_states(section, _mask_of(section, build))[pick]
+	var subtitle: String = ""
+	if _progress != null and _progress.has_build() and not _can_change_abilities():
+		subtitle = L10n.t(CANNOT_CHANGE_TEXT, CONTEXT)
+	elif String(state["state"]) == "open":
+		var carried: int = _picks_of(section, build).find(pick)
+		subtitle = L10n.tf(ON_BAR_TEXT, {"slot": carried + 1}, CONTEXT) if carried >= 0 \
+				else L10n.t(OPEN_TEXT, CONTEXT)
+	elif String(state["state"]) == "replaced":
+		subtitle = L10n.tf(REPLACED_TEXT, {"ability": _ability_name(int(state["by"]))}, CONTEXT)
+	else:
+		var node: TalentNode = state.get("node")
+		subtitle = L10n.tf(NEEDS_TALENT_TEXT, {"talent": L10n.t(node.display_name, NODE_CONTEXT)}, CONTEXT) \
+				if node != null else L10n.t(LOCKED_TEXT, CONTEXT)
+	return {"title": _ability_name(ability_id), "subtitle": subtitle, "body": _ability_body(ability_id)}
+
+
+func _on_slot_pressed(section: Section, slot: int) -> void:
+	section.selected_slot = slot
+	refresh()
+
+
+# Puts the ability at pool index [param pick] in the selected slot of the bar (SET_ABILITIES): if it is already in
+# another slot, the two slots swap. Nothing when it is not open or the bar cannot change now.
+func _on_pool_pressed(section: Section, pick: int) -> void:
+	if not _can_send() or not _can_change_abilities():
+		return
+	var build: ProgressMessages.BuildState = _progress.get_build()
+	if String(_pool_states(section, _mask_of(section, build)).get(pick, {}).get("state", "locked")) != "open":
+		return
+	var picks: PackedInt32Array = _picks_of(section, build)
+	var slot: int = section.selected_slot
+	var other: int = picks.find(pick)
+	if other == slot:
+		return
+	if other >= 0:
+		picks[other] = picks[slot]
+	picks[slot] = pick
+	_send_build(ProgressMessages.BuildRequest.set_abilities(_next_request_id(), section.family_id, picks))
+
+
+# true if the local character may change its bar now: out of combat and with no action in progress. Without a
+# client it cannot be known from the window and the server is left to refuse (IN_COMBAT or BUSY).
+func _can_change_abilities() -> bool:
+	if _client == null:
+		return true
+	if _client.is_in_combat() or _client.is_dead() or _client.is_downed():
+		return false
+	var character: PlayerCharacter = _client.get_character()
+	return not is_instance_valid(character) or character.combat.action == CombatState.Action.NONE
 
 
 # The node mask of [param section] in [param build]: by loadout slot (talents_1 = slot 1, talents_2 = slot 2; the
