@@ -1018,6 +1018,24 @@ func test_an_impact_fires_hit_and_applies_its_effect_to_the_target() -> void:
 	assert_eq(_triggers(), 2, "two targets, two firings")
 
 
+func test_tainted_tip_poisons_the_target_of_a_quick_shot() -> void:
+	var shooter: Combatant = _body(1, VARDHEIM, Vector3.ZERO, 0.0)
+	var target: Combatant = _body(2, SOLMARCH, Vector3(0.0, 0.0, -10.0), PI)
+	_give(shooter, [&"tainted_tip"])
+	var point: Vector3 = target.entity.get_position() + CENTER
+	_shoot(shooter, &"bow_quick", S, point)
+	_run(S, S + 90)
+	assert_true(target.health < 1000, "the quick shot lands")
+	assert_true(_has(target, &"poisoned"), "and Tainted Tip poisons its target")
+	assert_false(_has(shooter, &"poisoned"), "not the shooter")
+	assert_eq(_triggers(), 1, "one firing")
+	target.heal_full()
+	_shoot(shooter, &"bow_quick", S + 200, point)
+	_run(S + 200, S + 290)
+	assert_true(target.health < 1000, "the second quick shot lands")
+	assert_eq(_triggers(), 1, "the same target inside the 6 s: nothing")
+
+
 func test_a_fully_drawn_shot_fires_its_trigger_and_a_quick_one_does_not() -> void:
 	var shooter: Combatant = _body(1, VARDHEIM, Vector3.ZERO, 0.0)
 	var target: Combatant = _body(2, SOLMARCH, Vector3(0.0, 0.0, -10.0), PI)

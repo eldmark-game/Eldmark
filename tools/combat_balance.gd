@@ -20,6 +20,10 @@ extends SceneTree
 ## from the data (within [constant WEAPONS_TOLERANCE]). The process ends with code 1 if a weapon fails a rule or a
 ## measurement disagrees. [code]--seconds=S[/code] and [code]--out=[/code] apply.
 ## [br][br]
+## [b]Trees pass[/b] (PRG-51): [code]--trees=all[/code] measures with the server the efficacy E of the four canonical builds of 20 points of
+## every talent tree against no talents ([TreeEfficacy]) and ends with code 1 if one is above the 8 % budget of docs/advancement.md section
+## 7.1 or a measurement did not count.
+## [br][br]
 ## The server is advanced by hand, one 1/60 s tick at a time and without waiting for the engine
 ## ([method _step]), so the simulation runs much faster than real time and the result does not
 ## depend on the machine ([code]Engine.time_scale[/code] is not used: it scales the physics [code]delta[/code] and
@@ -136,6 +140,9 @@ func _run() -> void:
 	if _option(args, "--weapons=", "") == "all":
 		await _weapons_pass()
 		return
+	if _option(args, "--trees=", "") == "all":
+		await _trees_pass()
+		return
 	var result: Dictionary = {}
 	print("Eldmark · pasada de equilibrio (CMB-29; kits de la fase 4, H5): %d duelos, %d s de DPS" % [_duels,
 			_seconds])
@@ -210,6 +217,28 @@ Measured against computed:")
 		file.close()
 	if failures.is_empty():
 		print("Weapons pass: every weapon inside its band and every measurement matches the data.")
+		quit(0)
+		return
+	for failure: String in failures:
+		printerr("FAIL " + failure)
+	quit(1)
+
+
+# --- Trees pass (PRG-51) ---------------------------------------------------------------------
+
+# The budget of every talent tree: E of its four canonical builds of 20 points against no talents, measured with the
+# server ([TreeEfficacy]). The process ends with code 1 if a build is above the 8 % of docs/advancement.md section 7.1
+# or a measurement did not count.
+func _trees_pass() -> void:
+	print("Eldmark · trees pass (PRG-51): E of the 20-point builds of every tree against no talents")
+	var efficacy := TreeEfficacy.new(self)
+	var failures := PackedStringArray()
+	for family: StringName in TalentCatalog.trees():
+		var result: Dictionary = await efficacy.measure_tree(family)
+		print(TreeEfficacy.report_of(result))
+		failures.append_array(TreeEfficacy.errors_of(result))
+	if failures.is_empty():
+		print("Trees pass: every tree is within its 8 % budget.")
 		quit(0)
 		return
 	for failure: String in failures:

@@ -13,4 +13,5 @@ event = 8
 icd_s = 6.0
 icd_per_target = true
 effect = &"poisoned"
+effect_target = 1
 effect_duration_s = 3.0
