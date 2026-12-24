@@ -128,3 +128,34 @@ Commit `2c497b66`.
   si una banda se desvía más del ±10 % del diseño.
 - **Tests.** `test_progression_data` (6 tests). Full suite: 3,609 tests in 269 files, green (1,029 + 951 + 874 + 755).
 - **Captures.** None (a tool and a test).
+
+## 2026-12-24 · PRG-51 · the measure of each tree's 8 % budget with the server
+
+Commit `3010a359`.
+
+- **EN.** The talent trees now have their 8 % budget measured with the server. `TreeEfficacy` measures the efficacy E
+  of four canonical builds of 20 points per tree against no talents, as the product of two ratios of the damage of a
+  fixed window: offense (a body that plays a fixed rotation with the kit, without randomness, against a rival that
+  does not defend and looks at it, with the rival's health held at 100 % and then at 25 %) and defense (the damage
+  such a rival takes from an attacker that only attacks). The rotation does not block, dodge or parry, so the nodes
+  that ask for it do not count: the figure is a lower bound of the optimum that PRG-31's veteran will measure, and it
+  is the same on every run. `tools/combat_balance.gd --trees=all` reports it and `tests/test_tree_efficacy.gd`
+  checks the measurement. The finding is that both trees are far above the budget: the bow gives E = 1.32–1.44 and
+  the sword and shield E = 1.39–1.67 (the bleed that Final Slash applies alone is +22 % of offense), so the test does
+  not assert the limit while the rebalance is not decided. The measure also found that the poison of Tainted Tip went
+  to the shooter instead of the target: fixed, with a test.
+- **ES.** Los árboles de talentos ya tienen medido con el servidor su presupuesto del 8 %. `TreeEfficacy` mide la
+  eficacia E de cuatro builds canónicos de 20 puntos por árbol frente a no tener ninguno, como el producto de dos
+  razones del daño de una ventana fija: la ofensiva (un cuerpo que juega una rotación fija con el kit, sin azar,
+  contra un rival que no se defiende y lo mira, con la vida del rival mantenida al 100 % y luego al 25 %) y la
+  defensa (el daño que ese rival recibe de un atacante que solo ataca). La rotación no bloquea, esquiva ni para, así
+  que los nodos que lo piden no cuentan: la cifra es una cota inferior del óptimo que medirá el veterano de PRG-31, y
+  es la misma en cada ejecución. `tools/combat_balance.gd --trees=all` lo informa y `tests/test_tree_efficacy.gd`
+  comprueba la medida. El hallazgo es que los dos árboles están muy por encima del presupuesto: el arco da E = 1,32–1,44
+  y el escudo E = 1,39–1,67 (el sangrado que aplica el nodo `ss_s0_final_slash` aporta él solo +22 % de ofensiva), así
+  que el test no afirma el límite mientras no se decida el rebalanceo. La medida también encontró que el veneno del
+  nodo `bw_t1_tainted_tip` se lo aplicaba el arquero en vez de a su objetivo: corregido, con test.
+- **Tests.** `test_tree_efficacy` (3 tests: every tree measured with valid builds, the same figure on every run, a
+  build over the budget detected) and `test_passive_system` (Tainted Tip poisons the target of a quick shot). Full
+  suite: 3,613 tests in 270 files, green (1,034 + 971 + 884 + 724).
+- **Captures.** None (a tool, a test and a datum).

@@ -539,7 +539,18 @@ In the bow's tree as implemented (21 December 2026, N7) three nodes differ from 
 them: Flanking is +12 % damage with arrows that hit from behind (the conditional cap of the set, not ×1.25), Tainted Tip makes quick
 shots poison their target for 3 s once per target every 6 s (the set has no counter) and Harrying is +2 % per stack of `poisoned`
 (max +6 %; the set counts the stacks of one status, not distinct effects). Piercing Arrow does not pass through enemies yet: that is
-`pierce_count`, CMB-50.
+`pierce_count`, CMB-50. Until 24 December Tainted Tip's poison went to the shooter (the passive did not say who the effect was for):
+the measure of PRG-51 below found it, and it is fixed, with a test that shoots a quick arrow.
+
+**The 8 % budget, measured (24 December 2026, PRG-51).** `TreeEfficacy` (`tools/combat/tree_efficacy.gd`) measures with the server the
+efficacy E of four canonical builds of 20 points of each tree against no talents, as the product of two ratios of the damage of a fixed
+window: offense (a body that plays a fixed rotation with the kit, without randomness, against a rival that does not defend and looks at
+it, with the rival's health held at 100 % and then at 25 %) and defense (the damage such a rival takes from an attacker that only
+attacks, with its health held at 100 % and then at 20 %). The rotation does not block, dodge or parry, so the nodes that ask for it do
+not count: the figure is a lower bound of the optimum that PRG-31's veteran will measure. Nothing is random, so the figure is the same on
+every run. **The trees are above the budget:** the bow gives E = 1.32–1.44 and the sword and shield E = 1.39–1.67 (the bleed of Final
+Slash alone is +22 % of offense). `tools/combat_balance.gd --trees=all` reports it and ends with code 1; `tests/test_tree_efficacy.gd`
+checks the measurement and not the figures while the rebalance (or a new budget) is not decided.
 
 **As implemented (20 December 2026, PRG-19: the data, its rules, the server and the platform; CMB-52 for the sword's abilities):**
 
@@ -573,7 +584,8 @@ shots poison their target for 3 s once per target every 6 s (the set has no coun
 - Platform: migration `0015_talents` (`character_talents`, and `ref_kind` 7, 8 and 9 in `ledger_entries`) and the INV-16 part of S10 (§13.4);
   `RESPEC` is admitted in PLAYER operations (S2).
 - Protocol 12: `BUILD_REQUEST` ops 3 (12 B) and 4 (8 B) and a `BUILD_STATE` of 37 B with the two masks.
-- What is missing: the measure of each tree's 8 % budget with bots (PRG-51, PRG-31). The window K (UI-30) has the tree and, since
+- What is missing: the measure of each tree's 8 % budget is in since 24 December (PRG-51, §7.2: both trees are above it) and the
+  veteran against the newcomer of PRG-31 is not. The window K (UI-30) has the tree and, since
   21 December, the bar and the pool of each weapon's abilities (the three carried, the ones an A node opens and the variants of the V
   nodes, with the tooltip that says why one is not available); the ultimate's F slot is a line of text until the specialization (PRG-49)
   and dragging to the action bar is not there.
@@ -594,8 +606,8 @@ shots poison their target for 3 s once per target every 6 s (the set has no coun
 - Client: the texts of the two abilities and of the `poisoned` status, in English and Spanish; with two trees, the window K shows one at a
   time, with a tab per weapon, and opens on the weapon in hand.
 - Platform: `weapon_families` and `talent_trees` of the exported rules carry the bow's pool and its tree.
-- What is missing: the measure that each tree stays within 8 % of efficacy (PRG-51, with bots), Piercing Arrow's
-  pass-through (CMB-50) and the balance pass of the two abilities (`tools/combat_balance.gd`).
+- What is missing: the rebalance that brings the trees within 8 % of efficacy (the measure of PRG-51 is in and says that they are
+  not: §7.2), Piercing Arrow's pass-through (CMB-50) and the balance pass of the two abilities (`tools/combat_balance.gd`).
 
 ### 7.3 Passives: a closed set (`PassiveDefinition`)
 
