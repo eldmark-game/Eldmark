@@ -444,11 +444,11 @@ normalized zones every row reads level 60):
 
 The abilities are those of [weapons.md](weapons.md): sword and shield has the base Shield Bash (`shield_bash`), Shield Rush (`shield_rush`) and
 Shield Wall (`shield_wall`) and the branch abilities **Challenge** (`sword_challenge`: 360° and 8 m, taunts the NPCs it touches for
-4 s, `fortified` 15 % on yourself for 4 s, cooldown 20 s) and **Rending Thrust** (`sword_rending_thrust`: 3.0 m, 40°, 110
-piercing and `vulnerable` +10 % for 6 s, cooldown 12 s); the bow has Volley (`bow_volley`), Slowing Arrow (`bow_slowing_shot`) and
-Evasive Shot (`bow_evasive_shot`) and the branch abilities **Piercing Arrow** (`bow_piercing_shot`: 70 m/s, 140 piercing, passes
-through up to 3 enemies, cooldown 16 s) and **Poison Arrow** (`bow_poison_arrow`: 55 m/s, 50 piercing and `poisoned`, cooldown
-16 s). Figures here are starting points, to measure with `tools/combat_balance.gd`. The states (`fortified`, `vulnerable`,
+4 s, `fortified` 15 % on yourself for 4 s, cooldown 20 s) and **Rending Thrust** (`sword_rending_thrust`: 3.0 m, 40°, 90
+piercing and `vulnerable` +3 % for 5 s, cooldown 12 s); the bow has Volley (`bow_volley`), Slowing Arrow (`bow_slowing_shot`) and
+Evasive Shot (`bow_evasive_shot`) and the branch abilities **Piercing Arrow** (`bow_piercing_shot`: 70 m/s, 110 piercing, passes
+through up to 3 enemies, cooldown 16 s) and **Poison Arrow** (`bow_poison_arrow`: 55 m/s, 35 piercing and `poisoned`, cooldown
+16 s). The figures are the ones the measure of PRG-51 left on 24 December 2026 (the 8 % budget, below); the states (`fortified`,
 `poisoned`, `bleed`, `slowed`) are the server states of CMB-46.
 
 **Sword and shield · Bulwark branch (defense and control)**
@@ -457,9 +457,9 @@ through up to 3 enemies, cooldown 16 s) and **Poison Arrow** (`bow_poison_arrow`
 |---|---|---|
 | 0 | M Shield Bash | Stun 0.8 → 1.0 s |
 | 0 | P Solid Guard | Blocking costs 10 % less stamina |
-| 1 | M Shield Rush | Knockback +2 m/s |
-| 1 | P Hardness | +8 % damage of Shield Bash and Shield Rush |
-| 1 | P Repression | After a parry, +15 % damage for 2 s (ICD 6 s) |
+| 1 | M Shield Rush | Knockback +0.5 m/s |
+| 1 | P Hardness | +2 % damage of Shield Bash and Shield Rush |
+| 1 | P Repression | After a parry, +6 % damage for 2 s (ICD 6 s) |
 | 2 | **A Challenge** (`sword_challenge`) | Opens the 4th ability |
 | 2 | M Challenge (asks A) | Your `fortified` is 15 → 20 % |
 | 2 | P Firmness | Controls on you last 10 % less |
@@ -467,67 +467,67 @@ through up to 3 enemies, cooldown 16 s) and **Poison Arrow** (`bow_poison_arrow`
 | 3 | P Reprisal | Blocking a melee hit returns 30 blunt damage to the attacker (ICD 6 s) |
 | 3 | P Firm Footing | While blocking, the knockback you take is halved |
 | 4 | **V Quick Bash** (`shield_bash_2`) | Shield Bash cooldown 12 → 10 s (a predicted field: a variant) |
-| 4 | P Bastion | +6 % mitigation with health above 50 % |
+| 4 | P Bastion | +1.5 % mitigation with health above 50 % |
 | 4 | M Challenge | Taunt 4 → 6 s |
-| 5 | **Capstone: Unbreakable** | If a hit leaves you under 30 %, `fortified` 25 % for 4 s (ICD 45 s) |
+| 5 | **Capstone: Unbreakable** | If a hit leaves you under 30 %, `fortified` 8 % for 3 s (ICD 45 s) |
 
 **Sword and shield · Steel branch (attack and bleeding)**
 
 | Row | Node | Effect |
 |---|---|---|
 | 0 | M Final Slash | The third light attack applies 1 stack of `bleed` |
-| 0 | P Sharp Edge | +3 % damage of light attacks |
-| 1 | M Shield Bash | Damage 60 → 80 |
-| 1 | P Punish | +6 % damage to staggered or stunned enemies |
-| 1 | P From Behind | Backstab ×1.5 → ×1.6 |
+| 0 | P Sharp Edge | +0.5 % damage of light attacks |
+| 1 | M Shield Bash | Damage 60 → 63 |
+| 1 | P Punish | +2 % damage to staggered or stunned enemies |
+| 1 | P From Behind | +1.2 % damage from behind |
 | 2 | **A Rending Thrust** (`sword_rending_thrust`) | Opens the 5th ability |
-| 2 | M Rending Thrust (asks A) | `vulnerable` +10 → +15 % |
+| 2 | M Rending Thrust (asks A) | `vulnerable` +3 → +4 % |
 | 2 | P Haemorrhage | The `bleed` you apply lasts +2 s (6 → 8, a multiple of the pulse) |
-| 3 | M Shield Rush | +25 damage and applies `slowed` 2 s |
-| 3 | P Momentum | After a dodge, +6 % damage for 3 s (ICD 8 s) |
-| 3 | P Finisher | +8 % damage to enemies under 30 % |
+| 3 | M Shield Rush | +4 damage and applies `slowed` 2 s |
+| 3 | P Momentum | After a dodge, +3 % damage for 3 s (ICD 8 s) |
+| 3 | P Finisher | +1.5 % damage to enemies under 30 % |
 | 4 | M Heavy | A fully charged heavy attack applies 2 stacks of `bleed` |
-| 4 | P Ruthless | +2 % damage per stack of `bleed` on the target (max +6 %) |
+| 4 | P Ruthless | +0.5 % damage per stack of `bleed` on the target (max +1 %) |
 | 4 | **V Quick Thrust** (`sword_rending_thrust_2`) | Rending Thrust cooldown 12 → 10 s (a predicted field: a variant) |
-| 5 | **Capstone: Thirst for Steel** | Knocking down or killing an enemy gives +12 % damage for 6 s (ICD 20 s) |
+| 5 | **Capstone: Thirst for Steel** | Knocking down or killing an enemy gives +6 % damage for 6 s (ICD 20 s) |
 
 **Bow · Marksman branch (precision and distance)**
 
 | Row | Node | Effect |
 |---|---|---|
-| 0 | M Drawn Shot | +10 % damage at full draw |
-| 0 | P Steady Eye | +4 % damage beyond 25 m |
-| 1 | M Volley | Damage 55 → 62 per arrow |
-| 1 | P Flanking | Arrows that hit from behind (> 120°, the rule of [combat.md](combat.md) §0) deal ×1.25 |
-| 1 | P Taut String | +5 % damage of fully drawn shots |
+| 0 | M Drawn Shot | +1.2 % damage at full draw |
+| 0 | P Steady Eye | +1.5 % damage beyond 25 m |
+| 1 | M Volley | Damage 55 → 57 per arrow |
+| 1 | P Flanking | Arrows that hit from behind (> 120°, the rule of [combat.md](combat.md) §0) deal +3 % |
+| 1 | P Taut String | +0.6 % damage of fully drawn shots |
 | 2 | **A Piercing Arrow** (`bow_piercing_shot`) | Opens the 4th ability |
-| 2 | M Piercing Arrow (asks A) | Damage 140 → 160 |
-| 2 | P Hawk Eye | +6 % damage of the bow abilities beyond 20 m |
-| 3 | M Slowing Arrow | Damage 60 → 75 |
-| 3 | P Steady Shooter | +6 % damage if you have not moved for 1 s |
-| 3 | P Quick Hand | +5 % damage of quick (light) shots |
-| 4 | M Piercing Arrow | Ignores 15 % of the armor |
-| 4 | P Elite Aim | +4 % damage of the bow abilities |
-| 4 | M Drawn Shot | At full draw ignores 15 % of the armor (`mitigation_penalty`, which `damage_formula` already accepts) |
-| 5 | **Capstone: Killing Shot** | Fully drawn shots against targets under 35 % deal +18 % |
+| 2 | M Piercing Arrow (asks A) | Damage 110 → 112 |
+| 2 | P Hawk Eye | +2 % damage of the bow abilities beyond 20 m |
+| 3 | M Slowing Arrow | Damage 60 → 62 |
+| 3 | P Steady Shooter | +0.5 % damage if you have not moved for 1 s |
+| 3 | P Quick Hand | +0.5 % damage of quick (light) shots |
+| 4 | M Piercing Arrow | Ignores 2.5 % of the armor |
+| 4 | P Elite Aim | +0.5 % damage of the bow abilities |
+| 4 | M Drawn Shot | At full draw ignores 1.5 % of the armor (`mitigation_penalty`, which `damage_formula` already accepts) |
+| 5 | **Capstone: Killing Shot** | Fully drawn shots against targets under 35 % deal +2.5 % |
 
 **Bow · Tracker branch (mobility and poison)**
 
 | Row | Node | Effect |
 |---|---|---|
-| 0 | M Evasive Shot | Damage 60 → 75 |
-| 0 | P Harass | +6 % damage of quick shots within 12 m |
+| 0 | M Evasive Shot | Damage 60 → 66 |
+| 0 | P Harass | +2 % damage of quick shots within 12 m |
 | 1 | M Slowing Arrow | The `slowed` it applies lasts +1 s (its magnitude is a predicted field and is not touched) |
-| 1 | P Elusive | After a dodge, +6 % damage for 3 s (ICD 8 s) |
+| 1 | P Elusive | After a dodge, +3 % damage for 3 s (ICD 8 s) |
 | 1 | P Tainted Tip | Every 4th quick shot on the same target applies `poisoned` for 3 s (a counter, no chance: [combat.md](combat.md) §0) |
 | 2 | **A Poison Arrow** (`bow_poison_arrow`) | Opens the 5th ability |
-| 2 | M Poison Arrow (asks A) | `poisoned` lasts +2 s |
-| 2 | P Toxins | +10 % of the damage over time you deal |
-| 3 | M Volley | The arrows apply `poisoned` for 2 s |
-| 3 | P Hit and Run | +6 % damage within 8 m |
-| 3 | P Venom Rush | Downing or killing a poisoned enemy gives +8 % damage for 4 s (ICD 8 s) |
-| 4 | M Evasive Shot | Damage 75 → 90 (the bow has no catalog variant: its upgrades are server fields) |
-| 4 | P Harrying | +2 % damage per distinct negative effect on the target (max +6 %) |
+| 2 | M Poison Arrow (asks A) | `poisoned` lasts +1 s |
+| 2 | P Toxins | +5 % of the damage over time you deal |
+| 3 | M Volley | The arrows apply `poisoned` for 1 s |
+| 3 | P Hit and Run | +2 % damage within 8 m |
+| 3 | P Venom Rush | Downing or killing a poisoned enemy gives +4 % damage for 4 s (ICD 8 s) |
+| 4 | M Evasive Shot | Damage 66 → 72 (the bow has no catalog variant: its upgrades are server fields) |
+| 4 | P Harrying | +0.5 % damage per stack of `poisoned` on the target (max +1 %) |
 | 4 | M Poison Arrow | The poison pulse damage +25 % |
 | 5 | **Capstone: Plague** | When a poisoned enemy dies, the poison jumps to up to 3 enemies within 5 m (ICD 20 s) |
 
@@ -535,22 +535,22 @@ The earlier cooldown nodes (Shield Bash 12 → 10 s, Rush 16 → 14 s, Volley 10
 the later weapons (hatchet, life staff, fire staff, crossbow, frost gauntlet, hammer, greatsword, spear) arrive with a tree of the
 same shape, 2 new abilities and 30 nodes each, which the validator accepts or rejects.
 
-In the bow's tree as implemented (21 December 2026, N7) three nodes differ from the tables, because the closed set cannot express
-them: Flanking is +12 % damage with arrows that hit from behind (the conditional cap of the set, not ×1.25), Tainted Tip makes quick
-shots poison their target for 3 s once per target every 6 s (the set has no counter) and Harrying is +2 % per stack of `poisoned`
-(max +6 %; the set counts the stacks of one status, not distinct effects). Piercing Arrow does not pass through enemies yet: that is
+In the bow's tree as implemented (21 December 2026, N7) two nodes differ from the design in kind, because the closed set cannot express
+them: Tainted Tip makes quick
+shots poison their target for 3 s once per target every 6 s (the set has no counter) and Harrying counts the stacks of `poisoned`
+instead of distinct negative effects. Piercing Arrow does not pass through enemies yet: that is
 `pierce_count`, CMB-50. Until 24 December Tainted Tip's poison went to the shooter (the passive did not say who the effect was for):
 the measure of PRG-51 below found it, and it is fixed, with a test that shoots a quick arrow.
 
-**The 8 % budget, measured (24 December 2026, PRG-51).** `TreeEfficacy` (`tools/combat/tree_efficacy.gd`) measures with the server the
-efficacy E of four canonical builds of 20 points of each tree against no talents, as the product of two ratios of the damage of a fixed
-window: offense (a body that plays a fixed rotation with the kit, without randomness, against a rival that does not defend and looks at
-it, with the rival's health held at 100 % and then at 25 %) and defense (the damage such a rival takes from an attacker that only
-attacks, with its health held at 100 % and then at 20 %). The rotation does not block, dodge or parry, so the nodes that ask for it do
-not count: the figure is a lower bound of the optimum that PRG-31's veteran will measure. Nothing is random, so the figure is the same on
-every run. **The trees are above the budget:** the bow gives E = 1.32–1.44 and the sword and shield E = 1.39–1.67 (the bleed of Final
-Slash alone is +22 % of offense). `tools/combat_balance.gd --trees=all` reports it and ends with code 1; `tests/test_tree_efficacy.gd`
-checks the measurement and not the figures while the rebalance (or a new budget) is not decided.
+**The 8 % budget, measured and rebalanced (24 December 2026, PRG-51).** `TreeEfficacy` (`tools/combat/tree_efficacy.gd`) measures with the server the
+efficacy E of four canonical builds of 20 points of each tree against no talents, as the product of two ratios: offense (the seconds a body
+that plays a fixed rotation with the kit, without randomness, takes to deal 6,000 damage to a rival that does not defend and looks at
+it, with the rival's health held at 100 % for the first 70 % of that damage and at 25 % for the rest) and defense (the damage such a rival takes from an attacker that only
+attacks in two windows of 10 s, with its health held at 100 % and then at 20 %). The rotation casts every ability as soon as
+it is ready and never blocks, dodges, parries or moves, so the nodes that ask for it do not count and an ability that deals less than the
+blows it replaces costs it: the figure is a lower bound of the optimum that PRG-31's veteran will measure. Nothing is random, so the figure is the same on
+every run. The first measure found both trees far above the budget (the bow E = 1.32–1.44, the sword and shield E = 1.39–1.67; the `bleed` of
+Final Slash alone was +22 % of offense), and the tables above are the rebalance that brings them within it: **the bow gives E = 1.05–1.07 and the sword and shield E = 1.01–1.07**. `tools/combat_balance.gd --trees=all` reports it and `tests/test_tree_efficacy.gd` asserts it.
 
 **As implemented (20 December 2026, PRG-19: the data, its rules, the server and the platform; CMB-52 for the sword's abilities):**
 
@@ -565,11 +565,11 @@ checks the measurement and not the figures while the rebalance (or a new budget)
   level < 15).
 - The branch abilities of the sword and shield (CMB-52): Challenge (`sword_challenge`: 360° and 6 m, the cap of V9 instead of the 8 m
   of the table; `fortified` 15 % for 4 s; taunt 4 s, which waits for the threat table of MUN-54) and Rending Thrust
-  (`sword_rending_thrust`: 3 m, 40°, 110 piercing, `vulnerable` +10 % for 6 s), with the catalog variants `shield_bash_2` and
+  (`sword_rending_thrust`: 3 m, 40°, 90 piercing, `vulnerable` +3 % for 5 s), with the catalog variants `shield_bash_2` and
   `sword_rending_thrust_2` (cooldown 12 → 10 s, `upgrade_of`): the weapon's pool has 7 entries and the default bar is still the base
   triple. A variant differs from its base in a predicted field and in no server field; there are at most two per weapon.
 - The nodes the closed set did not cover: Hardness is an M (it improves two abilities), Haemorrhage adds 2 s to the bleed it applies
-  (a flat addition of the closed set), Ruthless gives +2 % per stack of bleed on the target, Firm Footing halves the knockback
+  (a flat addition of the closed set), Ruthless gives +0.5 % per stack of bleed on the target, Firm Footing halves the knockback
   received while blocking and Reprisal returns 30 blunt damage to whoever hits the block.
 - Server: `SET_TALENTS` (op 3) anywhere out of combat, alive, with no action in progress and carrying a weapon of the family: the mask must
   be a valid set for the level and the mastery level of the family and only add nodes to the ones the family had; `RESET_TALENTS` (op 4)
@@ -584,21 +584,20 @@ checks the measurement and not the figures while the rebalance (or a new budget)
 - Platform: migration `0015_talents` (`character_talents`, and `ref_kind` 7, 8 and 9 in `ledger_entries`) and the INV-16 part of S10 (§13.4);
   `RESPEC` is admitted in PLAYER operations (S2).
 - Protocol 12: `BUILD_REQUEST` ops 3 (12 B) and 4 (8 B) and a `BUILD_STATE` of 37 B with the two masks.
-- What is missing: the measure of each tree's 8 % budget is in since 24 December (PRG-51, §7.2: both trees are above it) and the
-  veteran against the newcomer of PRG-31 is not. The window K (UI-30) has the tree and, since
+- What is missing: the veteran against the newcomer of PRG-31 (the measure of each tree's 8 % budget is in since 24 December, PRG-51,
+  §7.2). The window K (UI-30) has the tree and, since
   21 December, the bar and the pool of each weapon's abilities (the three carried, the ones an A node opens and the variants of the V
   nodes, with the tooltip that says why one is not available); the ultimate's F slot is a line of text until the specialization (PRG-49)
   and dragging to the action bar is not there.
 
 **As implemented (21 December 2026, N7: the bow's tree and its two abilities, the other half of CMB-52):**
 
-- Data: the `poisoned` status (`data/combat/shared/status/poisoned.tres`: damage over time, 20 per second for 5 s, up to 2 stacks,
-  piercing), Piercing Arrow (`bow_piercing_shot`: 0.5 / 1 tick / 0.3, 16 s, 70 m/s, 140 piercing) and Poison Arrow (`bow_poison_arrow`:
-  0.35 / 1 tick / 0.3, 16 s, 55 m/s, 50 piercing and `poisoned`; with the 14 s of the table the bow's strongest triple added 25.7 % of
-  the light, over the 25 % of V5) in the bow's pool, which has 5 entries with the base triple as the
+- Data: the `poisoned` status (`data/combat/shared/status/poisoned.tres`: damage over time, 12 per second for 5 s, up to 2 stacks,
+  piercing), Piercing Arrow (`bow_piercing_shot`: 0.5 / 1 tick / 0.3, 16 s, 70 m/s, 110 piercing) and Poison Arrow (`bow_poison_arrow`:
+  0.35 / 1 tick / 0.3, 16 s, 55 m/s, 35 piercing and `poisoned`) in the bow's pool, which has 5 entries with the base triple as the
   default bar. The bow has no catalog variant: its upgrades are M nodes (server fields).
 - The tree in `data/progression/talents/bow.tres`: 30 nodes, Marksman (precision and distance) and Tracker (mobility and poison); the A
-  nodes of row 2 open the 4th and the 5th ability, the capstones are Killing Shot and Plague, and the three nodes the closed set could
+  nodes of row 2 open the 4th and the 5th ability, the capstones are Killing Shot and Plague, and the two nodes the closed set could
   not express as designed are the ones described above.
 - The closed set grows with five passives: Flanking, Tainted Tip, Venom Rush, Harrying and Plague (47 in all).
 - Server: the pulses of a damage-over-time effect deal the fraction that the application's magnitude adds (`StatusSystem`), which is
@@ -606,8 +605,8 @@ checks the measurement and not the figures while the rebalance (or a new budget)
 - Client: the texts of the two abilities and of the `poisoned` status, in English and Spanish; with two trees, the window K shows one at a
   time, with a tab per weapon, and opens on the weapon in hand.
 - Platform: `weapon_families` and `talent_trees` of the exported rules carry the bow's pool and its tree.
-- What is missing: the rebalance that brings the trees within 8 % of efficacy (the measure of PRG-51 is in and says that they are
-  not: §7.2), Piercing Arrow's pass-through (CMB-50) and the balance pass of the two abilities (`tools/combat_balance.gd`).
+- What is missing: Piercing Arrow's pass-through (CMB-50) and the balance pass of the two abilities (`tools/combat_balance.gd`); the trees
+  are within 8 % of efficacy since the rebalance of PRG-51 (§7.2).
 
 ### 7.3 Passives: a closed set (`PassiveDefinition`)
 

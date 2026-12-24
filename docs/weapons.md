@@ -379,7 +379,7 @@ Front-line tank: full block, stuns, protects those behind from arrows. Its attac
 | `shield_rush` Shield Rush | Base | 0.15 / 0.4 / 0.35 | 16 s | 6 m dash, sector 1.8 m, 140°: 50 blunt, stagger 0.4 s, knockback 6 m/s, hyper armor while active |
 | `shield_wall` Shield Wall | Base | 0.2 / channel ≤ 6 s / 0 | 18 s | 180° block (stamina 0.6), 2.6 × 2.0 × 0.3 m box that stops enemy arrows; movement ×0.3 |
 | `sword_challenge` Challenge | Bulwark | 0.25 / 0.1 / 0.35 | 20 s | 360°, 8 m: NPCs touched fix you as their target for 4 s (`taunt_s`); you get `fortified` 15 % for 4 s |
-| `sword_rending_thrust` Rending Thrust | Steel | 0.25 / 0.1 / 0.4 | 12 s | 3.0 m, 40°: 110 piercing and `vulnerable` +10 % for 6 s |
+| `sword_rending_thrust` Rending Thrust | Steel | 0.25 / 0.1 / 0.4 | 12 s | 3.0 m, 40°: 90 piercing and `vulnerable` +3 % for 5 s |
 
 **Variants (2, both change the cooldown, a predicted field)**: `shield_bash_2` (Bulwark, row 4): cooldown 12 → 10 s;
 `sword_rending_thrust_2` (Steel, row 4): cooldown 12 → 10 s. The stun lengthening of the Bulwark branch (0.8 → 1.0 s) and
@@ -399,8 +399,8 @@ Sustained physical ranged and mobility. Attacks as in abilities.md §2.3: the qu
 | `bow_volley` Volley | Base | 0.3 / 1 tick / 0.4 | 10 s | 3 arrows at ±7°, 45 m/s, 55 piercing each |
 | `bow_slowing_shot` Slowing Arrow | Base | 0.35 / 1 tick / 0.3 | 12 s | 55 m/s, 60 piercing, `slowed` ×0.6 for 3 s |
 | `bow_evasive_shot` Evasive Shot | Base | 0.3 with a 4 m backward dash / 1 tick / 0.25 | 14 s | Fires on commitment, 50 m/s, 60 piercing |
-| `bow_piercing_shot` Piercing Arrow | Marksman | 0.5 / 1 tick / 0.3 | 16 s | 70 m/s, 140 piercing; going through up to 3 enemies (`pierce_count`) waits for CMB-50 |
-| `bow_poison_arrow` Poison Arrow | Tracker | 0.35 / 1 tick / 0.3 | 16 s | 55 m/s, 50 piercing and `poisoned` (20 per second for 5 s) |
+| `bow_piercing_shot` Piercing Arrow | Marksman | 0.5 / 1 tick / 0.3 | 16 s | 70 m/s, 110 piercing; going through up to 3 enemies (`pierce_count`) waits for CMB-50 |
+| `bow_poison_arrow` Poison Arrow | Tracker | 0.35 / 1 tick / 0.3 | 16 s | 55 m/s, 35 piercing and `poisoned` (12 per second for 5 s) |
 
 **Variants: none.** The tree's upgrades (wounding poison, longer slow) are server fields. Reserve: `bow_arrow_rain`
 (it would repeat the Hunter's ultimate), `bow_trackers_stride`.

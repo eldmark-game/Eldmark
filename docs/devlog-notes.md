@@ -141,9 +141,9 @@ Commit `3010a359`.
   that ask for it do not count: the figure is a lower bound of the optimum that PRG-31's veteran will measure, and it
   is the same on every run. `tools/combat_balance.gd --trees=all` reports it and `tests/test_tree_efficacy.gd`
   checks the measurement. The finding is that both trees are far above the budget: the bow gives E = 1.32–1.44 and
-  the sword and shield E = 1.39–1.67 (the bleed that Final Slash applies alone is +22 % of offense), so the test does
-  not assert the limit while the rebalance is not decided. The measure also found that the poison of Tainted Tip went
-  to the shooter instead of the target: fixed, with a test.
+  the sword and shield E = 1.39–1.67 (the bleed that Final Slash applies alone is +22 % of offense), so that increment's
+  test did not assert the limit (the rebalance came right after, in the next entry). The measure also found that the
+  poison of Tainted Tip went to the shooter instead of the target: fixed, with a test.
 - **ES.** Los árboles de talentos ya tienen medido con el servidor su presupuesto del 8 %. `TreeEfficacy` mide la
   eficacia E de cuatro builds canónicos de 20 puntos por árbol frente a no tener ninguno, como el producto de dos
   razones del daño de una ventana fija: la ofensiva (un cuerpo que juega una rotación fija con el kit, sin azar,
@@ -153,9 +153,46 @@ Commit `3010a359`.
   es la misma en cada ejecución. `tools/combat_balance.gd --trees=all` lo informa y `tests/test_tree_efficacy.gd`
   comprueba la medida. El hallazgo es que los dos árboles están muy por encima del presupuesto: el arco da E = 1,32–1,44
   y el escudo E = 1,39–1,67 (el sangrado que aplica el nodo `ss_s0_final_slash` aporta él solo +22 % de ofensiva), así
-  que el test no afirma el límite mientras no se decida el rebalanceo. La medida también encontró que el veneno del
-  nodo `bw_t1_tainted_tip` se lo aplicaba el arquero en vez de a su objetivo: corregido, con test.
+  que el test de aquel incremento no afirmó el límite (el rebalanceo llegó justo después, en la entrada siguiente). La
+  medida también encontró que el veneno del nodo `bw_t1_tainted_tip` se lo aplicaba el arquero en vez de a su objetivo:
+  corregido, con test.
 - **Tests.** `test_tree_efficacy` (3 tests: every tree measured with valid builds, the same figure on every run, a
   build over the budget detected) and `test_passive_system` (Tainted Tip poisons the target of a quick shot). Full
   suite: 3,613 tests in 270 files, green (1,034 + 971 + 884 + 724).
 - **Captures.** None (a tool, a test and a datum).
+
+## 2026-12-24 · PRG-51 · the rebalance of the two trees to the 8 % budget
+
+Commit `6831b93e`.
+
+- **EN.** The two talent trees are now within their 8 % budget. The measure of the morning found them far above it (the bow
+  E = 1.32–1.44, the sword and shield E = 1.39–1.67), and the decision was to rebalance the nodes rather than raise the budget,
+  because that 8 % is what closes the normalization of Eldrun (§10.2). With 20 points and 8 %, a node of damage is worth around
+  half a point, so the tables of §7.2 changed: Sharp Edge +3 % → +0.5 %, Drawn Shot +10 % → +1.2 %, Killing Shot +18 % → +2.5 %,
+  Bastion +6 % → +1.5 %, Unbreakable 25 % for 4 s → 8 % for 3 s, and so on with every node that adds damage or mitigation; the
+  ones that only change a utility (blocking cost, control resistance, the wall, taunts) keep their figures. The two abilities the
+  trees open were cut too (Rending Thrust 110 → 90 and its `vulnerable` +10 % → +3 %, Piercing Arrow 140 → 110, Poison Arrow
+  50 → 35), `bleed` went from 15 to 1 per stack and second (up to 2 stacks) and `poisoned` from 20 to 12 per second. The measure
+  itself was sharpened on the way: the rival now always looks at its attacker (so that a blow from behind is not a matter of where
+  the two happen to stand), the offense is the time to deal 6,000 damage (a fight of about 45 s, interpolated between two blows,
+  instead of a 20 s window whose edge changed the count of shots), and the figure of the bow is its best rotation with the tree
+  against its best without it. The result: the bow gives E = 1.05–1.07 and the sword and shield E = 1.01–1.07, and
+  `tests/test_tree_efficacy.gd` asserts the limit.
+- **ES.** Los dos árboles de talentos ya están dentro de su presupuesto del 8 %. La medida de la mañana los encontró muy por encima
+  (el arco E = 1,32–1,44, el escudo E = 1,39–1,67), y la decisión fue rebalancear los nodos en vez de subir el presupuesto, porque
+  ese 8 % es lo que cierra la normalización de Eldrun (§10.2). Con 20 puntos y un 8 %, un nodo de daño vale alrededor de medio punto,
+  así que las tablas de §7.2 cambiaron: Filo agudo +3 % → +0,5 %, Disparo tensado +10 % → +1,2 %, Disparo letal +18 % → +2,5 %,
+  Bastión +6 % → +1,5 %, Irrompible 25 % durante 4 s → 8 % durante 3 s, y así con cada nodo que suma daño o mitigación; los que
+  solo cambian una utilidad (coste de bloqueo, resistencia a controles, el muro, las provocaciones) conservan sus cifras. También se
+  recortaron las dos habilidades que abren los árboles (Estocada desgarradora 110 → 90 y su «vulnerable» +10 % → +3 %, Flecha
+  perforante 140 → 110, Flecha envenenada 50 → 35), el sangrado pasó de 15 a 1 por acumulación y segundo (hasta 2 acumulaciones) y
+  el veneno de 20 a 12 por segundo. La medida se afinó por el camino: el rival mira siempre a quien le ataca (para que un golpe por
+  la espalda no dependa de dónde están los dos), la ofensiva es el tiempo en infligir 6.000 de daño (una pelea de unos 45 s,
+  interpolada entre dos golpes, en vez de una ventana de 20 s cuyo borde cambiaba el número de disparos), y la cifra del arco es su
+  mejor rotación con el árbol contra su mejor rotación sin él. El resultado: el arco da E = 1,05–1,07 y el escudo E = 1,01–1,07, y
+  `tests/test_tree_efficacy.gd` afirma el límite.
+- **Tests.** `test_tree_efficacy` (3 tests: every tree within its budget, the same figure on every run, a build over the budget
+  detected) and the figures of the statuses, abilities and modifiers in `test_status_effects`, `test_combat_catalog`,
+  `test_ability_variants` and `test_modifier_system`. Full suite: 3,613 tests in 270 files, green
+  (1,034 + 971 + 884 + 724).
+- **Captures.** None (data, a tool and tests).
