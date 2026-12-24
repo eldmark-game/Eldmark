@@ -9,5 +9,5 @@ family = &"sword_shield"
 statistic = 0
 condition = 1
 stack_status = &"bleed"
-stack_value = 0.02
-stack_cap = 3
+stack_value = 0.005
+stack_cap = 2

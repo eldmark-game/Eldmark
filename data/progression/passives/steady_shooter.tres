@@ -7,5 +7,5 @@ script = ExtResource("1_passive")
 id = &"steady_shooter"
 family = &"bow"
 statistic = 0
-value = 0.06
+value = 0.005
 condition = 10

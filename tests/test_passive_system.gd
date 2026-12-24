@@ -480,12 +480,12 @@ func test_statistics_of_the_same_kind_add_and_the_conditions_gate_them() -> void
 	_give(owner, [&"sharp_edge", &"finisher", &"attr_str_75", &"attr_str_25"])
 	var context: PassiveContext = system.context_of(owner, target, S)
 	context.source = Source.LIGHT
-	assert_near(system.stat(owner, Statistic.DAMAGE, context), 0.03, 0.0001, "Sharp Edge: light attacks only")
+	assert_near(system.stat(owner, Statistic.DAMAGE, context), 0.005, 0.0001, "Sharp Edge: light attacks only")
 	context.source = Source.HEAVY
 	assert_near(system.stat(owner, Statistic.DAMAGE, context), 0.04, 0.0001, "STR 75: heavy attacks only")
 	context.source = Source.LIGHT
 	context.target_health = 0.2
-	assert_near(system.stat(owner, Statistic.DAMAGE, context), 0.11, 0.0001,
+	assert_near(system.stat(owner, Statistic.DAMAGE, context), 0.02, 0.0001,
 			"Sharp Edge and Finisher add (the target is under 30 %)")
 	assert_near(system.stat(owner, Statistic.STRUCTURE_DAMAGE, context), 0.05, 0.0001,
 			"another statistic is counted apart")
@@ -739,14 +739,14 @@ func test_a_passive_can_count_the_stacks_of_a_status_on_the_target() -> void:
 	assert_near(system.stat(owner, Statistic.DAMAGE, system.context_of(owner, target, S)), 0.0, 0.0001,
 			"no bleed on the target, nothing")
 	_director.status.apply(target, bleed, 1, S)
-	assert_near(system.stat(owner, Statistic.DAMAGE, system.context_of(owner, target, S)), 0.02, 0.0001,
-			"one stack: 2 %")
+	assert_near(system.stat(owner, Statistic.DAMAGE, system.context_of(owner, target, S)), 0.005, 0.0001,
+			"one stack: 0.5 %")
 	_director.status.apply(target, bleed, 1, S, 0, 2)
-	assert_near(system.stat(owner, Statistic.DAMAGE, system.context_of(owner, target, S)), 0.06, 0.0001,
-			"three stacks: 6 %")
+	assert_near(system.stat(owner, Statistic.DAMAGE, system.context_of(owner, target, S)), 0.01, 0.0001,
+			"two stacks: 1 % (the bleed takes no more)")
 	_director.status.apply(target, bleed, 1, S, 0, 2)
-	assert_near(system.stat(owner, Statistic.DAMAGE, system.context_of(owner, target, S)), 0.06, 0.0001,
-			"more stacks do not go past 6 %")
+	assert_near(system.stat(owner, Statistic.DAMAGE, system.context_of(owner, target, S)), 0.01, 0.0001,
+			"more stacks do not go past 1 %")
 	assert_near(system.stat(owner, Statistic.DAMAGE, system.context_of(owner, null, S)), 0.0, 0.0001,
 			"and without a target there are no stacks")
 
@@ -813,24 +813,28 @@ func test_the_statistics_change_a_real_hit() -> void:
 	CombatFixture.start_light_active(attacker, S)
 	_tick()
 	assert_eq(victim.health, 1000 - 90, "the light attack takes off 90")
-	_give(attacker, [&"sharp_edge"])
+	# Passives of the test with figures large enough to be seen in a hit of 90 (the tree's own are now small).
+	_give_made(attacker, [_definition({"statistic": Statistic.DAMAGE, "value": 0.1, "source": Source.LIGHT,
+			"condition": Condition.WEAPON_ACTIVE, "family": &"sword_shield"})])
 	victim.heal_full()
 	CombatFixture.start_light_active(attacker, S + 100)
 	_tick(S + 100)
-	assert_eq(victim.health, 1000 - roundi(90.0 * 1.03), "Sharp Edge: 3 % more")
-	_give(victim, [&"bastion"])
+	assert_eq(victim.health, 1000 - 99, "+10 % of light attacks: 99")
+	_give_made(victim, [_definition({"statistic": Statistic.MITIGATION, "value": 0.06,
+			"condition": Condition.SELF_HEALTH_ABOVE, "threshold": 0.5, "family": &"sword_shield"})])
 	victim.heal_full()
 	CombatFixture.start_light_active(attacker, S + 200)
 	_tick(S + 200)
-	assert_eq(victim.health, 1000 - roundi(90.0 * 1.03 * 0.94), "and Bastion takes 6 % off (above 50 % health)")
+	assert_eq(victim.health, 1000 - roundi(99.0 * 0.94), "and 6 % less damage taken (above 50 % health)")
 	# The mitigation needs the condition: under half health it does not apply.
 	victim.health = 400
 	CombatFixture.start_light_active(attacker, S + 300)
 	_tick(S + 300)
-	assert_eq(victim.health, 400 - roundi(90.0 * 1.03), "under 50 % health Bastion does not apply")
+	assert_eq(victim.health, 400 - 99, "under 50 % health it does not apply")
 	# Armor penetration: the victim's armor is 500 above the reference and the attacker ignores 10 % of it.
 	var rules: CombatRules = CombatCatalog.rules()
 	_give(victim, [])
+	_give(attacker, [])
 	victim.armor_physical = rules.armor_ref_for(DamageFormula.DamageType.SLASH) + 500
 	victim.heal_full()
 	CombatFixture.start_light_active(attacker, S + 400)
@@ -858,7 +862,7 @@ func test_backstab_and_block_stamina_follow_the_passives() -> void:
 	victim.heal_full()
 	CombatFixture.start_light_active(attacker, S + 100)
 	_tick(S + 100)
-	assert_eq(victim.health, 1000 - roundi(90.0 * 1.5 * 1.0667), "From Behind: the backstab multiplier is 6.67 % higher")
+	assert_eq(victim.health, 1000 - roundi(90.0 * 1.5 * 1.012), "From Behind: the backstab multiplier is 1.2 % higher")
 	# Blocking: Solid Guard makes the block 10 % cheaper.
 	var blocker: Combatant = _body(3, VARDHEIM, Vector3(50.0, 0.0, 0.0), 0.0)
 	var shield: Combatant = _body(4, SOLMARCH, Vector3(50.0, 0.0, -1.5), PI)
@@ -905,7 +909,7 @@ func test_a_parry_fires_its_trigger_once_per_internal_cooldown() -> void:
 	_tick()
 	assert_true(_has(victim, &"damage_up"), "a parry fires Repression")
 	var effect: StatusSystem.ActiveEffect = _effect_of(victim, &"damage_up")
-	assert_near(effect.magnitude, 0.15, 0.0001, "+15 % damage")
+	assert_near(effect.magnitude, 0.06, 0.0001, "+6 % damage")
 	assert_eq(effect.until_tick, S + 120, "for 2 s")
 	CombatFixture.start_light_active(attacker, S + 100)
 	CombatFixture.start_block(victim, S + 98, true)
@@ -941,7 +945,7 @@ func test_starting_a_dodge_fires_the_trigger() -> void:
 	CombatFixture.start_dodge(duel[1], S)
 	_tick()
 	assert_true(_has(duel[1], &"damage_up"), "starting a dodge fires Momentum")
-	assert_near(_effect_of(duel[1], &"damage_up").magnitude, 0.06, 0.0001, "+6 % damage")
+	assert_near(_effect_of(duel[1], &"damage_up").magnitude, 0.03, 0.0001, "+3 % damage")
 	_tick(S + 1)
 	assert_eq(_triggers(), 1, "only the tick on which the dodge starts counts")
 	CombatFixture.start_dodge(duel[1], S + 60)
@@ -962,7 +966,7 @@ func test_killing_fires_the_trigger_of_the_attacker() -> void:
 	_tick()
 	assert_true(duel[1].is_dead(), "the victim dies")
 	assert_true(_has(duel[0], &"damage_up"), "and killing it fires Thirst for Steel")
-	assert_near(_effect_of(duel[0], &"damage_up").magnitude, 0.12, 0.0001, "+12 % damage")
+	assert_near(_effect_of(duel[0], &"damage_up").magnitude, 0.06, 0.0001, "+6 % damage")
 	assert_eq(_effect_of(duel[0], &"damage_up").until_tick, S + 360, "for 6 s")
 
 

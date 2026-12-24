@@ -11,6 +11,6 @@ condition = 1
 event = 3
 icd_s = 20.0
 effect = &"damage_up"
-effect_magnitude = 0.12
+effect_magnitude = 0.06
 effect_duration_s = 6.0
 capstone = true

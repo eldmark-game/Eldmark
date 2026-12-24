@@ -11,6 +11,6 @@ stacking = 1
 max_stacks = 2
 move_speed_scale = 1.0
 pulse_every_s = 1.0
-pulse_amount = 20
+pulse_amount = 12
 damage_type = 1
 magnitude = 0.0

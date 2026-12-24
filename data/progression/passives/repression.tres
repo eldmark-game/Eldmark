@@ -11,5 +11,5 @@ condition = 1
 event = 0
 icd_s = 6.0
 effect = &"damage_up"
-effect_magnitude = 0.15
+effect_magnitude = 0.06
 effect_duration_s = 2.0

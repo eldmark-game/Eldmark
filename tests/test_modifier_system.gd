@@ -240,12 +240,12 @@ func test_the_director_forgets_modifiers_when_a_body_leaves_or_the_zone_clears()
 # --- Hits -------------------------------------------------------------------------------------
 
 func test_talent_modifiers_add_and_multiply_the_damage_of_an_ability() -> void:
-	# The real tree: Hardness (×1.08 to Shield Bash) and the Steel node (+20 damage) improve the same ability.
+	# The real tree: Hardness (×1.02 to Shield Bash) and the Steel node (+3 damage) improve the same ability.
 	var duel: Array[Combatant] = _duel()
 	_director.modifiers.set_sets(duel[0], [_tree_set([&"ss_b1_hardness", &"ss_s1_bash_damage"])])
 	var bash: AbilityTicks = _start_ability(duel[0], &"shield_bash", S - _ability_ticks(&"shield_bash").cast_ticks)
 	_tick()
-	assert_eq(duel[1].health, 1000 - 86, "(60 + 20) × 1.08 = 86.4, rounded to 86")
+	assert_eq(duel[1].health, 1000 - 64, "(60 + 3) × 1.02 = 64.26, rounded to 64")
 	# Two modifiers on the same ability: the adds sum and the scales multiply.
 	var attacker: Combatant = _body(3, VARDHEIM, Vector3(20.0, 0.0, 0.0), 0.0)
 	var victim: Combatant = _body(4, SOLMARCH, Vector3(20.0, 0.0, -1.5), PI)
@@ -269,7 +269,7 @@ func test_talent_modifiers_extend_the_stun_and_the_push_of_the_abilities() -> vo
 	assert_eq(_combat_of(victim).action, CombatState.Action.STUN, "Shield Bash stuns")
 	assert_eq(_combat_of(victim).cc_until_tick, S + 60, "0.8 s + 0.2 s")
 	assert_eq(victim.health, 1000 - 60, "and its damage is unchanged")
-	# Shield Rush: its node adds 2 m/s to the push and nothing else.
+	# Shield Rush: its node adds 0.5 m/s to the push and nothing else.
 	var rusher: Combatant = _body(3, VARDHEIM, Vector3(20.0, 0.0, 0.0), 0.0)
 	var target: Combatant = _body(4, SOLMARCH, Vector3(20.0, 0.0, -1.5), PI)
 	var rush: AbilityTicks = _ability_ticks(&"shield_rush")
@@ -278,7 +278,7 @@ func test_talent_modifiers_extend_the_stun_and_the_push_of_the_abilities() -> vo
 	_tick(S + 100)
 	assert_eq(_combat_of(target).action, CombatState.Action.STAGGER, "Shield Rush staggers")
 	assert_eq(_combat_of(target).cc_until_tick, S + 100 + 24, "0.4 s")
-	assert_vec_near(_combat_of(target).knockback, Vector2(0.0, -8.0), 0.01, "6 m/s + 2 m/s away from the rusher")
+	assert_vec_near(_combat_of(target).knockback, Vector2(0.0, -6.5), 0.01, "6 m/s + 0.5 m/s away from the rusher")
 	assert_eq(target.health, 1000 - 50, "and its damage is unchanged")
 
 
@@ -347,7 +347,7 @@ func test_modifier_status_adds_apply_to_the_hit_s_own_statuses() -> void:
 	var attacker: Combatant = duel[0]
 	var victim: Combatant = duel[1]
 	var thrust: AbilityTicks = _ability_ticks(&"sword_rending_thrust")
-	# Rending Thrust applies vulnerable (0.10 for 6 s): the real node adds 5 % and another modifier adds 2 s.
+	# Rending Thrust applies vulnerable (0.03 for 5 s): the real node adds 1 % and another modifier adds 2 s.
 	_director.modifiers.set_sets(attacker, [
 		_tree_set([&"ss_s2_thrust_vulnerable"]),
 		_custom_set([_modifier_ability(&"sword_rending_thrust", {"status_duration_add_s": 2.0})]),
@@ -356,13 +356,13 @@ func test_modifier_status_adds_apply_to_the_hit_s_own_statuses() -> void:
 	_tick()
 	var effect: StatusSystem.ActiveEffect = _effect_of(victim, &"vulnerable")
 	if assert_not_null(effect, "the thrust applies vulnerable"):
-		assert_near(effect.magnitude, 0.15, 0.0001, "0.10 + 0.05")
-		assert_eq(effect.until_tick, S + 480, "6 s + 2 s")
-	assert_eq(victim.health, 1000 - 110, "its damage is unchanged")
+		assert_near(effect.magnitude, 0.04, 0.0001, "0.03 + 0.01")
+		assert_eq(effect.until_tick, S + 420, "5 s + 2 s")
+	assert_eq(victim.health, 1000 - 90, "its damage is unchanged")
 
 
 ## The bow's nodes on its branch abilities (N7): with the two M nodes of the Tracker branch the poison of the real
-## Poison Arrow lasts 2 s longer and its pulses deal 25 % more, and the node of Volley makes its arrows poison for 2 s.
+## Poison Arrow lasts 1 s longer and its pulses deal 25 % more, and the node of Volley makes its arrows poison for 1 s.
 func test_the_bow_nodes_lengthen_and_strengthen_the_poison_of_its_arrows() -> void:
 	var duel: Array[Combatant] = _duel()
 	var archer: Combatant = duel[0]
@@ -374,14 +374,14 @@ func test_the_bow_nodes_lengthen_and_strengthen_the_poison_of_its_arrows() -> vo
 		_tick(tick)
 	var effect: StatusSystem.ActiveEffect = _effect_of(victim, &"poisoned")
 	if assert_not_null(effect, "Poison Arrow poisons its target"):
-		assert_eq(effect.until_tick - effect.anchor_tick, 420, "5 s + 2 s")
+		assert_eq(effect.until_tick - effect.anchor_tick, 360, "5 s + 1 s")
 		assert_near(effect.magnitude, 0.25, 0.0001, "its pulses deal 25 % more")
-		assert_eq(victim.health, 1000 - 50, "the arrow's damage is unchanged")
+		assert_eq(victim.health, 1000 - 35, "the arrow's damage is unchanged")
 		var health_before: int = victim.health
 		_tick(effect.anchor_tick + 60)
-		assert_eq(victim.health, health_before - 25, "the first pulse deals 20 + 25 % = 25")
+		assert_eq(victim.health, health_before - 15, "the first pulse deals 12 + 25 % = 15")
 	# Volley: aimed at the center of a target 10 m away, only the middle arrow of the fan hits, and it poisons for
-	# the node's 2 s.
+	# the node's 1 s.
 	var fan_archer: Combatant = _body(3, VARDHEIM, Vector3(20.0, 0.0, 0.0), 0.0)
 	var target: Combatant = _body(4, SOLMARCH, Vector3(20.0, 0.0, -10.0), PI)
 	_director.modifiers.set_sets(fan_archer, [_bow_set([&"bw_t3_volley_poison"])])
@@ -392,7 +392,7 @@ func test_the_bow_nodes_lengthen_and_strengthen_the_poison_of_its_arrows() -> vo
 		_tick(tick)
 	var poisoned: StatusSystem.ActiveEffect = _effect_of(target, &"poisoned")
 	if assert_not_null(poisoned, "the arrow of Volley poisons its target"):
-		assert_eq(poisoned.until_tick - poisoned.anchor_tick, 120, "for 2 s")
+		assert_eq(poisoned.until_tick - poisoned.anchor_tick, 60, "for 1 s")
 		assert_eq(poisoned.stacks, 1, "one stack")
 	assert_eq(target.health, 1000 - 55, "and its damage is unchanged")
 

@@ -415,9 +415,9 @@ func test_vulnerable_makes_the_damage_over_time_hurt_more() -> void:
 	var author: Combatant = _body(1, VARDHEIM, Vector3.ZERO)
 	var victim: Combatant = _body(2, SOLMARCH, Vector3(0.0, 0.0, -1.5), PI)
 	_director.status.apply(victim, _status_id(&"vulnerable"), author.get_id(), S)
-	_director.status.apply(victim, _status_id(&"bleed"), author.get_id(), S)
+	_director.status.apply(victim, _status_id(&"poisoned"), author.get_id(), S)
 	_run(S + 1, S + 60)
-	assert_eq(victim.health, 1000 - 17, "a 15 pulse takes +10 % (16.5, rounded to 17)")
+	assert_eq(victim.health, 1000 - 13, "a 12 pulse takes +10 % (13.2, rounded to 13)")
 
 
 # --- Cleansing ---------------------------------------------------------------------------------

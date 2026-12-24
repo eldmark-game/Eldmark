@@ -8,8 +8,8 @@
 [sub_resource type="Resource" script_class="StatusApplication" id="StatusApplication_vulnerable"]
 script = ExtResource("3_application")
 status = ExtResource("4_vulnerable")
-magnitude = 0.1
-duration_s = 6.0
+magnitude = 0.03
+duration_s = 5.0
 stacks = 1
 
 [resource]
@@ -38,7 +38,7 @@ projectile_count = 1
 projectile_spread_deg = 0.0
 projectile_speed_mps = 45.0
 shape = ExtResource("2_shape")
-base_damage = 110
+base_damage = 90
 damage_type = 1
 stagger_s = 0.0
 stun_s = 0.0

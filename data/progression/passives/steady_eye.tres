@@ -7,6 +7,6 @@ script = ExtResource("1_passive")
 id = &"steady_eye"
 family = &"bow"
 statistic = 0
-value = 0.04
+value = 0.015
 condition = 8
 threshold = 25.0

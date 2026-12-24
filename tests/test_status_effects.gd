@@ -135,7 +135,7 @@ func test_a_bleed_does_exactly_six_pulses_at_the_anchor_plus_sixty_k() -> void:
 	var victim: Combatant = _body(2, SOLMARCH, Vector3(0.0, 0.0, -1.5), PI)
 	var bleed: int = _status_id(&"bleed")
 	var data: StatusTicks = CombatCatalog.status(bleed)
-	assert_eq([data.duration_ticks, data.pulse_ticks, data.pulse_amount], [360, 60, 15], "6 s bleed")
+	assert_eq([data.duration_ticks, data.pulse_ticks, data.pulse_amount], [360, 60, 1], "6 s bleed")
 	assert_true(_director.status.apply(victim, bleed, author.get_id(), S), "it is applied")
 	var applied: Array[NetMessages.EntityEvent] = _events_of(STATUS, 2)
 	if assert_eq(applied.size(), 1, "STATUS 1 on applying it"):
@@ -152,13 +152,13 @@ func test_a_bleed_does_exactly_six_pulses_at_the_anchor_plus_sixty_k() -> void:
 			"exactly 6 pulses, at anchor + 60k")
 	var source: int = CombatSource.make(CombatSource.Kind.STATUS, bleed)
 	for pulse: NetMessages.EntityEvent in pulses:
-		assert_eq(pulse.amount, 15, "15 per pulse")
+		assert_eq(pulse.amount, 1, "1 per pulse")
 		assert_eq(pulse.attacker, 1, "the effect's author is the attacker")
 		assert_eq(pulse.get_source(), source, "with the effect's source")
 		assert_eq(pulse.damage_type, DamageFormula.DamageType.SLASH, "slashing")
 		assert_eq(pulse.hit_flags, 0, "no crit, block or interruption")
-	assert_eq(victim.health, 1000 - 90, "90 health in total")
-	assert_eq(victim.ledger.damage_by(1, S + 400), 90, "the damage ledger credits it to the author")
+	assert_eq(victim.health, 1000 - 6, "6 health in total")
+	assert_eq(victim.ledger.damage_by(1, S + 400), 6, "the damage ledger credits it to the author")
 	assert_true(author.is_in_combat(S + 360) and victim.is_in_combat(S + 360), "the pulses are combat")
 	# The last pulse and the expiry fall on the same tick: the pulse first.
 	var statuses: Array[NetMessages.EntityEvent] = _events_of(STATUS, 2)
@@ -171,22 +171,22 @@ func test_a_bleed_does_exactly_six_pulses_at_the_anchor_plus_sixty_k() -> void:
 	assert_eq(_director.stats[&"pulse_hits"], 6)
 
 
-## The poison (N7): 20 per second for 5 s, up to 2 stacks, and an application that carries a magnitude (the talent
+## The poison (N7): 12 per second for 5 s, up to 2 stacks, and an application that carries a magnitude (the talent
 ## that strengthens the poison of Poison Arrow) makes its pulses deal that fraction on top.
 func test_the_poison_pulses_and_the_fraction_an_application_adds_to_them() -> void:
 	var author: Combatant = _body(1, VARDHEIM, Vector3.ZERO)
 	var victim: Combatant = _body(2, SOLMARCH, Vector3(0.0, 0.0, -1.5), PI)
 	var poisoned: int = _status_id(&"poisoned")
 	var data: StatusTicks = CombatCatalog.status(poisoned)
-	assert_eq([data.duration_ticks, data.pulse_ticks, data.pulse_amount, data.max_stacks], [300, 60, 20, 2], "5 s of poison")
+	assert_eq([data.duration_ticks, data.pulse_ticks, data.pulse_amount, data.max_stacks], [300, 60, 12, 2], "5 s of poison")
 	assert_true(_director.status.apply(victim, poisoned, author.get_id(), S, 0, 1, 0.25), "it is applied with +25 %")
 	_run(S, S + 400)
 	var pulses: Array[NetMessages.EntityEvent] = _events_of(HIT, 2)
 	assert_eq(_ticks_of(pulses), [S + 60, S + 120, S + 180, S + 240, S + 300], "exactly 5 pulses, at anchor + 60k")
 	for pulse: NetMessages.EntityEvent in pulses:
-		assert_eq(pulse.amount, 25, "20 + 25 % = 25 per pulse")
+		assert_eq(pulse.amount, 15, "12 + 25 % = 15 per pulse")
 		assert_eq(pulse.damage_type, DamageFormula.DamageType.PIERCE, "piercing")
-	assert_eq(victim.health, 1000 - 125, "125 health in total")
+	assert_eq(victim.health, 1000 - 75, "75 health in total")
 
 
 func test_a_pulse_goes_to_the_combat_log_with_the_name_of_its_effect() -> void:
@@ -200,7 +200,7 @@ func test_a_pulse_goes_to_the_combat_log_with_the_name_of_its_effect() -> void:
 	_director.combat_log = null
 	var lines: PackedStringArray = FileAccess.get_file_as_string(path).strip_edges().split("\n")
 	if assert_eq(lines.size(), 1, "one line, the pulse's"):
-		assert_eq(lines[0], "%d,1,2,bleed,%d.00,0.00,pulse,15" % [S + 60, S + 60],
+		assert_eq(lines[0], "%d,1,2,bleed,%d.00,0.00,pulse,1" % [S + 60, S + 60],
 				"tick, author, affected one, effect name, pulse result and damage")
 
 
@@ -208,19 +208,19 @@ func test_stacking_refreshing_and_the_strongest() -> void:
 	var author: Combatant = _body(1, VARDHEIM, Vector3.ZERO)
 	var victim: Combatant = _body(2, SOLMARCH, Vector3(0.0, 0.0, -1.5), PI)
 	var status: StatusSystem = _director.status
-	# STACK (bleed, up to 3): each application adds one and extends the end; the anchor does not change.
+	# STACK (bleed, up to 2): each application adds one and extends the end; the anchor does not change.
 	var bleed: int = _status_id(&"bleed")
 	for tick: int in [S, S + 30, S + 45, S + 50]:
 		status.apply(victim, bleed, author.get_id(), tick)
 	var effect: StatusSystem.ActiveEffect = status.find(victim, bleed)
-	assert_eq([effect.stacks, effect.anchor_tick, effect.until_tick], [3, S, S + 50 + 360],
-			"three stacks at most, anchor of the first, end of the last")
+	assert_eq([effect.stacks, effect.anchor_tick, effect.until_tick], [2, S, S + 50 + 360],
+			"two stacks at most, anchor of the first, end of the last")
 	var stacked: Array[NetMessages.EntityEvent] = _events_of(STATUS, 2)
-	assert_eq(stacked.map(func(event: NetMessages.EntityEvent) -> int: return event.stacks), [1, 2, 3, 3])
+	assert_eq(stacked.map(func(event: NetMessages.EntityEvent) -> int: return event.stacks), [1, 2, 2, 2])
 	_run(S + 51, S + 60)
 	var pulses: Array[NetMessages.EntityEvent] = _events_of(HIT, 2)
 	if assert_eq(pulses.size(), 1, "the first pulse, at S + 60"):
-		assert_eq(pulses[0].amount, 45, "15 per stack")
+		assert_eq(pulses[0].amount, 2, "1 per stack")
 	# REFRESH (potion healing): renewing extends the end without moving the anchor: more pulses.
 	var healed: Combatant = _body(3, VARDHEIM, Vector3(10.0, 0.0, 0.0))
 	healed.health = 100
@@ -295,7 +295,7 @@ func test_a_pulse_that_downs_in_the_middle_of_the_list_does_not_change_what_is_w
 	_director.status.apply(first, slowed, author.get_id(), S)
 	_director.status.apply(second, bleed, author.get_id(), S)
 	_run(S + 1, S + 59)
-	first.health = 10
+	first.health = 1
 	_events.clear()
 	_run(S + 60, S + 60)
 	assert_true(first.is_downed(), "the bleed of the other realm's player knocks them down")
@@ -314,7 +314,7 @@ func test_a_pulse_that_downs_in_the_middle_of_the_list_does_not_change_what_is_w
 	assert_eq(_events_of(DEATH, 2).size(), 0, "no DEATH")
 	assert_eq(_events_of(STATUS, 2).size(), 0, "no loose STATUS: DOWNED clears them on the client")
 	assert_eq(_events_of(HIT, 3).size(), 1, "the next one in the list gets its pulse")
-	assert_eq(second.health, 1000 - 15)
+	assert_eq(second.health, 1000 - 1)
 	assert_false(_director.status.apply(first, bleed, author.get_id(), S + 61), "no effects are applied to a knocked-down player")
 	_run(S + 61, S + 130)
 	assert_eq(_events_of(HIT, 2).size(), 1, "nor does it pulse")
@@ -338,7 +338,7 @@ func test_a_lethal_pulse_in_the_middle_of_the_list_does_not_change_what_is_walke
 	_run(S + 1, S + 59)
 	assert_eq(_events_of(HEAL, 2).size(), 1, "the healing pulses at S + 30")
 	assert_eq(first.health, 550)
-	first.health = 10
+	first.health = 1
 	_events.clear()
 	_run(S + 60, S + 60)
 	assert_true(first.is_dead(), "the bleed kills it")
@@ -352,7 +352,7 @@ func test_a_lethal_pulse_in_the_middle_of_the_list_does_not_change_what_is_walke
 	assert_eq(_events_of(STATUS, 2).size(), 0, "no loose STATUS: DEATH clears them on the client")
 	var second_pulses: Array[NetMessages.EntityEvent] = _events_of(HIT, 3)
 	assert_eq(second_pulses.size(), 1, "the next one in the list gets its pulse")
-	assert_eq(second.health, 1000 - 15)
+	assert_eq(second.health, 1000 - 1)
 
 
 # --- Cleanup ----------------------------------------------------------------------------------

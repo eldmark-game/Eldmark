@@ -2,13 +2,14 @@ class_name TreeEfficacy
 extends RefCounted
 ## Measures with the server how much a talent tree raises the efficacy of a character (PRG-51; docs/advancement.md §7.1
 ## and §10.1). E = DPS × effective health, so the figure is the product of two ratios between a body with the tree's
-## 20 points and the same body without them, each one the damage of a fixed window:
-## [br]- [b]offense[/b]: the damage a body that plays a fixed rotation with the kit ([RotationBrain], without
-##   randomness: the same script with and without the tree, so the difference is the tree's alone) deals to a rival
-##   that does not defend in [constant OFFENSE_SECONDS] from its first hit, with the rival's health held at 100 % for
-##   the first [constant OFFENSE_FULL_SHARE] of the window and at [constant OFFENSE_HURT_FRACTION] for the rest (so
-##   that the nodes that ask for a hurt target count). The bow is measured with its two rotations (full drawn shots
-##   and quick shots) and the larger ratio is kept;
+## 20 points and the same body without them: how long it takes to deal a fixed damage (offense) and how much damage
+## it takes in a fixed time (defense):
+## [br]- [b]offense[/b]: the seconds a body that plays a fixed rotation with the kit ([RotationBrain], without
+##   randomness: the same script with and without the tree, so the difference is the tree's alone) takes to deal
+##   [constant OFFENSE_DAMAGE] to a rival that does not defend, with the rival's health held at 100 % for the first
+##   [constant OFFENSE_FULL_SHARE] of that damage and at [constant OFFENSE_HURT_FRACTION] for the rest (so that the
+##   nodes that ask for a hurt target count). The bow is measured with its two rotations (full drawn shots and
+##   quick shots): the figure is the best time with the tree against the best without it;
 ## [br]- [b]defense[/b]: the damage a rival that does not defend takes from an attacker that only attacks in two
 ##   windows of [constant DEFENSE_SECONDS], with its health held at 100 % and then at 20 % (so that what it takes
 ##   depends on its talents alone).
@@ -16,23 +17,27 @@ extends RefCounted
 ## The 20 points are four canonical builds of a tree, by the branch of the capstone: the 11 nodes of rows 0-3 of the
 ## branch, its capstone and the 8 of rows 0-2 of the other (wide); and the 14 of rows 0-4, its capstone and the 5 of
 ## rows 0-1 of the other (deep). The bar is the one a player would carry: the abilities that the A nodes open in
-## place of the base ones they replace and the variant of a V node in place of its base. The rotation does not
-## block, dodge, parry or move, so a node that asks for one does not count: the figure is a lower bound of the
+## place of the base ones they replace and the variant of a V node in place of its base. The rotation casts every
+## ability as soon as it is ready and never blocks, dodges, parries or moves, so a node that asks for one does not
+## count and an ability that deals less than the blows it replaces costs it: the figure is a lower bound of the
 ## optimum that the veteran bot of PRG-31 will measure. Nothing here is random, so the figure is the same on every
 ## run. Tools ([code]tools/combat_balance.gd --trees=all[/code]) and tests.
 
 ## Largest raise of efficacy that a tree may give (docs/advancement.md §7.1).
 const BUDGET: float = 0.08
-## Seconds after which an offense window without a single hit is a failed measurement.
-const TIMEOUT_S: float = 60.0
-## Seconds of the offense window, counted from the first hit.
-const OFFENSE_SECONDS: float = 20.0
-## Share of the offense window during which the rival's health is held at 100 % (the rest, at
+## Damage that the offense measurement asks the body to deal: the time it takes is the figure. It is long enough (a
+## fight of about 45 s) for the opening to matter little.
+const OFFENSE_DAMAGE: float = 6000.0
+## Share of that damage dealt while the rival's health is held at 100 % (the rest, at
 ## [constant OFFENSE_HURT_FRACTION]).
 const OFFENSE_FULL_SHARE: float = 0.7
-## Fraction of the rival's health during the last part of the offense window (under the 30 % and 35 % of the nodes
+## Fraction of the rival's health while the last part of that damage is dealt (under the 30 % and 35 % of the nodes
 ## that ask for a hurt target).
 const OFFENSE_HURT_FRACTION: float = 0.25
+## Ticks before the clock of the offense measurement starts (the bodies settle and the attacker reaches its rival).
+const OFFENSE_WARMUP_TICKS: int = 60
+## Seconds after which an offense measurement that has not dealt the damage is a failed measurement.
+const TIMEOUT_S: float = 120.0
 ## Factor by which the rival's maximum health is multiplied in the measurements: its health is held at a fraction of
 ## it (what the nodes ask for), but no single blow brings it down and cuts the window short.
 const RIVAL_HEALTH_SCALE: int = 100
@@ -84,7 +89,9 @@ class ScriptedAttacker:
 
 
 ## A rival that does not defend but does what anyone does without thinking: it looks at whoever attacks it
-## ([member target]), so that a blow from behind only counts when it would in a duel.
+## ([member target]), so that a blow from behind only counts when it would in a duel. The measurement also turns it
+## toward its attacker on every tick ([method TreeEfficacy._face]), so that what is measured are the nodes and not
+## where the two happen to stand.
 class WatchfulRival:
 	extends BotBrain
 
@@ -219,28 +226,33 @@ func measure(family: StringName, mask: int) -> Dictionary:
 
 ## E of [param set] (a [TalentSet] of any kind, with the bar [param bar]; empty: the weapon's default bar; null: no
 ## talents) on a character of [param family]. The result carries the two ratios ([code]offense[/code] and
-## [code]defense[/code], 1 = the talents change nothing), their product ([code]efficacy[/code]), the damage of each
-## rotation ([code]rotations[/code]), how many of them did not land a single hit ([code]timeouts[/code]) and how
+## [code]defense[/code], 1 = the talents change nothing), their product ([code]efficacy[/code]), the seconds of each
+## rotation ([code]rotations[/code]), how many of them did not deal the damage in time ([code]timeouts[/code]) and how
 ## many hits the defense measurement counted ([code]defense_hits[/code], 0 when the attacker never landed a blow:
 ## the defense ratio is then not a measurement). It runs the measurement: call it with [code]await[/code].
 func measure_set(family: StringName, set: TalentSet, bar: PackedInt32Array) -> Dictionary:
 	var ranged: bool = family == &"bow"
 	var rotations: Array[Dictionary] = []
-	var offense: float = 0.0
+	var best_without: float = 0.0
+	var best_with: float = 0.0
 	var timeouts: int = 0
 	for drawn: bool in ([true, false] if ranged else [true]):
 		var without: float = await _offense(family, null, bar, drawn)
 		var with_tree: float = await _offense(family, set, bar, drawn)
 		var ratio: float = 1.0
 		if without > 0.0 and with_tree > 0.0:
-			ratio = with_tree / without
+			ratio = without / with_tree
 		else:
 			timeouts += 1
 		rotations.append({"label": ("trazado" if drawn else "rápido") if ranged else "ligeros",
 				"without": without, "with": with_tree, "ratio": ratio})
-		offense = maxf(offense, ratio)
-	if offense <= 0.0:
-		offense = 1.0
+		if without > 0.0:
+			best_without = minf(best_without, without) if best_without > 0.0 else without
+		if with_tree > 0.0:
+			best_with = minf(best_with, with_tree) if best_with > 0.0 else with_tree
+	var offense: float = 1.0
+	if best_without > 0.0 and best_with > 0.0:
+		offense = best_without / best_with
 	var def_without: Dictionary = await _defense(family, null, bar)
 	var def_with: Dictionary = await _defense(family, set, bar)
 	var defense: float = 1.0
@@ -277,7 +289,7 @@ static func errors_of(result: Dictionary) -> PackedStringArray:
 	for build: Dictionary in result["builds"]:
 		var label: String = _label(tree, build)
 		if int(build["timeouts"]) > 0:
-			errors.append("árbol %s, %s: la medida de ofensiva no dio ningún golpe en %.0f s" % [
+			errors.append("árbol %s, %s: la medida de ofensiva no llegó al daño en %.0f s" % [
 					result["family"], label, TIMEOUT_S])
 		if int(build["defense_hits"]) == 0:
 			errors.append("árbol %s, %s: la medida de defensa no contó ningún golpe" % [result["family"], label])
@@ -294,7 +306,7 @@ static func report_of(result: Dictionary) -> String:
 	for build: Dictionary in result["builds"]:
 		var turns := PackedStringArray()
 		for rotation: Dictionary in build["rotations"]:
-			turns.append("%s %.0f → %.0f de daño (×%.3f)" % [rotation["label"], rotation["without"],
+			turns.append("%s %.2f → %.2f s (×%.3f)" % [rotation["label"], rotation["without"],
 					rotation["with"], rotation["ratio"]])
 		var damage: Array = build["defense_damage"]
 		lines.append("  %-14s %-16s E %.3f (ofensiva %.3f [%s]; defensa %.3f [%.0f → %.0f de daño, %d golpes]) %s" % [
@@ -338,10 +350,18 @@ func _give(body: int, set: TalentSet, bar: PackedInt32Array) -> void:
 		ActionMachine.set_picks(character.combat, character.combat.weapon_id, bar)
 
 
-# Offense: the damage a body that plays the rotation ([param drawn]: full drawn shots; otherwise quick shots or the
-# light chain) deals to a rival of the same family that does not defend, with [param set] (null: no talents) and the
-# bar [param bar], in [constant OFFENSE_SECONDS] from its first hit; the rival's health is held so that it does not
-# fall. -1 if it does not land a hit in time.
+# Turns [param body] toward [param toward] (yaw 0 faces -Z), as a player who looks at whoever attacks it.
+func _face(body: NetEntity, toward: NetEntity) -> void:
+	var to_attacker: Vector3 = toward.get_position() - body.get_position()
+	to_attacker.y = 0.0
+	if to_attacker.length_squared() > 0.0001:
+		body.get_character().yaw = fposmod(atan2(-to_attacker.x, -to_attacker.z), TAU)
+
+
+# Offense: the seconds a body that plays the rotation ([param drawn]: full drawn shots; otherwise quick shots or the
+# light chain) takes to deal [constant OFFENSE_DAMAGE] to a rival of the same family that does not defend, with
+# [param set] (null: no talents) and the bar [param bar]; the rival's health is held so that it does not fall. -1 if
+# it does not deal it in time.
 func _offense(family: StringName, set: TalentSet, bar: PackedInt32Array, drawn: bool) -> float:
 	await _start_server()
 	var ranged: bool = family == &"bow"
@@ -356,30 +376,32 @@ func _offense(family: StringName, set: TalentSet, bar: PackedInt32Array, drawn: 
 	var rival: Combatant = _server.get_combat().get_combatant(ids[1])
 	rival.max_health *= RIVAL_HEALTH_SCALE
 	rival.health = rival.max_health
-	var window_ticks: int = int(OFFENSE_SECONDS * 60.0)
-	var full_ticks: int = int(OFFENSE_SECONDS * OFFENSE_FULL_SHARE * 60.0)
+	var attacker_entity: NetEntity = _server.get_registry().get_entity(ids[0])
+	var rival_entity: NetEntity = _server.get_registry().get_entity(ids[1])
+	var start: int = _server.get_tick() + OFFENSE_WARMUP_TICKS
+	var limit: int = start + int(TIMEOUT_S * 60.0)
 	var total: float = 0.0
-	var hits: int = 0
-	var first_hit: int = -1
-	var limit: int = _server.get_tick() + int(TIMEOUT_S * 60.0)
+	var last_hit: int = start
+	var crossed: float = -1.0
 	_events.clear()
-	while _server.get_tick() < limit:
+	while _server.get_tick() < limit and crossed < 0.0:
+		_face(rival_entity, attacker_entity)
 		_step(1)
-		var elapsed: int = _server.get_tick() - first_hit if first_hit >= 0 else 0
-		if first_hit >= 0 and elapsed >= window_ticks:
-			break
-		rival.health = roundi(float(rival.max_health) * (1.0 if elapsed < full_ticks else OFFENSE_HURT_FRACTION))
+		rival.health = roundi(float(rival.max_health) \
+				* (1.0 if total < OFFENSE_DAMAGE * OFFENSE_FULL_SHARE else OFFENSE_HURT_FRACTION))
 		for event: NetMessages.EntityEvent in _events:
 			if event.event == NetMessages.EntityEvent.Kind.HIT and event.attacker == ids[0] \
-					and event.net_id == ids[1] and event.amount > 0:
-				if first_hit < 0:
-					first_hit = event.tick
-				else:
-					total += float(event.amount)
-					hits += 1
+					and event.net_id == ids[1] and event.amount > 0 and event.tick >= start:
+				if total + float(event.amount) >= OFFENSE_DAMAGE:
+					# The moment the damage is dealt, between the previous hit and this one.
+					crossed = (float(last_hit - start) + float(event.tick - last_hit) \
+							* (OFFENSE_DAMAGE - total) / float(event.amount)) / 60.0
+					break
+				total += float(event.amount)
+				last_hit = event.tick
 		_events.clear()
 	await _stop_server()
-	return total if hits > 0 else -1.0
+	return crossed
 
 
 # Defense: the damage a rival of [param family] that does not defend takes from an attacker that only attacks, with
@@ -414,11 +436,14 @@ func _defense(family: StringName, set: TalentSet, bar: PackedInt32Array) -> Dict
 	rival.health = rival.max_health
 	var total: float = 0.0
 	var hits: int = 0
+	var attacker_entity: NetEntity = _server.get_registry().get_entity(ids[0])
+	var rival_entity: NetEntity = _server.get_registry().get_entity(ids[1])
 	for fraction: float in [1.0, 0.2]:
 		var start: int = _server.get_tick() + DEFENSE_WARMUP_TICKS
 		var end: int = start + int(DEFENSE_SECONDS * 60.0)
 		_events.clear()
 		while _server.get_tick() < end:
+			_face(rival_entity, attacker_entity)
 			_step(1)
 			rival.health = roundi(float(rival.max_health) * fraction)
 			for event: NetMessages.EntityEvent in _events:

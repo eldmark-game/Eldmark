@@ -54,25 +54,25 @@ passives = Array[ExtResource("4_xmbn2")]([ExtResource("5_wpt4f")])
 [sub_resource type="Resource" id="Resource_dj6xx"]
 script = ExtResource("2_6r3wh")
 ability = ExtResource("6_8sbia")
-knockback_add = 2.0
+knockback_add = 0.5
 
 [sub_resource type="Resource" id="Resource_q0gl5"]
 script = ExtResource("1_r061x")
 id = &"ss_b1_rush_knockback"
 tier = 1
 display_name = "Shield Rush"
-description = "Shield Rush pushes 2 m/s further."
+description = "Shield Rush pushes 0.5 m/s further."
 modifiers = Array[ExtResource("2_6r3wh")]([SubResource("Resource_dj6xx")])
 
 [sub_resource type="Resource" id="Resource_rc388"]
 script = ExtResource("2_6r3wh")
 ability = ExtResource("3_88wn2")
-damage_scale = 1.08
+damage_scale = 1.02
 
 [sub_resource type="Resource" id="Resource_rlb4r"]
 script = ExtResource("2_6r3wh")
 ability = ExtResource("6_8sbia")
-damage_scale = 1.08
+damage_scale = 1.02
 
 [sub_resource type="Resource" id="Resource_1qrft"]
 script = ExtResource("1_r061x")
@@ -80,7 +80,7 @@ id = &"ss_b1_hardness"
 tier = 1
 column = 1
 display_name = "Hardness"
-description = "Shield Bash and Shield Rush deal 8 % more damage."
+description = "Shield Bash and Shield Rush deal 2 % more damage."
 modifiers = Array[ExtResource("2_6r3wh")]([SubResource("Resource_rc388"), SubResource("Resource_rlb4r")])
 
 [sub_resource type="Resource" id="Resource_fdnso"]
@@ -89,7 +89,7 @@ id = &"ss_b1_repression"
 tier = 1
 column = 2
 display_name = "Repression"
-description = "After a parry, +15 % damage for 2 s (6 s internal cooldown)."
+description = "After a parry, +6 % damage for 2 s (6 s internal cooldown)."
 passives = Array[ExtResource("4_xmbn2")]([ExtResource("7_q2le1")])
 
 [sub_resource type="Resource" id="Resource_aqqli"]
@@ -170,7 +170,7 @@ id = &"ss_b4_bastion"
 tier = 4
 column = 1
 display_name = "Bastion"
-description = "+6 % mitigation with health above 50 %."
+description = "+1.5 % mitigation with health above 50 %."
 passives = Array[ExtResource("4_xmbn2")]([ExtResource("14_cmukp")])
 
 [sub_resource type="Resource" id="Resource_1lr4d"]
@@ -192,7 +192,7 @@ script = ExtResource("1_r061x")
 id = &"ss_b5_unbreakable"
 tier = 5
 display_name = "Unbreakable"
-description = "If a hit leaves you under 30 % health, 25 % less damage taken for 4 s (45 s internal cooldown)."
+description = "If a hit leaves you under 30 % health, 8 % less damage taken for 3 s (45 s internal cooldown)."
 passives = Array[ExtResource("4_xmbn2")]([ExtResource("15_dcy5c")])
 capstone = true
 
@@ -215,13 +215,13 @@ id = &"ss_s0_sharp_edge"
 branch = 1
 column = 1
 display_name = "Sharp Edge"
-description = "+3 % damage of light attacks."
+description = "+0.5 % damage of light attacks."
 passives = Array[ExtResource("4_xmbn2")]([ExtResource("18_nya23")])
 
 [sub_resource type="Resource" id="Resource_tvu1l"]
 script = ExtResource("2_6r3wh")
 ability = ExtResource("3_88wn2")
-damage_add = 20
+damage_add = 3
 
 [sub_resource type="Resource" id="Resource_0r01p"]
 script = ExtResource("1_r061x")
@@ -229,7 +229,7 @@ id = &"ss_s1_bash_damage"
 branch = 1
 tier = 1
 display_name = "Shield Bash"
-description = "Shield Bash deals 20 more damage."
+description = "Shield Bash deals 3 more damage."
 modifiers = Array[ExtResource("2_6r3wh")]([SubResource("Resource_tvu1l")])
 
 [sub_resource type="Resource" id="Resource_txrse"]
@@ -239,7 +239,7 @@ branch = 1
 tier = 1
 column = 1
 display_name = "Punish"
-description = "+6 % damage to staggered or stunned enemies."
+description = "+2 % damage to staggered or stunned enemies."
 passives = Array[ExtResource("4_xmbn2")]([ExtResource("19_db75i")])
 
 [sub_resource type="Resource" id="Resource_o1e2k"]
@@ -249,7 +249,7 @@ branch = 1
 tier = 1
 column = 2
 display_name = "From Behind"
-description = "Your blows from behind deal 6.7 % more."
+description = "Your blows from behind deal 1.2 % more."
 passives = Array[ExtResource("4_xmbn2")]([ExtResource("20_pacjn")])
 
 [sub_resource type="Resource" id="Resource_au320"]
@@ -264,7 +264,7 @@ unlock_ability = ExtResource("21_xah6y")
 [sub_resource type="Resource" id="Resource_3ac7x"]
 script = ExtResource("2_6r3wh")
 ability = ExtResource("21_xah6y")
-status_magnitude_add = 0.05
+status_magnitude_add = 0.01
 
 [sub_resource type="Resource" id="Resource_l7ele"]
 script = ExtResource("1_r061x")
@@ -274,7 +274,7 @@ tier = 2
 column = 1
 requires = &"ss_s2_rending_thrust"
 display_name = "Rending Thrust"
-description = "The vulnerable that Rending Thrust applies is 5 % stronger."
+description = "The vulnerable that Rending Thrust applies is 1 % stronger."
 modifiers = Array[ExtResource("2_6r3wh")]([SubResource("Resource_3ac7x")])
 
 [sub_resource type="Resource" id="Resource_kmdsk"]
@@ -290,7 +290,7 @@ passives = Array[ExtResource("4_xmbn2")]([ExtResource("22_8tn5w")])
 [sub_resource type="Resource" id="Resource_lk75c"]
 script = ExtResource("2_6r3wh")
 ability = ExtResource("6_8sbia")
-damage_add = 25
+damage_add = 4
 target_status = ExtResource("23_luoh7")
 target_status_duration_s = 2.0
 
@@ -300,7 +300,7 @@ id = &"ss_s3_rush_slow"
 branch = 1
 tier = 3
 display_name = "Shield Rush"
-description = "Shield Rush deals 25 more damage and slows for 2 s."
+description = "Shield Rush deals 4 more damage and slows for 2 s."
 modifiers = Array[ExtResource("2_6r3wh")]([SubResource("Resource_lk75c")])
 
 [sub_resource type="Resource" id="Resource_8olma"]
@@ -310,7 +310,7 @@ branch = 1
 tier = 3
 column = 1
 display_name = "Momentum"
-description = "After a dodge, +6 % damage for 3 s (8 s internal cooldown)."
+description = "After a dodge, +3 % damage for 3 s (8 s internal cooldown)."
 passives = Array[ExtResource("4_xmbn2")]([ExtResource("24_iybwj")])
 
 [sub_resource type="Resource" id="Resource_sgws2"]
@@ -320,7 +320,7 @@ branch = 1
 tier = 3
 column = 2
 display_name = "Finisher"
-description = "+8 % damage to enemies under 30 % health."
+description = "+1.5 % damage to enemies under 30 % health."
 passives = Array[ExtResource("4_xmbn2")]([ExtResource("25_m73ob")])
 
 [sub_resource type="Resource" id="Resource_s06c3"]
@@ -346,7 +346,7 @@ branch = 1
 tier = 4
 column = 1
 display_name = "Ruthless"
-description = "+2 % damage per stack of bleed on the target (max +6 %)."
+description = "+0.5 % damage per stack of bleed on the target (max +1 %)."
 passives = Array[ExtResource("4_xmbn2")]([ExtResource("27_x210m")])
 
 [sub_resource type="Resource" id="Resource_eivab"]
@@ -365,7 +365,7 @@ id = &"ss_s5_thirst_for_steel"
 branch = 1
 tier = 5
 display_name = "Thirst for Steel"
-description = "Knocking down or killing an enemy gives +12 % damage for 6 s (20 s internal cooldown)."
+description = "Knocking down or killing an enemy gives +6 % damage for 6 s (20 s internal cooldown)."
 passives = Array[ExtResource("4_xmbn2")]([ExtResource("29_6wmjs")])
 capstone = true
 

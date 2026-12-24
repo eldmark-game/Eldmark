@@ -7,6 +7,6 @@ script = ExtResource("1_passive")
 id = &"sharp_edge"
 family = &"sword_shield"
 statistic = 0
-value = 0.03
+value = 0.005
 source = 1
 condition = 1

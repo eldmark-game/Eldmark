@@ -51,17 +51,17 @@ func test_the_branch_abilities_are_what_the_design_says() -> void:
 	assert_eq(thrust.cooldown_ticks, 720, "Rending Thrust: 12 s")
 	assert_near(thrust.hit.shape.range_m, 3.0, 0.001, "3 m")
 	assert_near(thrust.hit.shape.angle_deg, 40.0, 0.001, "40 degrees")
-	assert_eq(thrust.hit.base_damage, 110, "110")
+	assert_eq(thrust.hit.base_damage, 90, "90")
 	assert_eq(thrust.hit.damage_type, DamageFormula.DamageType.PIERCE, "piercing")
 	if assert_eq(thrust.hit.on_hit_statuses.size(), 1, "it applies vulnerable"):
 		var vulnerable: StatusApplicationTicks = thrust.hit.on_hit_statuses[0]
 		assert_eq(vulnerable.status_id, CombatCatalog.status_id(&"vulnerable"))
-		assert_near(vulnerable.magnitude, 0.1, 0.0001, "+10 %")
-		assert_eq(vulnerable.duration_ticks, 360, "for 6 s")
+		assert_near(vulnerable.magnitude, 0.03, 0.0001, "+3 %")
+		assert_eq(vulnerable.duration_ticks, 300, "for 5 s")
 
 
-## The bow's branch abilities (CMB-52, N7; docs/weapons.md section 4.2): Piercing Arrow (16 s, 70 m/s, 140 piercing)
-## and Poison Arrow (16 s, 55 m/s, 50 piercing and `poisoned`: 20 per second for 5 s, up to 2 stacks).
+## The bow's branch abilities (CMB-52, N7; docs/weapons.md section 4.2): Piercing Arrow (16 s, 70 m/s, 110 piercing)
+## and Poison Arrow (16 s, 55 m/s, 35 piercing and `poisoned`: 12 per second for 5 s, up to 2 stacks).
 func test_the_bow_branch_abilities_are_what_the_design_says() -> void:
 	var bow: WeaponTicks = CombatCatalog.tables().weapon(CombatCatalog.weapon_id(&"bow"))
 	var piercing: AbilityTicks = CombatCatalog.ability(CombatCatalog.ability_id(&"bow_piercing_shot"))
@@ -69,24 +69,24 @@ func test_the_bow_branch_abilities_are_what_the_design_says() -> void:
 	assert_eq([piercing.cast_ticks, piercing.active_ticks, piercing.recovery_ticks], [30, 1, 18], "0.5 / 1 tick / 0.3")
 	assert_near(piercing.projectile_speed_mps, 70.0, 0.001, "70 m/s")
 	assert_eq(piercing.projectile_count, 1, "one arrow")
-	assert_eq(piercing.hit.base_damage, 140, "140")
+	assert_eq(piercing.hit.base_damage, 110, "110")
 	assert_eq(piercing.hit.damage_type, DamageFormula.DamageType.PIERCE, "piercing")
 	assert_eq(piercing.hit.on_hit_statuses.size(), 0, "it applies no status")
 	assert_eq(piercing.upgrade_of_id, 0, "and it is not a variant: the bow has none")
 	assert_eq(piercing.weapon_id, bow.id, "it belongs to the bow")
 	assert_eq(piercing.slot, -1, "and to no fixed slot: it is chosen through the picks")
 	var poison: AbilityTicks = CombatCatalog.ability(CombatCatalog.ability_id(&"bow_poison_arrow"))
-	assert_eq(poison.cooldown_ticks, 960, "Poison Arrow: 16 s (with 14 s the bow's strongest triple is over V5's 25 %)")
+	assert_eq(poison.cooldown_ticks, 960, "Poison Arrow: 16 s")
 	assert_eq([poison.cast_ticks, poison.active_ticks, poison.recovery_ticks], [21, 1, 18], "0.35 / 1 tick / 0.3")
 	assert_near(poison.projectile_speed_mps, 55.0, 0.001, "55 m/s")
-	assert_eq(poison.hit.base_damage, 50, "50")
+	assert_eq(poison.hit.base_damage, 35, "35")
 	assert_eq(poison.hit.damage_type, DamageFormula.DamageType.PIERCE, "piercing")
 	var poisoned: StatusTicks = CombatCatalog.status(CombatCatalog.status_id(&"poisoned"))
 	assert_eq(poison.hit.on_hit_status_id, poisoned.id, "it applies poisoned")
 	assert_eq(poison.hit.on_hit_status_applications, 1, "once per hit")
 	assert_eq(poison.hit.on_hit_statuses.size(), 0, "and nothing else")
 	assert_eq(poisoned.kind, StatusEffectDefinition.Kind.DAMAGE_OVER_TIME, "poisoned: damage over time")
-	assert_eq([poisoned.duration_ticks, poisoned.pulse_ticks, poisoned.pulse_amount], [300, 60, 20], "20 per second for 5 s")
+	assert_eq([poisoned.duration_ticks, poisoned.pulse_ticks, poisoned.pulse_amount], [300, 60, 12], "12 per second for 5 s")
 	assert_eq([poisoned.stacking, poisoned.max_stacks], [StatusEffectDefinition.Stacking.STACK, 2], "up to 2 stacks")
 	assert_eq([CombatCatalog.pool_index(&"bow", piercing.id), CombatCatalog.pool_index(&"bow", poison.id)], [4, 5],
 			"their places in the pool")

@@ -1,26 +1,22 @@
 extends TestCase
 ## The budget of the talent trees, measured with the server (PRG-51; docs/advancement.md §7.1 and §10.1): the
-## efficacy E of the four canonical builds of 20 points of every tree against no talents ([TreeEfficacy]). The trees
-## are above the 8 % of the budget today (docs/advancement.md §7.2), so what is checked here is the measurement and
-## not the figures: that every build is valid and counted, that the tree helps, that the validator flags exactly the
-## builds that are over, that a build seeded on purpose over the budget is detected and that the figure is the same
-## on every run. [code]tools/combat_balance.gd --trees=all[/code] is the one that says which builds are over.
+## efficacy E of the four canonical builds of 20 points of every tree against no talents ([TreeEfficacy]), which may
+## not go above 8 %, a build that does, seeded on purpose, and that the figure is the same on every run.
 
 
 func _init() -> void:
-	# A few dozen windows against a network-less server: more than the runner's 30 s per phase.
+	# The measurement of every tree takes about a minute: more than the runner's 30 s per phase.
 	phase_timeout_msec = 900000
 
 
-## Every tree: its four builds spend 20 points in a valid way, every measurement counts and the tree helps; the
-## validator's errors are exactly the builds above the budget.
-func test_every_tree_is_measured() -> void:
+## Every tree: its four builds spend 20 points in a valid way, every measurement counts, the tree helps and stays
+## within the 8 % of the budget.
+func test_every_tree_stays_within_its_budget() -> void:
 	var efficacy := TreeEfficacy.new(tree)
 	var measured: int = 0
 	for family: StringName in TalentCatalog.trees():
 		var talent_tree: TalentTree = TalentCatalog.tree(family)
 		var result: Dictionary = await efficacy.measure_tree(family)
-		var over: int = 0
 		for build: Dictionary in result["builds"]:
 			measured += 1
 			var label: String = "%s, %s of branch %d" % [family, build["kind"], int(build["branch"])]
@@ -28,13 +24,12 @@ func test_every_tree_is_measured() -> void:
 			assert_eq(TalentRules.count(mask), TalentRules.MAX_POINTS, "%s: 20 points" % label)
 			assert_true(TalentRules.errors_of_mask(talent_tree, mask, TalentRules.MAX_POINTS, 60).is_empty(),
 					"%s: a build a level 60 character can hold" % label)
-			assert_eq(int(build["timeouts"]), 0, "%s: the attacker lands hits in every window" % label)
+			assert_eq(int(build["timeouts"]), 0, "%s: the attacker deals the damage in every rotation" % label)
 			assert_true(int(build["defense_hits"]) > 0, "%s: the defense measurement counts hits" % label)
 			assert_true(float(build["efficacy"]) > 1.0, "%s: the tree helps (E = %.3f)" % [label, build["efficacy"]])
-			if float(build["efficacy"]) > 1.0 + TreeEfficacy.BUDGET:
-				over += 1
-		assert_eq(TreeEfficacy.errors_of(result).size(), over,
-				"%s: the validator flags exactly the builds over the budget" % family)
+			assert_true(float(build["efficacy"]) <= 1.0 + TreeEfficacy.BUDGET,
+					"%s: E = %.3f, over the 8 %%" % [label, build["efficacy"]])
+		assert_eq(TreeEfficacy.errors_of(result).size(), 0, "%s: the validator finds nothing wrong" % family)
 	assert_eq(measured, TalentCatalog.trees().size() * 4, "four builds per tree")
 
 
@@ -50,7 +45,7 @@ func test_the_figure_is_the_same_on_every_run() -> void:
 
 
 ## A build that is not a tree and gives 60 % more damage with every light attack is over the budget; without talents
-## the same windows give 1.
+## the same measurement gives 1.
 func test_a_build_over_the_budget_is_detected() -> void:
 	var efficacy := TreeEfficacy.new(tree)
 	var set := TalentSet.new()

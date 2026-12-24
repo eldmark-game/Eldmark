@@ -7,6 +7,6 @@ script = ExtResource("1_passive")
 id = &"flanking"
 family = &"bow"
 statistic = 0
-value = 0.12
+value = 0.03
 projectile_only = true
 condition = 12

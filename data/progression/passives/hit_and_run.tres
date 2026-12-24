@@ -7,6 +7,6 @@ script = ExtResource("1_passive")
 id = &"hit_and_run"
 family = &"bow"
 statistic = 0
-value = 0.06
+value = 0.02
 condition = 9
 threshold = 8.0

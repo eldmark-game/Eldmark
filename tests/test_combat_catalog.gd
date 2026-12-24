@@ -703,8 +703,8 @@ func test_consumables_statuses_templates_and_rules_in_ticks() -> void:
 	assert_eq(regen.duration_ticks / regen.pulse_ticks, 6, "6 pulses")
 	assert_false(regen.is_harmful(), "the healing is not harmful")
 	var bleed: StatusTicks = tables.status(tables.status_ids[&"bleed"])
-	assert_eq([bleed.pulse_ticks, bleed.pulse_amount, bleed.duration_ticks, bleed.max_stacks], [60, 15, 360, 3],
-			"15 per stack every 1 s for 6 s, up to 3")
+	assert_eq([bleed.pulse_ticks, bleed.pulse_amount, bleed.duration_ticks, bleed.max_stacks], [60, 1, 360, 2],
+			"1 per stack every 1 s for 6 s, up to 2")
 	assert_eq(bleed.stacking, StatusEffectDefinition.Stacking.STACK, "it stacks")
 	assert_true(bleed.has_pulses() and not bleed.is_movement(), "pulses, no movement")
 	var rooted: StatusTicks = tables.status(tables.status_ids[&"rooted"])

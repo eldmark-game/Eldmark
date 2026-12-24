@@ -31,14 +31,14 @@
 [sub_resource type="Resource" id="Resource_m0_drawn"]
 script = ExtResource("2_modifier")
 attack = ExtResource("4_drawn")
-damage_scale = 1.1
+damage_scale = 1.012
 full_charge_only = true
 
 [sub_resource type="Resource" id="Resource_m0_drawn_damage"]
 script = ExtResource("1_node")
 id = &"bw_m0_drawn_damage"
 display_name = "Drawn Shot"
-description = "Drawn Shot deals 10 % more damage at full draw."
+description = "Drawn Shot deals 1.2 % more damage at full draw."
 modifiers = Array[ExtResource("2_modifier")]([SubResource("Resource_m0_drawn")])
 
 [sub_resource type="Resource" id="Resource_m0_steady_eye"]
@@ -46,20 +46,20 @@ script = ExtResource("1_node")
 id = &"bw_m0_steady_eye"
 column = 1
 display_name = "Steady Eye"
-description = "+4 % damage beyond 25 m."
+description = "+1.5 % damage beyond 25 m."
 passives = Array[ExtResource("3_passive")]([ExtResource("11_steady_eye")])
 
 [sub_resource type="Resource" id="Resource_m1_volley"]
 script = ExtResource("2_modifier")
 ability = ExtResource("5_volley")
-damage_add = 7
+damage_add = 2
 
 [sub_resource type="Resource" id="Resource_m1_volley_damage"]
 script = ExtResource("1_node")
 id = &"bw_m1_volley_damage"
 tier = 1
 display_name = "Volley"
-description = "Volley deals 7 more damage per arrow."
+description = "Volley deals 2 more damage per arrow."
 modifiers = Array[ExtResource("2_modifier")]([SubResource("Resource_m1_volley")])
 
 [sub_resource type="Resource" id="Resource_m1_flanking"]
@@ -68,7 +68,7 @@ id = &"bw_m1_flanking"
 tier = 1
 column = 1
 display_name = "Flanking"
-description = "Arrows that hit from behind deal 12 % more damage."
+description = "Arrows that hit from behind deal 3 % more damage."
 passives = Array[ExtResource("3_passive")]([ExtResource("12_flanking")])
 
 [sub_resource type="Resource" id="Resource_m1_taut_string"]
@@ -77,7 +77,7 @@ id = &"bw_m1_taut_string"
 tier = 1
 column = 2
 display_name = "Taut String"
-description = "+5 % damage of fully drawn shots."
+description = "+0.6 % damage of fully drawn shots."
 passives = Array[ExtResource("3_passive")]([ExtResource("13_taut_string")])
 
 [sub_resource type="Resource" id="Resource_m2_piercing_shot"]
@@ -91,7 +91,7 @@ unlock_ability = ExtResource("8_piercing")
 [sub_resource type="Resource" id="Resource_m2_piercing"]
 script = ExtResource("2_modifier")
 ability = ExtResource("8_piercing")
-damage_add = 20
+damage_add = 2
 
 [sub_resource type="Resource" id="Resource_m2_piercing_damage"]
 script = ExtResource("1_node")
@@ -100,7 +100,7 @@ tier = 2
 column = 1
 requires = &"bw_m2_piercing_shot"
 display_name = "Piercing Arrow"
-description = "Piercing Arrow deals 20 more damage."
+description = "Piercing Arrow deals 2 more damage."
 modifiers = Array[ExtResource("2_modifier")]([SubResource("Resource_m2_piercing")])
 
 [sub_resource type="Resource" id="Resource_m2_hawk_eye"]
@@ -109,20 +109,20 @@ id = &"bw_m2_hawk_eye"
 tier = 2
 column = 2
 display_name = "Hawk Eye"
-description = "+6 % damage of the bow abilities beyond 20 m."
+description = "+2 % damage of the bow abilities beyond 20 m."
 passives = Array[ExtResource("3_passive")]([ExtResource("14_hawk_eye")])
 
 [sub_resource type="Resource" id="Resource_m3_slowing"]
 script = ExtResource("2_modifier")
 ability = ExtResource("6_slowing")
-damage_add = 15
+damage_add = 2
 
 [sub_resource type="Resource" id="Resource_m3_slowing_damage"]
 script = ExtResource("1_node")
 id = &"bw_m3_slowing_damage"
 tier = 3
 display_name = "Slowing Arrow"
-description = "Slowing Arrow deals 15 more damage."
+description = "Slowing Arrow deals 2 more damage."
 modifiers = Array[ExtResource("2_modifier")]([SubResource("Resource_m3_slowing")])
 
 [sub_resource type="Resource" id="Resource_m3_steady_shooter"]
@@ -131,7 +131,7 @@ id = &"bw_m3_steady_shooter"
 tier = 3
 column = 1
 display_name = "Steady Shooter"
-description = "+6 % damage if you have not moved for 1 s."
+description = "+0.5 % damage if you have not moved for 1 s."
 passives = Array[ExtResource("3_passive")]([ExtResource("15_steady_shooter")])
 
 [sub_resource type="Resource" id="Resource_m3_quick_hand"]
@@ -140,20 +140,20 @@ id = &"bw_m3_quick_hand"
 tier = 3
 column = 2
 display_name = "Quick Hand"
-description = "+5 % damage of quick shots."
+description = "+0.5 % damage of quick shots."
 passives = Array[ExtResource("3_passive")]([ExtResource("16_quick_hand")])
 
 [sub_resource type="Resource" id="Resource_m4_piercing_armor"]
 script = ExtResource("2_modifier")
 ability = ExtResource("8_piercing")
-armor_penetration = 0.15
+armor_penetration = 0.025
 
 [sub_resource type="Resource" id="Resource_m4_piercing_armor_node"]
 script = ExtResource("1_node")
 id = &"bw_m4_piercing_armor"
 tier = 4
 display_name = "Piercing Arrow"
-description = "Piercing Arrow ignores part of the armor (15 %)."
+description = "Piercing Arrow ignores part of the armor (2.5 %)."
 modifiers = Array[ExtResource("2_modifier")]([SubResource("Resource_m4_piercing_armor")])
 
 [sub_resource type="Resource" id="Resource_m4_elite_aim"]
@@ -162,13 +162,13 @@ id = &"bw_m4_elite_aim"
 tier = 4
 column = 1
 display_name = "Elite Aim"
-description = "+4 % damage of the bow abilities."
+description = "+0.5 % damage of the bow abilities."
 passives = Array[ExtResource("3_passive")]([ExtResource("17_elite_aim")])
 
 [sub_resource type="Resource" id="Resource_m4_drawn_armor"]
 script = ExtResource("2_modifier")
 attack = ExtResource("4_drawn")
-armor_penetration = 0.15
+armor_penetration = 0.015
 full_charge_only = true
 
 [sub_resource type="Resource" id="Resource_m4_drawn_armor_node"]
@@ -177,7 +177,7 @@ id = &"bw_m4_drawn_armor"
 tier = 4
 column = 2
 display_name = "Drawn Shot"
-description = "At full draw, Drawn Shot ignores part of the armor (15 %)."
+description = "At full draw, Drawn Shot ignores part of the armor (1.5 %)."
 modifiers = Array[ExtResource("2_modifier")]([SubResource("Resource_m4_drawn_armor")])
 
 [sub_resource type="Resource" id="Resource_m5_killing_shot"]
@@ -185,21 +185,21 @@ script = ExtResource("1_node")
 id = &"bw_m5_killing_shot"
 tier = 5
 display_name = "Killing Shot"
-description = "Fully drawn shots against targets under 35 % health deal 18 % more damage."
+description = "Fully drawn shots against targets under 35 % health deal 2.5 % more damage."
 passives = Array[ExtResource("3_passive")]([ExtResource("18_killing_shot")])
 capstone = true
 
 [sub_resource type="Resource" id="Resource_t0_evasive"]
 script = ExtResource("2_modifier")
 ability = ExtResource("7_evasive")
-damage_add = 15
+damage_add = 6
 
 [sub_resource type="Resource" id="Resource_t0_evasive_damage"]
 script = ExtResource("1_node")
 id = &"bw_t0_evasive_damage"
 branch = 1
 display_name = "Evasive Shot"
-description = "Evasive Shot deals 15 more damage."
+description = "Evasive Shot deals 6 more damage."
 modifiers = Array[ExtResource("2_modifier")]([SubResource("Resource_t0_evasive")])
 
 [sub_resource type="Resource" id="Resource_t0_harass"]
@@ -208,7 +208,7 @@ id = &"bw_t0_harass"
 branch = 1
 column = 1
 display_name = "Harass"
-description = "+6 % damage of quick shots within 12 m."
+description = "+2 % damage of quick shots within 12 m."
 passives = Array[ExtResource("3_passive")]([ExtResource("19_harass")])
 
 [sub_resource type="Resource" id="Resource_t1_slowing_duration"]
@@ -232,7 +232,7 @@ branch = 1
 tier = 1
 column = 1
 display_name = "Elusive"
-description = "After a dodge, +6 % damage for 3 s (8 s internal cooldown)."
+description = "After a dodge, +3 % damage for 3 s (8 s internal cooldown)."
 passives = Array[ExtResource("3_passive")]([ExtResource("20_elusive")])
 
 [sub_resource type="Resource" id="Resource_t1_tainted_tip"]
@@ -257,7 +257,7 @@ unlock_ability = ExtResource("9_poison")
 [sub_resource type="Resource" id="Resource_t2_poison_duration"]
 script = ExtResource("2_modifier")
 ability = ExtResource("9_poison")
-status_duration_add_s = 2.0
+status_duration_add_s = 1.0
 
 [sub_resource type="Resource" id="Resource_t2_poison_duration_node"]
 script = ExtResource("1_node")
@@ -267,7 +267,7 @@ tier = 2
 column = 1
 requires = &"bw_t2_poison_arrow"
 display_name = "Poison Arrow"
-description = "The poison that Poison Arrow applies lasts 2 s longer."
+description = "The poison that Poison Arrow applies lasts 1 s longer."
 modifiers = Array[ExtResource("2_modifier")]([SubResource("Resource_t2_poison_duration")])
 
 [sub_resource type="Resource" id="Resource_t2_toxins"]
@@ -277,14 +277,14 @@ branch = 1
 tier = 2
 column = 2
 display_name = "Toxins"
-description = "Your damage over time is 10 % higher."
+description = "Your damage over time is 5 % higher."
 passives = Array[ExtResource("3_passive")]([ExtResource("22_toxins")])
 
 [sub_resource type="Resource" id="Resource_t3_volley_poison"]
 script = ExtResource("2_modifier")
 ability = ExtResource("5_volley")
 target_status = ExtResource("10_poisoned")
-target_status_duration_s = 2.0
+target_status_duration_s = 1.0
 
 [sub_resource type="Resource" id="Resource_t3_volley_poison_node"]
 script = ExtResource("1_node")
@@ -292,7 +292,7 @@ id = &"bw_t3_volley_poison"
 branch = 1
 tier = 3
 display_name = "Volley"
-description = "The arrows of Volley apply poison for 2 s."
+description = "The arrows of Volley apply poison for 1 s."
 modifiers = Array[ExtResource("2_modifier")]([SubResource("Resource_t3_volley_poison")])
 
 [sub_resource type="Resource" id="Resource_t3_hit_and_run"]
@@ -302,7 +302,7 @@ branch = 1
 tier = 3
 column = 1
 display_name = "Hit and Run"
-description = "+6 % damage within 8 m."
+description = "+2 % damage within 8 m."
 passives = Array[ExtResource("3_passive")]([ExtResource("23_hit_and_run")])
 
 [sub_resource type="Resource" id="Resource_t3_venom_rush"]
@@ -312,13 +312,13 @@ branch = 1
 tier = 3
 column = 2
 display_name = "Venom Rush"
-description = "Downing or killing a poisoned enemy gives +8 % damage for 4 s (8 s internal cooldown)."
+description = "Downing or killing a poisoned enemy gives +4 % damage for 4 s (8 s internal cooldown)."
 passives = Array[ExtResource("3_passive")]([ExtResource("24_venom_rush")])
 
 [sub_resource type="Resource" id="Resource_t4_evasive"]
 script = ExtResource("2_modifier")
 ability = ExtResource("7_evasive")
-damage_add = 15
+damage_add = 6
 
 [sub_resource type="Resource" id="Resource_t4_evasive_damage_2"]
 script = ExtResource("1_node")
@@ -326,7 +326,7 @@ id = &"bw_t4_evasive_damage_2"
 branch = 1
 tier = 4
 display_name = "Evasive Shot"
-description = "Evasive Shot deals 15 more damage."
+description = "Evasive Shot deals 6 more damage."
 modifiers = Array[ExtResource("2_modifier")]([SubResource("Resource_t4_evasive")])
 
 [sub_resource type="Resource" id="Resource_t4_harrying"]
@@ -336,7 +336,7 @@ branch = 1
 tier = 4
 column = 1
 display_name = "Harrying"
-description = "+2 % damage per stack of poison on the target (max +6 %)."
+description = "+0.5 % damage per stack of poison on the target (max +1 %)."
 passives = Array[ExtResource("3_passive")]([ExtResource("25_harrying")])
 
 [sub_resource type="Resource" id="Resource_t4_poison_pulse"]

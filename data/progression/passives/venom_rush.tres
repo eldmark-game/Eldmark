@@ -12,5 +12,5 @@ status = &"poisoned"
 event = 3
 icd_s = 8.0
 effect = &"damage_up"
-effect_magnitude = 0.08
+effect_magnitude = 0.04
 effect_duration_s = 4.0

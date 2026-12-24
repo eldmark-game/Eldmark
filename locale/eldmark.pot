@@ -461,83 +461,83 @@ msgstr ""
 
 #: data/progression/talents/bow.tres
 msgctxt "talent_desc"
-msgid "+2 % damage per stack of poison on the target (max +6 %)."
+msgid "+0.5 % damage if you have not moved for 1 s."
 msgstr ""
 
 #: data/progression/talents/bow.tres
 msgctxt "talent_desc"
-msgid "+4 % damage beyond 25 m."
+msgid "+0.5 % damage of quick shots."
 msgstr ""
 
 #: data/progression/talents/bow.tres
 msgctxt "talent_desc"
-msgid "+4 % damage of the bow abilities."
+msgid "+0.5 % damage of the bow abilities."
 msgstr ""
 
 #: data/progression/talents/bow.tres
 msgctxt "talent_desc"
-msgid "+5 % damage of fully drawn shots."
+msgid "+0.5 % damage per stack of poison on the target (max +1 %)."
 msgstr ""
 
 #: data/progression/talents/bow.tres
 msgctxt "talent_desc"
-msgid "+5 % damage of quick shots."
+msgid "+0.6 % damage of fully drawn shots."
 msgstr ""
 
 #: data/progression/talents/bow.tres
 msgctxt "talent_desc"
-msgid "+6 % damage if you have not moved for 1 s."
+msgid "+1.5 % damage beyond 25 m."
 msgstr ""
 
 #: data/progression/talents/bow.tres
 msgctxt "talent_desc"
-msgid "+6 % damage of quick shots within 12 m."
+msgid "+2 % damage of quick shots within 12 m."
 msgstr ""
 
 #: data/progression/talents/bow.tres
 msgctxt "talent_desc"
-msgid "+6 % damage of the bow abilities beyond 20 m."
+msgid "+2 % damage of the bow abilities beyond 20 m."
 msgstr ""
 
 #: data/progression/talents/bow.tres
 msgctxt "talent_desc"
-msgid "+6 % damage within 8 m."
+msgid "+2 % damage within 8 m."
 msgstr ""
 
 #: data/progression/talents/bow.tres
 #: data/progression/talents/sword_shield.tres
 msgctxt "talent_desc"
-msgid "After a dodge, +6 % damage for 3 s (8 s internal cooldown)."
+msgid "After a dodge, +3 % damage for 3 s (8 s internal cooldown)."
 msgstr ""
 
 #: data/progression/talents/bow.tres
 msgctxt "talent_desc"
-msgid "Arrows that hit from behind deal 12 % more damage."
+msgid "Arrows that hit from behind deal 3 % more damage."
 msgstr ""
 
 #: data/progression/talents/bow.tres
 msgctxt "talent_desc"
-msgid "At full draw, Drawn Shot ignores part of the armor (15 %)."
+msgid "At full draw, Drawn Shot ignores part of the armor (1.5 %)."
 msgstr ""
 
 #: data/progression/talents/bow.tres
 msgctxt "talent_desc"
-msgid "Downing or killing a poisoned enemy gives +8 % damage for 4 s (8 s internal cooldown)."
+msgid "Downing or killing a poisoned enemy gives +4 % damage for 4 s (8 s internal cooldown)."
 msgstr ""
 
 #: data/progression/talents/bow.tres
 msgctxt "talent_desc"
-msgid "Drawn Shot deals 10 % more damage at full draw."
+msgid "Drawn Shot deals 1.2 % more damage at full draw."
 msgstr ""
 
 #: data/progression/talents/bow.tres
 msgctxt "talent_desc"
-msgid "Evasive Shot deals 15 more damage."
+msgid "Evasive Shot deals 6 more damage."
 msgstr ""
 
 #: data/progression/talents/bow.tres
 msgctxt "talent_desc"
-msgid "Fully drawn shots against targets under 35 % health deal 18 % more damage."
+msgid "Fully drawn shots against targets under 35 % health deal 2.5 % more damage."
 msgstr ""
 
 #: data/progression/talents/bow.tres
@@ -552,12 +552,12 @@ msgstr ""
 
 #: data/progression/talents/bow.tres
 msgctxt "talent_desc"
-msgid "Piercing Arrow deals 20 more damage."
+msgid "Piercing Arrow deals 2 more damage."
 msgstr ""
 
 #: data/progression/talents/bow.tres
 msgctxt "talent_desc"
-msgid "Piercing Arrow ignores part of the armor (15 %)."
+msgid "Piercing Arrow ignores part of the armor (2.5 %)."
 msgstr ""
 
 #: data/progression/talents/bow.tres
@@ -567,12 +567,12 @@ msgstr ""
 
 #: data/progression/talents/bow.tres
 msgctxt "talent_desc"
-msgid "Slowing Arrow deals 15 more damage."
+msgid "Slowing Arrow deals 2 more damage."
 msgstr ""
 
 #: data/progression/talents/bow.tres
 msgctxt "talent_desc"
-msgid "The arrows of Volley apply poison for 2 s."
+msgid "The arrows of Volley apply poison for 1 s."
 msgstr ""
 
 #: data/progression/talents/bow.tres
@@ -582,7 +582,7 @@ msgstr ""
 
 #: data/progression/talents/bow.tres
 msgctxt "talent_desc"
-msgid "The poison that Poison Arrow applies lasts 2 s longer."
+msgid "The poison that Poison Arrow applies lasts 1 s longer."
 msgstr ""
 
 #: data/progression/talents/bow.tres
@@ -592,7 +592,7 @@ msgstr ""
 
 #: data/progression/talents/bow.tres
 msgctxt "talent_desc"
-msgid "Volley deals 7 more damage per arrow."
+msgid "Volley deals 2 more damage per arrow."
 msgstr ""
 
 #: data/progression/talents/bow.tres
@@ -602,7 +602,7 @@ msgstr ""
 
 #: data/progression/talents/bow.tres
 msgctxt "talent_desc"
-msgid "Your damage over time is 10 % higher."
+msgid "Your damage over time is 5 % higher."
 msgstr ""
 
 #: data/progression/talents/sword_shield.tres
@@ -742,27 +742,27 @@ msgstr ""
 
 #: data/progression/talents/sword_shield.tres
 msgctxt "talent_desc"
-msgid "+2 % damage per stack of bleed on the target (max +6 %)."
+msgid "+0.5 % damage of light attacks."
 msgstr ""
 
 #: data/progression/talents/sword_shield.tres
 msgctxt "talent_desc"
-msgid "+3 % damage of light attacks."
+msgid "+0.5 % damage per stack of bleed on the target (max +1 %)."
 msgstr ""
 
 #: data/progression/talents/sword_shield.tres
 msgctxt "talent_desc"
-msgid "+6 % damage to staggered or stunned enemies."
+msgid "+1.5 % damage to enemies under 30 % health."
 msgstr ""
 
 #: data/progression/talents/sword_shield.tres
 msgctxt "talent_desc"
-msgid "+6 % mitigation with health above 50 %."
+msgid "+1.5 % mitigation with health above 50 %."
 msgstr ""
 
 #: data/progression/talents/sword_shield.tres
 msgctxt "talent_desc"
-msgid "+8 % damage to enemies under 30 % health."
+msgid "+2 % damage to staggered or stunned enemies."
 msgstr ""
 
 #: data/progression/talents/sword_shield.tres
@@ -772,7 +772,7 @@ msgstr ""
 
 #: data/progression/talents/sword_shield.tres
 msgctxt "talent_desc"
-msgid "After a parry, +15 % damage for 2 s (6 s internal cooldown)."
+msgid "After a parry, +6 % damage for 2 s (6 s internal cooldown)."
 msgstr ""
 
 #: data/progression/talents/sword_shield.tres
@@ -797,12 +797,12 @@ msgstr ""
 
 #: data/progression/talents/sword_shield.tres
 msgctxt "talent_desc"
-msgid "If a hit leaves you under 30 % health, 25 % less damage taken for 4 s (45 s internal cooldown)."
+msgid "If a hit leaves you under 30 % health, 8 % less damage taken for 3 s (45 s internal cooldown)."
 msgstr ""
 
 #: data/progression/talents/sword_shield.tres
 msgctxt "talent_desc"
-msgid "Knocking down or killing an enemy gives +12 % damage for 6 s (20 s internal cooldown)."
+msgid "Knocking down or killing an enemy gives +6 % damage for 6 s (20 s internal cooldown)."
 msgstr ""
 
 #: data/progression/talents/sword_shield.tres
@@ -822,12 +822,12 @@ msgstr ""
 
 #: data/progression/talents/sword_shield.tres
 msgctxt "talent_desc"
-msgid "Shield Bash and Shield Rush deal 8 % more damage."
+msgid "Shield Bash and Shield Rush deal 2 % more damage."
 msgstr ""
 
 #: data/progression/talents/sword_shield.tres
 msgctxt "talent_desc"
-msgid "Shield Bash deals 20 more damage."
+msgid "Shield Bash deals 3 more damage."
 msgstr ""
 
 #: data/progression/talents/sword_shield.tres
@@ -842,12 +842,12 @@ msgstr ""
 
 #: data/progression/talents/sword_shield.tres
 msgctxt "talent_desc"
-msgid "Shield Rush deals 25 more damage and slows for 2 s."
+msgid "Shield Rush deals 4 more damage and slows for 2 s."
 msgstr ""
 
 #: data/progression/talents/sword_shield.tres
 msgctxt "talent_desc"
-msgid "Shield Rush pushes 2 m/s further."
+msgid "Shield Rush pushes 0.5 m/s further."
 msgstr ""
 
 #: data/progression/talents/sword_shield.tres
@@ -867,7 +867,7 @@ msgstr ""
 
 #: data/progression/talents/sword_shield.tres
 msgctxt "talent_desc"
-msgid "The vulnerable that Rending Thrust applies is 5 % stronger."
+msgid "The vulnerable that Rending Thrust applies is 1 % stronger."
 msgstr ""
 
 #: data/progression/talents/sword_shield.tres
@@ -882,7 +882,7 @@ msgstr ""
 
 #: data/progression/talents/sword_shield.tres
 msgctxt "talent_desc"
-msgid "Your blows from behind deal 6.7 % more."
+msgid "Your blows from behind deal 1.2 % more."
 msgstr ""
 
 #: data/zones/amber_fields.tres

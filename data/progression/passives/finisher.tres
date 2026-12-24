@@ -7,6 +7,6 @@ script = ExtResource("1_passive")
 id = &"finisher"
 family = &"sword_shield"
 statistic = 0
-value = 0.08
+value = 0.015
 condition = 3
 threshold = 0.3

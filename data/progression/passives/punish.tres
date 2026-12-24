@@ -7,5 +7,5 @@ script = ExtResource("1_passive")
 id = &"punish"
 family = &"sword_shield"
 statistic = 0
-value = 0.06
+value = 0.02
 condition = 7

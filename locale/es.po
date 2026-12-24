@@ -464,84 +464,84 @@ msgstr "Rastreador"
 
 #: data/progression/talents/bow.tres
 msgctxt "talent_desc"
-msgid "+2 % damage per stack of poison on the target (max +6 %)."
-msgstr "+2 % de daño por cada acumulación de veneno en el objetivo (máx. +6 %)."
+msgid "+0.5 % damage if you have not moved for 1 s."
+msgstr "+0,5 % de daño si no te has movido durante 1 s."
 
 #: data/progression/talents/bow.tres
 msgctxt "talent_desc"
-msgid "+4 % damage beyond 25 m."
-msgstr "+4 % de daño a más de 25 m."
+msgid "+0.5 % damage of quick shots."
+msgstr "+0,5 % de daño de los disparos rápidos."
 
 #: data/progression/talents/bow.tres
 msgctxt "talent_desc"
-msgid "+4 % damage of the bow abilities."
-msgstr "+4 % de daño de las habilidades del arco."
+msgid "+0.5 % damage of the bow abilities."
+msgstr "+0,5 % de daño de las habilidades del arco."
 
 #: data/progression/talents/bow.tres
 msgctxt "talent_desc"
-msgid "+5 % damage of fully drawn shots."
-msgstr "+5 % de daño de los disparos a tensión completa."
+msgid "+0.5 % damage per stack of poison on the target (max +1 %)."
+msgstr "+0,5 % de daño por cada acumulación de veneno en el objetivo (máx. +1 %)."
 
 #: data/progression/talents/bow.tres
 msgctxt "talent_desc"
-msgid "+5 % damage of quick shots."
-msgstr "+5 % de daño de los disparos rápidos."
+msgid "+0.6 % damage of fully drawn shots."
+msgstr "+0,6 % de daño de los disparos a tensión completa."
 
 #: data/progression/talents/bow.tres
 msgctxt "talent_desc"
-msgid "+6 % damage if you have not moved for 1 s."
-msgstr "+6 % de daño si no te has movido durante 1 s."
+msgid "+1.5 % damage beyond 25 m."
+msgstr "+1,5 % de daño a más de 25 m."
 
 #: data/progression/talents/bow.tres
 msgctxt "talent_desc"
-msgid "+6 % damage of quick shots within 12 m."
-msgstr "+6 % de daño de los disparos rápidos a menos de 12 m."
+msgid "+2 % damage of quick shots within 12 m."
+msgstr "+2 % de daño de los disparos rápidos a menos de 12 m."
 
 #: data/progression/talents/bow.tres
 msgctxt "talent_desc"
-msgid "+6 % damage of the bow abilities beyond 20 m."
-msgstr "+6 % de daño de las habilidades del arco a más de 20 m."
+msgid "+2 % damage of the bow abilities beyond 20 m."
+msgstr "+2 % de daño de las habilidades del arco a más de 20 m."
 
 #: data/progression/talents/bow.tres
 msgctxt "talent_desc"
-msgid "+6 % damage within 8 m."
-msgstr "+6 % de daño a menos de 8 m."
+msgid "+2 % damage within 8 m."
+msgstr "+2 % de daño a menos de 8 m."
 
 #: data/progression/talents/bow.tres
 #: data/progression/talents/sword_shield.tres
 msgctxt "talent_desc"
-msgid "After a dodge, +6 % damage for 3 s (8 s internal cooldown)."
-msgstr "Tras esquivar, +6 % de daño durante 3 s (8 s de reutilización interna)."
+msgid "After a dodge, +3 % damage for 3 s (8 s internal cooldown)."
+msgstr "Tras esquivar, +3 % de daño durante 3 s (8 s de reutilización interna)."
 
 #: data/progression/talents/bow.tres
 msgctxt "talent_desc"
-msgid "Arrows that hit from behind deal 12 % more damage."
-msgstr "Las flechas que golpean por la espalda hacen un 12 % más de daño."
+msgid "Arrows that hit from behind deal 3 % more damage."
+msgstr "Las flechas que golpean por la espalda hacen un 3 % más de daño."
 
 #: data/progression/talents/bow.tres
 msgctxt "talent_desc"
-msgid "At full draw, Drawn Shot ignores part of the armor (15 %)."
-msgstr "A tensión completa, el Disparo tensado ignora parte de la armadura (15 %)."
+msgid "At full draw, Drawn Shot ignores part of the armor (1.5 %)."
+msgstr "A tensión completa, el Disparo tensado ignora parte de la armadura (1,5 %)."
 
 #: data/progression/talents/bow.tres
 msgctxt "talent_desc"
-msgid "Downing or killing a poisoned enemy gives +8 % damage for 4 s (8 s internal cooldown)."
-msgstr "Derribar o matar a un enemigo envenenado da +8 % de daño durante 4 s (8 s de reutilización interna)."
+msgid "Downing or killing a poisoned enemy gives +4 % damage for 4 s (8 s internal cooldown)."
+msgstr "Derribar o matar a un enemigo envenenado da +4 % de daño durante 4 s (8 s de reutilización interna)."
 
 #: data/progression/talents/bow.tres
 msgctxt "talent_desc"
-msgid "Drawn Shot deals 10 % more damage at full draw."
-msgstr "El Disparo tensado hace un 10 % más de daño a tensión completa."
+msgid "Drawn Shot deals 1.2 % more damage at full draw."
+msgstr "El Disparo tensado hace un 1,2 % más de daño a tensión completa."
 
 #: data/progression/talents/bow.tres
 msgctxt "talent_desc"
-msgid "Evasive Shot deals 15 more damage."
-msgstr "El Salto atrás con disparo hace 15 más de daño."
+msgid "Evasive Shot deals 6 more damage."
+msgstr "El Salto atrás con disparo hace 6 más de daño."
 
 #: data/progression/talents/bow.tres
 msgctxt "talent_desc"
-msgid "Fully drawn shots against targets under 35 % health deal 18 % more damage."
-msgstr "Los disparos a tensión completa contra objetivos con vida por debajo del 35 % hacen un 18 % más de daño."
+msgid "Fully drawn shots against targets under 35 % health deal 2.5 % more damage."
+msgstr "Los disparos a tensión completa contra objetivos con vida por debajo del 35 % hacen un 2,5 % más de daño."
 
 #: data/progression/talents/bow.tres
 msgctxt "talent_desc"
@@ -555,13 +555,13 @@ msgstr "Abre Flecha envenenada: una flecha que envenena a su objetivo."
 
 #: data/progression/talents/bow.tres
 msgctxt "talent_desc"
-msgid "Piercing Arrow deals 20 more damage."
-msgstr "La Flecha perforante hace 20 más de daño."
+msgid "Piercing Arrow deals 2 more damage."
+msgstr "La Flecha perforante hace 2 más de daño."
 
 #: data/progression/talents/bow.tres
 msgctxt "talent_desc"
-msgid "Piercing Arrow ignores part of the armor (15 %)."
-msgstr "La Flecha perforante ignora parte de la armadura (15 %)."
+msgid "Piercing Arrow ignores part of the armor (2.5 %)."
+msgstr "La Flecha perforante ignora parte de la armadura (2,5 %)."
 
 #: data/progression/talents/bow.tres
 msgctxt "talent_desc"
@@ -570,13 +570,13 @@ msgstr "Los disparos rápidos envenenan a su objetivo durante 3 s (una vez por o
 
 #: data/progression/talents/bow.tres
 msgctxt "talent_desc"
-msgid "Slowing Arrow deals 15 more damage."
-msgstr "La Flecha lastrante hace 15 más de daño."
+msgid "Slowing Arrow deals 2 more damage."
+msgstr "La Flecha lastrante hace 2 más de daño."
 
 #: data/progression/talents/bow.tres
 msgctxt "talent_desc"
-msgid "The arrows of Volley apply poison for 2 s."
-msgstr "Las flechas del Abanico aplican veneno durante 2 s."
+msgid "The arrows of Volley apply poison for 1 s."
+msgstr "Las flechas del Abanico aplican veneno durante 1 s."
 
 #: data/progression/talents/bow.tres
 msgctxt "talent_desc"
@@ -585,8 +585,8 @@ msgstr "El veneno de la Flecha envenenada hace un 25 % más de daño por pulso."
 
 #: data/progression/talents/bow.tres
 msgctxt "talent_desc"
-msgid "The poison that Poison Arrow applies lasts 2 s longer."
-msgstr "El veneno que aplica la Flecha envenenada dura 2 s más."
+msgid "The poison that Poison Arrow applies lasts 1 s longer."
+msgstr "El veneno que aplica la Flecha envenenada dura 1 s más."
 
 #: data/progression/talents/bow.tres
 msgctxt "talent_desc"
@@ -595,8 +595,8 @@ msgstr "La ralentización que aplica la Flecha lastrante dura 1 s más."
 
 #: data/progression/talents/bow.tres
 msgctxt "talent_desc"
-msgid "Volley deals 7 more damage per arrow."
-msgstr "El Abanico hace 7 más de daño por flecha."
+msgid "Volley deals 2 more damage per arrow."
+msgstr "El Abanico hace 2 más de daño por flecha."
 
 #: data/progression/talents/bow.tres
 msgctxt "talent_desc"
@@ -605,8 +605,8 @@ msgstr "Cuando un enemigo envenenado muere o es derribado, el veneno salta hasta
 
 #: data/progression/talents/bow.tres
 msgctxt "talent_desc"
-msgid "Your damage over time is 10 % higher."
-msgstr "Tu daño en el tiempo es un 10 % mayor."
+msgid "Your damage over time is 5 % higher."
+msgstr "Tu daño en el tiempo es un 5 % mayor."
 
 #: data/progression/talents/sword_shield.tres
 msgctxt "talent"
@@ -745,28 +745,28 @@ msgstr "Acero"
 
 #: data/progression/talents/sword_shield.tres
 msgctxt "talent_desc"
-msgid "+2 % damage per stack of bleed on the target (max +6 %)."
-msgstr "+2 % de daño por cada acumulación de sangrado en el objetivo (máx. +6 %)."
+msgid "+0.5 % damage of light attacks."
+msgstr "+0,5 % de daño de los ataques ligeros."
 
 #: data/progression/talents/sword_shield.tres
 msgctxt "talent_desc"
-msgid "+3 % damage of light attacks."
-msgstr "+3 % de daño de los ataques ligeros."
+msgid "+0.5 % damage per stack of bleed on the target (max +1 %)."
+msgstr "+0,5 % de daño por cada acumulación de sangrado en el objetivo (máx. +1 %)."
 
 #: data/progression/talents/sword_shield.tres
 msgctxt "talent_desc"
-msgid "+6 % damage to staggered or stunned enemies."
-msgstr "+6 % de daño a enemigos tambaleantes o aturdidos."
+msgid "+1.5 % damage to enemies under 30 % health."
+msgstr "+1,5 % más de daño a enemigos con menos del 30 % de vida."
 
 #: data/progression/talents/sword_shield.tres
 msgctxt "talent_desc"
-msgid "+6 % mitigation with health above 50 %."
-msgstr "+6 % más de mitigación con la vida por encima del 50 %."
+msgid "+1.5 % mitigation with health above 50 %."
+msgstr "+1,5 % más de mitigación con la vida por encima del 50 %."
 
 #: data/progression/talents/sword_shield.tres
 msgctxt "talent_desc"
-msgid "+8 % damage to enemies under 30 % health."
-msgstr "+8 % más de daño a enemigos con menos del 30 % de vida."
+msgid "+2 % damage to staggered or stunned enemies."
+msgstr "+2 % de daño a enemigos tambaleantes o aturdidos."
 
 #: data/progression/talents/sword_shield.tres
 msgctxt "talent_desc"
@@ -775,8 +775,8 @@ msgstr "Un golpe pesado a carga completa aplica 2 acumulaciones de sangrado."
 
 #: data/progression/talents/sword_shield.tres
 msgctxt "talent_desc"
-msgid "After a parry, +15 % damage for 2 s (6 s internal cooldown)."
-msgstr "Tras una parada, +15 % de daño durante 2 s (6 s de reutilización interna)."
+msgid "After a parry, +6 % damage for 2 s (6 s internal cooldown)."
+msgstr "Tras una parada, +6 % de daño durante 2 s (6 s de reutilización interna)."
 
 #: data/progression/talents/sword_shield.tres
 msgctxt "talent_desc"
@@ -800,13 +800,13 @@ msgstr "Los controles que sufres duran un 10 % menos."
 
 #: data/progression/talents/sword_shield.tres
 msgctxt "talent_desc"
-msgid "If a hit leaves you under 30 % health, 25 % less damage taken for 4 s (45 s internal cooldown)."
-msgstr "Si un golpe te deja con la vida por debajo del 30 %, recibes un 25 % menos de daño durante 4 s (45 s de reutilización interna)."
+msgid "If a hit leaves you under 30 % health, 8 % less damage taken for 3 s (45 s internal cooldown)."
+msgstr "Si un golpe te deja con la vida por debajo del 30 %, recibes un 8 % menos de daño durante 3 s (45 s de reutilización interna)."
 
 #: data/progression/talents/sword_shield.tres
 msgctxt "talent_desc"
-msgid "Knocking down or killing an enemy gives +12 % damage for 6 s (20 s internal cooldown)."
-msgstr "Derribar o matar a un enemigo da +12 % de daño durante 6 s (20 s de reutilización interna)."
+msgid "Knocking down or killing an enemy gives +6 % damage for 6 s (20 s internal cooldown)."
+msgstr "Derribar o matar a un enemigo da +6 % de daño durante 6 s (20 s de reutilización interna)."
 
 #: data/progression/talents/sword_shield.tres
 msgctxt "talent_desc"
@@ -825,13 +825,13 @@ msgstr "Estocada desgarradora se recarga en 10 s en vez de 12 s."
 
 #: data/progression/talents/sword_shield.tres
 msgctxt "talent_desc"
-msgid "Shield Bash and Shield Rush deal 8 % more damage."
-msgstr "Golpe de escudo y Embestida hacen un 8 % más de daño."
+msgid "Shield Bash and Shield Rush deal 2 % more damage."
+msgstr "Golpe de escudo y Embestida hacen un 2 % más de daño."
 
 #: data/progression/talents/sword_shield.tres
 msgctxt "talent_desc"
-msgid "Shield Bash deals 20 more damage."
-msgstr "Golpe de escudo hace 20 más de daño."
+msgid "Shield Bash deals 3 more damage."
+msgstr "Golpe de escudo hace 3 más de daño."
 
 #: data/progression/talents/sword_shield.tres
 msgctxt "talent_desc"
@@ -845,13 +845,13 @@ msgstr "Golpe de escudo aturde 0,2 s más."
 
 #: data/progression/talents/sword_shield.tres
 msgctxt "talent_desc"
-msgid "Shield Rush deals 25 more damage and slows for 2 s."
-msgstr "Embestida hace 25 más de daño y ralentiza durante 2 s."
+msgid "Shield Rush deals 4 more damage and slows for 2 s."
+msgstr "Embestida hace 4 más de daño y ralentiza durante 2 s."
 
 #: data/progression/talents/sword_shield.tres
 msgctxt "talent_desc"
-msgid "Shield Rush pushes 2 m/s further."
-msgstr "Embestida empuja 2 m/s más lejos."
+msgid "Shield Rush pushes 0.5 m/s further."
+msgstr "Embestida empuja 0,5 m/s más lejos."
 
 #: data/progression/talents/sword_shield.tres
 msgctxt "talent_desc"
@@ -870,8 +870,8 @@ msgstr "El tercer ataque ligero aplica 1 acumulación de sangrado."
 
 #: data/progression/talents/sword_shield.tres
 msgctxt "talent_desc"
-msgid "The vulnerable that Rending Thrust applies is 5 % stronger."
-msgstr "La vulnerabilidad que aplica Estocada desgarradora es un 5 % superior."
+msgid "The vulnerable that Rending Thrust applies is 1 % stronger."
+msgstr "La vulnerabilidad que aplica Estocada desgarradora es un 1 % superior."
 
 #: data/progression/talents/sword_shield.tres
 msgctxt "talent_desc"
@@ -885,8 +885,8 @@ msgstr "Mientras bloqueas, el empujón que recibes se reduce a la mitad."
 
 #: data/progression/talents/sword_shield.tres
 msgctxt "talent_desc"
-msgid "Your blows from behind deal 6.7 % more."
-msgstr "Tus golpes por la espalda hacen un 6,7 % más."
+msgid "Your blows from behind deal 1.2 % more."
+msgstr "Tus golpes por la espalda hacen un 1,2 % más."
 
 #: data/zones/amber_fields.tres
 msgctxt "place"
