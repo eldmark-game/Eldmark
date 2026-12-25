@@ -196,3 +196,84 @@ Commit `6831b93e`.
   `test_ability_variants` and `test_modifier_system`. Full suite: 3,613 tests in 270 files, green
   (1,034 + 971 + 884 + 724).
 - **Captures.** None (data, a tool and tests).
+
+## 2026-12-25 · PRG-17 · the passives of the attribute thresholds
+
+Commit `4d0db0b6`.
+
+- **EN.** The thresholds of the attributes (25/50/75/100) now give their passives to the character.
+  `AttributeRules.threshold_passive_ids` returns the passives of every threshold each attribute reaches, from the lowest
+  up (four of the twenty have no passive in the closed set: STR 50 and 100, INT 50 and CON 50), and the server gives
+  them to the body together with the talents' on arrival, when the split changes and when a level change trims it. Every
+  zone today is normalized, so the sheet is the reference build and the thresholds are its own (STR 75, DEX 25, CON 33:
+  +5 % damage to structures, +4 % damage of heavy attacks, the backstab bonus and +2 % mitigation) until PRG-31 rescales
+  the totals to 143 keeping their proportions. The passives are server-side: nothing on the client changes.
+- **ES.** Los umbrales de los atributos (25/50/75/100) ya dan sus pasivas al personaje.
+  `AttributeRules.threshold_passive_ids` devuelve las pasivas de cada umbral que alcanza cada atributo, del más bajo hacia
+  arriba (cuatro de los veinte no tienen pasiva en el conjunto cerrado: STR 50 y 100, INT 50 y CON 50), y el servidor se
+  las da al cuerpo junto con las de los talentos al llegar, cuando cambia el reparto y cuando un cambio de nivel lo
+  recorta. Hoy todas las zonas están normalizadas, así que la hoja es la del personaje de referencia y los umbrales son
+  los suyos (STR 75, DEX 25, CON 33: +5 % de daño a estructuras, +4 % de daño de los golpes pesados, la bonificación por
+  la espalda y +2 % de mitigación) hasta que PRG-31 reescale los totales a 143 manteniendo sus proporciones. Las pasivas
+  son de servidor: en el cliente no cambia nada.
+- **Tests.** `test_attribute_rules` (the thresholds reached, from the lowest up, and the ones without a passive),
+  `test_talent_server` (the body carries them with and without talents, and they stay after a reset) and
+  `test_progress_service`. Full suite: 3,622 tests in 271 files, green (717 + 1,108 + 870 + 927).
+- **Captures.** None (a server-side rule and its tests).
+
+## 2026-12-25 · Net · P0 when the own SPAWN is processed late
+
+Commit `b9f45dec`.
+
+- **EN.** The two multi-process tests of `test_net_processes` (two real bots against a headless server in
+  Vado Gris) failed with hard resets right after the spawn whenever the machine was busy with other work.
+  The prediction was not at fault: with a long frame when the zone is ready, the SPAWN waits for the
+  client's next physics tick and the server is already ahead of `spawn_tick + rtt + 1` when the prediction
+  starts, so its first snapshots arrive ahead of it. The client now measures the round trip from
+  CLIENT_READY in wall clock and moves P0 forward by the ticks it took beyond the RTT and one of margin
+  (12 at most). It also remembers the local ticks that came after a frame of 30 ms or more
+  (`long_frame_ticks`, `max_tick_gap_ms`) and those of its corrections (`correction_ticks`): the tests only
+  tolerate a hard reset, a resync or a correction that follows one of those stalls (or a SPAWN that took
+  longer than the cap), and never one of a client that was ticking on time.
+- **ES.** Los dos tests de varios procesos de `test_net_processes` (dos bots reales contra un servidor sin
+  ventana en Vado Gris) fallaban con reinicios duros justo después de aparecer cuando la máquina estaba
+  ocupada con otro trabajo. La predicción no fallaba: con un frame largo al terminar de cargar la zona, el
+  SPAWN espera al siguiente tick de física del cliente y el servidor ya va por delante de
+  `spawn_tick + rtt + 1` cuando empieza la predicción, así que sus primeros snapshots llegan por delante.
+  El cliente ahora mide el viaje de ida y vuelta desde CLIENT_READY en tiempo real y adelanta P0 los ticks
+  que tarda de más sobre el RTT y uno de margen (12 como máximo). Además recuerda los ticks locales que
+  vienen después de un frame de 30 ms o más (`long_frame_ticks`, `max_tick_gap_ms`) y los de sus
+  correcciones (`correction_ticks`): los tests solo toleran un reinicio duro, una resincronización o una
+  corrección que venga después de uno de esos parones (o de un SPAWN que tardó más que el tope), y nunca
+  uno de un cliente que iba al día.
+- **Tests.** `test_net_client` (two new ones: a SPAWN that takes 8 ticks moves P0 forward, one that takes
+  40 stops at the cap), `test_net_loopback` (P0 with the lateness) and `test_net_processes` (the two
+  scenarios in Vado Gris, with and without the network simulator). Full suite: 3,622 tests
+  in 271 files, green (717 + 1,108 + 870 + 927).
+- **Captures.** None (a rule of the client and its tests).
+
+## 2026-12-25 · PRG-52 · the CSV export of the structured data for balancing
+
+Commit `2957873e`.
+
+- **EN.** The structured content (weapons, attacks, abilities, statuses, projectiles, hit shapes, dodges, passives
+  and the talent trees) stays typed `.tres`, and now it can also be read in a spreadsheet:
+  `tools/progression/export_balance.gd` writes in `build/balance/` one CSV per kind of resource and one with the
+  nodes of the trees. A cell is the value of an exported property as the game loads it: enums and flags by name, a
+  reference to another resource by its `id`, an embedded one (a status application, a modifier of a node) by what
+  differs from its defaults, an array joined with `|`, and a text with commas or quotes quoted. Rows are sorted by
+  `id` and the output is the same on every run. The tool also says which classes it does not export (the combat
+  rules, the weapon bands, the equipment templates). With the generator of the numeric tables, this closes PRG-52.
+- **ES.** El contenido estructurado (armas, golpes, habilidades, estados, proyectiles, formas de golpeo, esquivas,
+  pasivas y los árboles de talentos) sigue siendo `.tres` tipado, y ahora también se puede leer en una hoja de
+  cálculo: `tools/progression/export_balance.gd` escribe en `build/balance/` un CSV por cada clase de recurso y
+  otro con los nodos de los árboles. Una celda es el valor de una propiedad exportada tal como lo carga el juego:
+  las enumeraciones y las banderas por su nombre, la referencia a otro recurso por su `id`, uno incrustado (una
+  aplicación de estado, un modificador de un nodo) por lo que difiere de sus valores por defecto, un array unido
+  con `|` y un texto con comas o comillas entrecomillado. Las filas se ordenan por `id` y la salida es la misma en
+  cada ejecución. La herramienta también dice qué clases no exporta (las reglas de combate, las bandas de armas,
+  las plantillas de equipo). Con el generador de las tablas numéricas, esto cierra PRG-52.
+- **Tests.** `test_balance_export` (5): one file per kind of data, one row per resource and per node, the cells
+  are the values of the `.tres`, a text with a comma or a quote survives the round trip, and the same output on
+  every run. Full suite: 3,622 tests in 271 files, green (717 + 1,108 + 870 + 927).
+- **Captures.** None (a tool and its test).
