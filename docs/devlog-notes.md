@@ -14,7 +14,7 @@ An entry holds what a post needs:
 
 When a post is published from an entry, the entry gets its slug in its heading.
 
-## 2026-12-20 · PRG-18 · `mastery_set`: the command that sets the mastery of a weapon
+## 2026-12-20 · PRG-18 · `mastery_set`: the command that sets the mastery of a weapon — post `2026-12-21-bow-tree-and-abilities`
 
 Commit `a7a76649` (the post of 20 December covers the talent tree, not this).
 
@@ -33,7 +33,7 @@ Commit `a7a76649` (the post of 20 December covers the talent tree, not this).
   (the id 45 is fixed).
 - **Captures.** None of its own (a server command).
 
-## 2026-12-21 · UI-30, CMB-45 · the bar and the pool of abilities in the talent window
+## 2026-12-21 · UI-30, CMB-45 · the bar and the pool of abilities in the talent window — post `2026-12-21-bow-tree-and-abilities`
 
 Commits `eb1aca81`, `14b7c7f8` (golden) and `68e29069` (capture).
 
@@ -64,7 +64,7 @@ Commits `eb1aca81`, `14b7c7f8` (golden) and `68e29069` (capture).
   its talent, in the third slot of the bar) and `ventana_talentos_reinicio_bloqueado.png` (the reset refused away
   from the Master of the Orders).
 
-## 2026-12-21 · PRG-19 N7, CMB-52 · the bow's tree with Piercing Arrow and Poison Arrow
+## 2026-12-21 · PRG-19 N7, CMB-52 · the bow's tree with Piercing Arrow and Poison Arrow — post `2026-12-21-bow-tree-and-abilities`
 
 Commits `25127d57` (data, texts, window and rules), `5ed40c11` (the poison's pulses) and `15884b0b` (capture).
 
@@ -105,7 +105,7 @@ Commits `25127d57` (data, texts, window and rules), `5ed40c11` (the poison's pul
   `ventana_talentos_puntos_gastados.png`, `ventana_talentos_habilidades.png`,
   `ventana_talentos_reinicio_bloqueado.png`).
 
-## 2026-12-21 · PRG-51 · the progression data validator and the leveling simulator
+## 2026-12-21 · PRG-51 · the progression data validator and the leveling simulator — post `2026-12-25-budget-validator-and-csv`
 
 Commit `2c497b66`.
 
@@ -129,7 +129,7 @@ Commit `2c497b66`.
 - **Tests.** `test_progression_data` (6 tests). Full suite: 3,609 tests in 269 files, green (1,029 + 951 + 874 + 755).
 - **Captures.** None (a tool and a test).
 
-## 2026-12-24 · PRG-51 · the measure of each tree's 8 % budget with the server
+## 2026-12-24 · PRG-51 · the measure of each tree's 8 % budget with the server — post `2026-12-25-budget-validator-and-csv`
 
 Commit `3010a359`.
 
@@ -161,7 +161,7 @@ Commit `3010a359`.
   suite: 3,613 tests in 270 files, green (1,034 + 971 + 884 + 724).
 - **Captures.** None (a tool, a test and a datum).
 
-## 2026-12-24 · PRG-51 · the rebalance of the two trees to the 8 % budget
+## 2026-12-24 · PRG-51 · the rebalance of the two trees to the 8 % budget — post `2026-12-25-budget-validator-and-csv`
 
 Commit `6831b93e`.
 
@@ -197,7 +197,7 @@ Commit `6831b93e`.
   (1,034 + 971 + 884 + 724).
 - **Captures.** None (data, a tool and tests).
 
-## 2026-12-25 · PRG-17 · the passives of the attribute thresholds
+## 2026-12-25 · PRG-17 · the passives of the attribute thresholds — post `2026-12-25-budget-validator-and-csv`
 
 Commit `4d0db0b6`.
 
@@ -221,7 +221,7 @@ Commit `4d0db0b6`.
   `test_progress_service`. Full suite: 3,622 tests in 271 files, green (717 + 1,108 + 870 + 927).
 - **Captures.** None (a server-side rule and its tests).
 
-## 2026-12-25 · Net · P0 when the own SPAWN is processed late
+## 2026-12-25 · Net · P0 when the own SPAWN is processed late — post `2026-12-25-budget-validator-and-csv`
 
 Commit `b9f45dec`.
 
@@ -252,7 +252,7 @@ Commit `b9f45dec`.
   in 271 files, green (717 + 1,108 + 870 + 927).
 - **Captures.** None (a rule of the client and its tests).
 
-## 2026-12-25 · PRG-52 · the CSV export of the structured data for balancing
+## 2026-12-25 · PRG-52 · the CSV export of the structured data for balancing — post `2026-12-25-budget-validator-and-csv`
 
 Commit `2957873e`.
 

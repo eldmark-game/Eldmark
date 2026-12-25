@@ -8,6 +8,20 @@
 	<language>en</language>
 	<atom:link href="https://eldmark-game.github.io/blog/rss.xml" rel="self" type="application/rss+xml"/>
 	<item>
+		<title>The 8 % budget, the data validator and the CSV export</title>
+		<link>https://eldmark-game.github.io/blog/2026-12-25-budget-validator-and-csv/</link>
+		<guid isPermaLink="true">https://eldmark-game.github.io/blog/2026-12-25-budget-validator-and-csv/</guid>
+		<pubDate>Fri, 25 Dec 2026 09:00:00 +0000</pubDate>
+		<description>Four days of work on the numbers behind progression: a validator and a leveling simulator, the measure of each talent tree's budget and the rebalance that brought both trees inside it, the attribute thresholds that now reach the body, a late-spawn fix in the client and a CSV export of the structured data.</description>
+	</item>
+	<item>
+		<title>The bow's talent tree and the abilities inside the talent window</title>
+		<link>https://eldmark-game.github.io/blog/2026-12-21-bow-tree-and-abilities/</link>
+		<guid isPermaLink="true">https://eldmark-game.github.io/blog/2026-12-21-bow-tree-and-abilities/</guid>
+		<pubDate>Mon, 21 Dec 2026 09:00:00 +0000</pubDate>
+		<description>The window K now shows each weapon's bar and pool of abilities under its tree, and the bow has its own tree of 30 nodes with Piercing Arrow and Poison Arrow. With two trees, the window has a tab per weapon.</description>
+	</item>
+	<item>
 		<title>Weapon mastery, picked abilities, passives and the first talent tree</title>
 		<link>https://eldmark-game.github.io/blog/2026-12-20-mastery-loadout-passives/</link>
 		<guid isPermaLink="true">https://eldmark-game.github.io/blog/2026-12-20-mastery-loadout-passives/</guid>

@@ -2,6 +2,51 @@
 window.EldmarkBlog = {
 	"entries": [
 		{
+			"slug": "2026-12-25-budget-validator-and-csv",
+			"url": "blog/2026-12-25-budget-validator-and-csv/",
+			"date": "2026-12-25",
+			"number": null,
+			"minutes": 5,
+			"tags": [
+				"progression",
+				"combat",
+				"tools",
+				"netcode"
+			],
+			"cover": "assets/img/espadas.webp",
+			"coverSm": "assets/img/espadas_sm.webp",
+			"title": {
+				"en": "The 8 % budget, the data validator and the CSV export",
+				"es": "El presupuesto del 8 %, el validador de datos y la exportación CSV"
+			},
+			"summary": {
+				"en": "Four days of work on the numbers behind progression: a validator and a leveling simulator, the measure of each talent tree's budget and the rebalance that brought both trees inside it, the attribute thresholds that now reach the body, a late-spawn fix in the client and a CSV export of the structured data.",
+				"es": "Cuatro días de trabajo sobre los números de la progresión: un validador y un simulador de subida de nivel, la medida del presupuesto de cada árbol de talentos y el rebalanceo que metió a los dos dentro, los umbrales de atributo que ya llegan al cuerpo, un arreglo del cliente al aparecer tarde y una exportación CSV de los datos estructurados."
+			}
+		},
+		{
+			"slug": "2026-12-21-bow-tree-and-abilities",
+			"url": "blog/2026-12-21-bow-tree-and-abilities/",
+			"date": "2026-12-21",
+			"number": null,
+			"minutes": 3,
+			"tags": [
+				"progression",
+				"combat",
+				"client"
+			],
+			"cover": "assets/blog/2026-12-21_arco_inicial_en.webp",
+			"coverSm": "assets/blog/2026-12-21_arco_inicial_en_sm.webp",
+			"title": {
+				"en": "The bow's talent tree and the abilities inside the talent window",
+				"es": "El árbol de talentos del arco y las habilidades dentro de la ventana de talentos"
+			},
+			"summary": {
+				"en": "The window K now shows each weapon's bar and pool of abilities under its tree, and the bow has its own tree of 30 nodes with Piercing Arrow and Poison Arrow. With two trees, the window has a tab per weapon.",
+				"es": "La ventana K enseña ahora la barra y la reserva de habilidades de cada arma bajo su árbol, y el arco tiene el suyo, de 30 nodos, con Flecha perforante y Flecha envenenada. Con dos árboles, la ventana tiene una pestaña por arma."
+			}
+		},
+		{
 			"slug": "2026-12-20-mastery-loadout-passives",
 			"url": "blog/2026-12-20-mastery-loadout-passives/",
 			"date": "2026-12-20",
@@ -22,52 +67,6 @@ window.EldmarkBlog = {
 			"summary": {
 				"en": "The progression block of the first vertical slice arrives in four pieces: mastery per weapon family, three picked abilities per weapon, a closed set of 42 passives on the server and the sword-and-shield talent tree, on the server, in the platform and in its own window.",
 				"es": "El bloque de progresión de la primera entrega vertical llega en cuatro piezas: maestría por familia de armas, tres habilidades elegidas por arma, un conjunto cerrado de 42 pasivos en el servidor y el árbol de talentos de espada y escudo, en el servidor, en la plataforma y en su propia ventana."
-			}
-		},
-		{
-			"slug": "2026-12-07-attribute-points",
-			"url": "blog/2026-12-07-attribute-points/",
-			"date": "2026-12-07",
-			"number": null,
-			"minutes": 2,
-			"tags": [
-				"progression",
-				"client",
-				"platform"
-			],
-			"cover": "assets/blog/2026-12-07_atributos.webp",
-			"coverSm": "assets/blog/2026-12-07_atributos_sm.webp",
-			"title": {
-				"en": "Attribute points you can finally spend",
-				"es": "Puntos de atributo que por fin se pueden gastar"
-			},
-			"summary": {
-				"en": "The character window now spends and resets the attribute points through the server, with the rules that decide what each point is worth and a test that sweeps every possible split at level 60.",
-				"es": "La ventana de personaje ya gasta y reinicia los puntos de atributo a través del servidor, con las reglas que deciden cuánto vale cada punto y una prueba que recorre todos los repartos posibles a nivel 60."
-			}
-		},
-		{
-			"slug": "2026-12-06-seven-lanes",
-			"url": "blog/2026-12-06-seven-lanes/",
-			"date": "2026-12-06",
-			"number": null,
-			"minutes": 2,
-			"tags": [
-				"npcs",
-				"interaction",
-				"client",
-				"art",
-				"release"
-			],
-			"cover": "assets/blog/2026-12-06_dialogo.webp",
-			"coverSm": "assets/blog/2026-12-06_dialogo_sm.webp",
-			"title": {
-				"en": "Seven lanes, one merge",
-				"es": "Siete carriles, una fusión"
-			},
-			"summary": {
-				"en": "The seven parallel lanes of the first vertical slice (combat, interaction, wolf v2, maintenance, NPCs, progression and zones) are merged: 93 commits and 652 files, with nameplates, dialogue, a level-up notice and wolves that are no longer a box.",
-				"es": "Los siete carriles en paralelo de la primera entrega vertical (combate, interacción, lobo v2, mantenimiento, PNJ, progresión y zonas) están fusionados: 93 commits y 652 ficheros, con placas de nombre, diálogo, aviso de subida de nivel y lobos que ya no son una caja."
 			}
 		}
 	]
