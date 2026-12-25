@@ -58,7 +58,7 @@ first ones:
 
 | # | Item | State | Note |
 |---|---|---|---|
-| 5 | PRG-52 Content tables from CSV | In progress | The generator and its test exist for the level curve, the level rewards, the mastery curve and the XP sources that mastery needs; the other tables get their CSV when their items land, and the CSV export of the structured `.tres` for balancing is missing |
+| 5 | PRG-52 Content tables from CSV | Closed (25 December 2026) | The generator and its test for the level curve, the level rewards, the mastery curve and the XP sources that mastery needs; the structured data (weapons, attacks, abilities, statuses, passives, trees) is exported to CSV for balancing; the other tables get their CSV when their items land |
 | 7 | PRG-01 Stat sheet and shared formulas | In progress | The client's character window already shows the player's real maximum health; what remains needs PRG-17, PRG-55, PRG-06 and MUN-13 |
 | 8 | PRG-17 Primary attributes | In progress | The rules, the stat sheet, the persistence and the `BUILD_REQUEST`/`BUILD_STATE` messages are in `main`; the passives of the thresholds exist (CMB-55) and the server gives them to the character from its attributes since 25 December; what remains is the combat wiring (CMB-31) |
 | 9 | PRG-18 Weapon mastery | Closed (20 December 2026) | The curve and the XP sources from CSV, the split by contribution with the family of each hit and the healing done, the credit events (a gray enemy gives none), `masteries` in the record with `character_masteries` and S10, MASTERY_UPDATE (protocol 10) and one bar per equipped weapon |
@@ -125,6 +125,7 @@ repository, next to it).
 | 2026-12-24 | The 8 % budget of the trees, measured (PRG-51) | No capture: a tool and a test. The efficacy of the 20-point builds of each tree against no talents, measured with the server |
 | 2026-12-24 | The rebalance of the two trees (PRG-51) | No capture: data, texts and tests. The tables of the nodes with their new figures, in English and Spanish |
 | 2026-12-25 | Passives of the attribute thresholds (PRG-17) | No capture: the passives are server-side. The body carries those of every threshold its sheet reaches, with and without talents |
+| 2026-12-25 | CSV export of the structured data for balancing (PRG-52) | No capture: a tool and a test. The weapons, attacks, abilities, statuses, passives and the nodes of the trees as CSV in `build/balance/`, with every value as the game loads it |
 
 ## How the work is picked
 

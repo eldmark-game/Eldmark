@@ -992,10 +992,18 @@ Changes to existing resources:
 ### 12.2 Tools and validators (PRG-51, PRG-52)
 
 - `tools/progression/build_tables.gd`: reads `data/progression/src/levels.csv` (level, pace, minutes, manual adjustment, `g_ref`, O, D)
-  and the small CSVs of the other tables and writes `level_curve.tres`, `level_rewards.tres`, `xp_sources.tres`, `quest_rewards.tres`,
-  `mastery_curve.tres` and `pve_scale.tres` with a "generated, do not edit" header. Deterministic; `tests/test_progression_tables.gd`
+  and the small CSVs of the other tables and writes `level_curve.tres`, `level_rewards.tres`, `xp_sources.tres` and `mastery_curve.tres`
+  with a "generated, do not edit" header. Deterministic; `tests/test_progression_tables.gd`
   regenerates in memory and fails if the repo differs. It is the progression half of PRG-52 and shares the header and the test pattern
   with `tools/content/build_items.gd` ([items.md](items.md) §17).
+- `tools/progression/export_balance.gd` (PRG-52, done 25 December 2026): the other half of the item, the CSV export of the structured
+  content for balancing. `BalanceExport` (`tools/progression/balance_export.gd`) walks `data/combat`, `data/progression/passives` and
+  `data/progression/talents` and writes one CSV per kind of resource (weapons, attacks, abilities, statuses, projectiles, hit shapes,
+  dodges, passives) and one with the nodes of the talent trees, in `build/balance/`: a cell is the value of an exported property as the
+  game loads it (enums and flags by name, a reference by `id`, an embedded resource by what differs from its defaults, an array joined
+  with `|`), sorted and quoted so that the output is the same on every run. `tests/test_balance_export.gd` checks that every resource
+  is a row, that the cells are the values of the `.tres` and that a text with commas survives the round trip. The classes it does not
+  export (the combat rules, the weapon bands, the equipment templates) are reported by the tool.
 - `tools/progression/simulate_leveling.gd` (PRG-51, done 21 December 2026): a player with the mix of §2.5 per band; it gives the hours of each band and what
   the mix asks for (normal NPCs, quests, merits... per hour) and fails (`--check`) if a band differs more than ±10 % from §1.1. The numbers come from
   `LevelingSimulator` (`tools/progression/leveling_simulator.gd`), which the validator test uses too.
@@ -1004,8 +1012,8 @@ Changes to existing resources:
   normal NPC in the NPC scaling table), the mastery curve, trees with the shape of §7.1, unique ids, requirements in the same branch and in a row not
   later, A nodes that open abilities of their family, M only with server fields (the modifier has no predicted field, so there is no cooldown node), V
   only as catalog variants, the caps of §7.3, a capstone reachable with 20 points (11 + 9) in each branch, and the unlock table opening the rows at the
-  levels the rules ask for. It detects a malformed tree and a curve out of margin seeded on purpose. Missing: the 8 % budget per tree, which §10.1
-  measures with bots, and the specializations (PRG-49, PRG-50), which do not exist yet.
+  levels the rules ask for. It detects a malformed tree and a curve out of margin seeded on purpose. The 8 % budget per tree is measured
+  since 24 December 2026 (§10.1, `tests/test_tree_efficacy.gd`). Missing: the specializations (PRG-49, PRG-50), which do not exist yet.
 - `tools/combat_balance.gd` gains `--sheet=<veteran|newcomer|reference>` and the measure of E (§10.1).
 - **Texts:** English in the `.tres` and the translation in `es.po`, with the contexts `talent`, `talent_desc`, `specialization`,
   `specialization_desc`, `passive_desc`, `attribute` and `ability` / `ability_desc` (if they do not exist yet). Numbers come from the data
