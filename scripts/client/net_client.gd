@@ -183,6 +183,15 @@ const INTERP_DELAY_SCALE: float = 8.0
 const VIEW_OFFSET_SCALE: float = 16.0
 ## TickSync resyncs (step jumps) and resets remembered with their tick.
 const MAX_REMEMBERED_EVENTS: int = 64
+## A frame that took at least this long (ms) is a stall of this process: with a physics tick every 16.7 ms it
+## missed one. On a machine busy with other work the server then gets ahead of the prediction (a hard reset),
+## the inputs arrive late (substitutions, a TickSync resync) or both: the local ticks that came after such a
+## frame are remembered ([code]long_frame_ticks[/code]).
+const LONG_FRAME_MS: float = 30.0
+## Most ticks P0 is moved forward because the own SPAWN was processed late (200 ms). Beyond that the
+## estimate is not trusted: the server may have lost ticks itself (it only catches up 8 per frame), and
+## the lead would exceed what it accepts ahead of its tick (NetProtocol.MAX_INPUT_LEAD_TICKS).
+const MAX_SPAWN_LATE_TICKS: int = 12
 ## A prediction correction is considered explained by an own combat event (a hit received
 ## or blocked, a death, a respawn: the server imposes stagger, stun, knockback, stamina
 ## spent...) if the snapshot that caused it is from the event's tick or the following
@@ -251,6 +260,10 @@ var _hello_local_tick: int = 0
 var _ready_local_tick: int = 0
 var _rtt_hello_ticks: int = 0
 var _rtt_ticks: int = 0
+# Time (µs) at which CLIENT_READY was sent: the round trip to the own SPAWN is measured from here.
+var _ready_usec: int = 0
+# Ticks the own SPAWN took to come back beyond the measured RTT and one tick of margin (see _on_own_spawn).
+var _spawn_late_ticks: int = 0
 var _net_id: int = 0
 var _spawn_tick: int = 0
 var _own_teleport: int = 0
@@ -351,6 +364,16 @@ var _last_result: int = ClientPrediction.Result.IGNORED
 var _resyncs: int = 0
 var _hard_reset_ticks: Array[int] = []
 var _resync_ticks: Array[int] = []
+# Local ticks of the corrections over 1 mm (those the prediction counts) and how many were already counted.
+var _correction_ticks: Array[int] = []
+var _counted_corrections: int = 0
+# Local ticks that came after a frame of at least LONG_FRAME_MS (a stall of this process) and the longest
+# time between two physics ticks since the own SPAWN (ms). All of them are kept (at most one per tick): the
+# report is written at the end and each reset must be able to find the stall that explains it.
+var _long_frame_ticks: PackedInt32Array = PackedInt32Array()
+var _max_tick_gap_ms: float = 0.0
+# Time (µs) at which the previous physics tick ran.
+var _last_tick_usec: int = 0
 var _unexplained_ticks: Array[int] = []
 # Differences that neither a substitution nor a teleport explains, waiting for the combat event
 # that explains them to arrive: (server tick of the snapshot, local tick at which it was seen).
@@ -481,6 +504,7 @@ func notify_zone_ready(world_root: Node3D) -> void:
 	if _projectile_world.get_parent() == null:
 		_world_root.add_child(_projectile_world)
 	_ready_local_tick = _local_tick
+	_ready_usec = Time.get_ticks_usec()
 	var error: Error = _transport.send(SERVER_PEER_ID, NetProtocol.CH_RELIABLE,
 			NetMessages.ClientReady.new().encode())
 	if error != OK:
@@ -895,6 +919,13 @@ func get_spawn_tick() -> int:
 	return _spawn_tick
 
 
+## Ticks P0 was moved forward because the own SPAWN was processed late (0 when it came back within the
+## measured RTT and one tick of margin): [code]P0 = spawn_tick + rtt_ticks + spawn_late_ticks + target
+## margin + 1[/code].
+func get_spawn_late_ticks() -> int:
+	return _spawn_late_ticks
+
+
 func get_welcome() -> NetMessages.Welcome:
 	return _welcome
 
@@ -951,6 +982,13 @@ func get_last_notice_code() -> int:
 ## each one), [code]resyncs[/code] (hard TickSync resyncs), [code]resync_ticks[/code],
 ## [code]tick_sync_adjustments[/code], [code]target_margin[/code], [code]window_min[/code],
 ## [code]last_input_margin[/code].
+## [br]- [code]long_frame_ticks[/code] (local ticks that came after a frame of at least
+## [constant LONG_FRAME_MS]: the process stalled) and [code]max_tick_gap_ms[/code] (longest time between
+## two physics ticks). The tick of the own SPAWN is not one of them: the frame before it is the lateness
+## that P0 compensates.
+## [br]- [code]spawn_late_ticks[/code] (ticks P0 was moved forward because the own SPAWN was processed
+## late; see [method get_spawn_late_ticks]) and [code]spawn_local_tick[/code].
+## [br]- [code]correction_ticks[/code] (local tick of each correction over 1 mm).
 ## [br]- [code]substitutions[/code] (server counter), [code]substitution_rises[/code] and
 ## [code]substitutions_total[/code].
 ## [br]- [code]delay_ticks[/code], [code]jitter_ticks[/code], [code]render_tick[/code],
@@ -1018,6 +1056,11 @@ func get_stats() -> Dictionary:
 		"hard_reset_ticks": _hard_reset_ticks.duplicate(),
 		"resyncs": _resyncs,
 		"resync_ticks": _resync_ticks.duplicate(),
+		"long_frame_ticks": _long_frame_ticks.duplicate(),
+		"max_tick_gap_ms": _max_tick_gap_ms,
+		"spawn_late_ticks": _spawn_late_ticks,
+		"spawn_local_tick": _spawn_local_tick,
+		"correction_ticks": _correction_ticks.duplicate(),
 		"unexplained_ticks": unexplained_ticks,
 		"tick_sync_adjustments": _tick_sync.adjustments,
 		"target_margin": _tick_sync.get_target_margin(),
@@ -1128,11 +1171,21 @@ func write_report(path: String) -> Error:
 
 func _physics_process(_delta: float) -> void:
 	_local_tick += 1
+	var now_usec: int = Time.get_ticks_usec()
+	var gap_ms: float = float(now_usec - _last_tick_usec) / 1000.0 if _last_tick_usec > 0 else 0.0
+	_last_tick_usec = now_usec
+	var was_in_world: bool = _state == State.IN_WORLD
 	_transport.poll(_local_tick)
 	if (_state == State.IN_WORLD and _is_server_silent()) or (_state == State.READY_SENT and _is_spawn_overdue()):
 		_close_session(TEXT_CONNECTION_LOST)
 		return
 	if _state == State.IN_WORLD:
+		# Only the ticks the client was already in the world for: the frame before the own SPAWN is the
+		# lateness that P0 compensates ([member _spawn_late_ticks]), not a stall in the world.
+		if was_in_world:
+			_max_tick_gap_ms = maxf(_max_tick_gap_ms, gap_ms)
+			if gap_ms >= LONG_FRAME_MS:
+				_long_frame_ticks.append(_local_tick)
 		_reconcile_latest()
 		var steps: int = _tick_sync.next_steps(_prediction.get_predicted_tick())
 		if steps > 2:
@@ -1283,6 +1336,9 @@ func _record_result(result: int, substitutions_rose: bool, teleported: bool) -> 
 			return
 		ClientPrediction.Result.CORRECTED:
 			_diffs += 1
+			if _prediction.get_correction_count() > _counted_corrections:
+				_counted_corrections = _prediction.get_correction_count()
+				_remember(_correction_ticks, _local_tick)
 			if teleported:
 				_teleport_diffs += 1
 				_explained_diffs += 1
@@ -1870,7 +1926,16 @@ func _on_own_spawn(spawn: NetMessages.EntitySpawn) -> void:
 		push_warning("[Eldmark] ENTITY_SPAWN propio inesperado (estado %s)" % State.keys()[_state])
 		return
 	_rtt_ticks = maxi(mini(_rtt_hello_ticks, _local_tick - _ready_local_tick), 0)
-	var first_real_tick: int = _tick_sync.start(spawn.spawn_tick, _rtt_ticks)
+	# How late the own SPAWN was processed: the round trip from CLIENT_READY, in wall clock, beyond the RTT
+	# measured and one tick of margin. With a long frame when the zone is ready (a machine busy with other
+	# work) the server is already ahead of spawn_tick + rtt + 1 when the prediction starts, and its first
+	# snapshots would arrive ahead of it (hard resets): P0 moves forward by those ticks.
+	var round_trip_ticks: int = _rtt_ticks
+	if _ready_usec > 0:
+		var tick_usec: float = 1000000.0 / float(Engine.physics_ticks_per_second)
+		round_trip_ticks = maxi(_rtt_ticks, ceili(float(Time.get_ticks_usec() - _ready_usec) / tick_usec))
+	_spawn_late_ticks = mini(MAX_SPAWN_LATE_TICKS, maxi(0, round_trip_ticks - _rtt_ticks - 1))
+	var first_real_tick: int = _tick_sync.start(spawn.spawn_tick, _rtt_ticks + _spawn_late_ticks)
 	var character: PlayerCharacter = _instantiate_character()
 	if character == null:
 		_close_session(TEXT_BAD_REPLY)
@@ -1906,6 +1971,10 @@ func _on_own_spawn(spawn: NetMessages.EntitySpawn) -> void:
 	_projectile_world.set_local(spawn.net_id, spawn.realm,
 			StringName(_welcome.zone_id) if _welcome != null else &"", character, _prediction, _rtt_ticks)
 	_spawn_local_tick = _local_tick
+	_long_frame_ticks.clear()
+	_max_tick_gap_ms = 0.0
+	_correction_ticks.clear()
+	_counted_corrections = 0
 	_state = State.IN_WORLD
 	local_spawned.emit(character)
 

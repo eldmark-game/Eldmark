@@ -137,8 +137,9 @@ func test_a_handshake_brings_the_player_into_the_world() -> void:
 	assert_true(client.get_character() == spawned[0])
 	assert_true(client.get_prediction().is_started())
 	assert_eq(client.get_prediction().get_first_real_tick(),
-			client.get_spawn_tick() + client.get_rtt_ticks() + TickSync.MIN_TARGET + 1,
-			"P0 = S + rtt + target margin + 1")
+			client.get_spawn_tick() + client.get_rtt_ticks() + client.get_spawn_late_ticks()
+			+ TickSync.MIN_TARGET + 1,
+			"P0 = S + rtt + late + target margin + 1")
 	assert_false(client.get_controller().auto_step, "the prediction advances the controller")
 	assert_true(client.get_rtt_ticks() >= 0 and client.get_rtt_ticks() <= 6,
 			"the RTT measured on loopback is a few ticks (%d)" % client.get_rtt_ticks())

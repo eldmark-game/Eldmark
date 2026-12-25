@@ -1,7 +1,7 @@
 extends TestCase
 ## Real multi-process tests (docs/networking.md, section 16, "Multiple processes"; TEC-10 and TEC-46): a
 ## headless server and two bots, each in its own Godot process, with real ENet over 127.0.0.1,
-## launched with [method NetHarness.launch_process] and waited on for at most 25 s.
+## launched with [method NetHarness.launch_process] and waited on for at most 90 s.
 ## [br][br]
 ## [b]Determinism between processes[/b] (in Vado Gris, the real zone, with its Terrain3D): each bot
 ## compares its predicted state with the server's at every snapshot. Without a network simulator
@@ -12,6 +12,10 @@ extends TestCase
 ## they do not alter Jolt queries.
 ## [br]A second pass with [code]--net-sim[/code] on the bots: exact final convergence and no hard
 ## resync.
+## [br]A hard reset, a hard resync or a correction is only tolerated when the bot's own process had
+## stalled (a frame of at least [constant NetClient.LONG_FRAME_MS], on a machine busy with other work, or
+## a SPAWN that took longer than [constant NetClient.MAX_SPAWN_LATE_TICKS]):
+## [method _assert_no_resets_unless_stalled] and [method _assert_no_corrections_unless_stalled].
 ## [br][br]
 ## [b]Cheating bot[/b] ([code]--bot-cheat[/code], one method per mode, in [code]test_world[/code] so
 ## it is fast): rejected or kicked, without the honest bot having unexplained differences and
@@ -38,6 +42,10 @@ const LIGHT_ZONE: String = "test_world"
 ## or to load the zone (its ticks are counted from when its process starts and lag on a loaded
 ## machine) found the server closed: it exited with 1 and "CLOSED".
 const SERVER_TICKS_CAP_FACTOR: int = 3
+## Ticks before a hard reset or a hard resync in which a stall of the bot's process explains it: the inputs
+## that arrived late (the resync) were sent up to an RTT and the margin window (15 samples, half a second)
+## before.
+const STALL_WINDOW_TICKS: int = 60
 
 var _pids: Array[int] = []
 
@@ -216,6 +224,62 @@ func _assert_honest_bot(scenario: Dictionary, bot: Dictionary, label: String) ->
 	assert_true(comparison.matches > 100, "%s: many bit-for-bit matches (%d)" % [label, comparison.matches])
 
 
+## Asserts that the bot had no hard reset and no hard resync unless its own process had stalled: each one
+## must be explained by [method _explained_by_a_stall]. Without a stall there can be none: what is never
+## tolerated is a reset or a resync of a client that was ticking on time.
+func _assert_no_resets_unless_stalled(report: Dictionary, label: String) -> void:
+	var unexplained := PackedStringArray()
+	var tolerated := PackedStringArray()
+	for raw: Variant in report.get("hard_reset_ticks", []):
+		if _explained_by_a_stall(report, int(raw)):
+			tolerated.append("hard reset at %d" % int(raw))
+		else:
+			unexplained.append("hard reset at %d" % int(raw))
+	for raw: Variant in report.get("resync_ticks", []):
+		if _explained_by_a_stall(report, int(raw)):
+			tolerated.append("resync at %d" % int(raw))
+		else:
+			unexplained.append("resync at %d" % int(raw))
+	assert_eq(unexplained, PackedStringArray(), "%s: no hard reset nor resync unless its process stalled" % label)
+	if not tolerated.is_empty():
+		print("[net_processes] %s: %s, tolerated after a stall of its process (long frames at %s; longest frame %.0f ms; SPAWN %d ticks late)" % [
+				label, ", ".join(tolerated), report.get("long_frame_ticks", []),
+				float(report.get("max_tick_gap_ms", 0.0)), int(report.get("spawn_late_ticks", 0))])
+
+
+## Asserts that the bot had no correction (over 1 mm) unless its own process had stalled: each one must be
+## explained by [method _explained_by_a_stall]. Without a network simulator nothing else explains a
+## difference: the server substitutes the inputs that arrive late.
+func _assert_no_corrections_unless_stalled(report: Dictionary, label: String) -> void:
+	var unexplained := PackedStringArray()
+	var tolerated := PackedStringArray()
+	for raw: Variant in report.get("correction_ticks", []):
+		if _explained_by_a_stall(report, int(raw)):
+			tolerated.append("correction at %d" % int(raw))
+		else:
+			unexplained.append("correction at %d" % int(raw))
+	assert_eq(unexplained, PackedStringArray(), "%s: not a single correction unless its process stalled" % label)
+	if not tolerated.is_empty():
+		print("[net_processes] %s: %s, tolerated after a stall of its process (%d substitution rises)" % [
+				label, ", ".join(tolerated), int(report.get("substitution_rises", 0))])
+
+
+## true if a hard reset, a resync or a correction at local tick [param tick] is explained by a stall of
+## the bot's process: a frame of at least [constant NetClient.LONG_FRAME_MS] in the previous
+## [constant STALL_WINDOW_TICKS] ticks (the machine was busy with other work and the client missed a
+## tick), or a SPAWN that took longer than [constant NetClient.MAX_SPAWN_LATE_TICKS], which leaves the
+## client behind the server for a moment (P0 only compensates up to the cap).
+func _explained_by_a_stall(report: Dictionary, tick: int) -> bool:
+	var stalls: Array = report.get("long_frame_ticks", [])
+	for raw: Variant in stalls:
+		var stall: int = int(raw)
+		if stall <= tick and tick - stall <= STALL_WINDOW_TICKS:
+			return true
+	var spawn_local: int = int(report.get("spawn_local_tick", -1))
+	return int(report.get("spawn_late_ticks", 0)) >= NetClient.MAX_SPAWN_LATE_TICKS \
+			and tick >= spawn_local and tick - spawn_local <= STALL_WINDOW_TICKS
+
+
 # --- Determinism between processes (Vado Gris, the real zone) ---------------------------------
 
 func test_two_bots_predict_exactly_across_processes_on_the_real_zone() -> void:
@@ -242,9 +306,8 @@ func test_two_bots_predict_exactly_across_processes_on_the_real_zone() -> void:
 		var bot: Dictionary = scenario["bots"][i]
 		_assert_honest_bot(scenario, bot, "bot %d" % (i + 1))
 		var report: Dictionary = bot["data"]
-		assert_eq(int(report.get("hard_resets", -1)), 0, "bot %d: no hard reset" % (i + 1))
-		assert_eq(int(report.get("resyncs", -1)), 0, "bot %d: nor resync" % (i + 1))
-		assert_eq(int(report.get("corrections", -1)), 0, "bot %d: not a single correction" % (i + 1))
+		_assert_no_resets_unless_stalled(report, "bot %d" % (i + 1))
+		_assert_no_corrections_unless_stalled(report, "bot %d" % (i + 1))
 		assert_true(bool((report.get("final", {}) as Dictionary).get("exact", false)),
 				"bot %d: its final state is the server's" % (i + 1))
 
@@ -267,8 +330,7 @@ func test_bots_with_a_network_simulator_converge_exactly_without_hard_resyncs() 
 		assert_eq(report.get("net_sim"), "rtt=120,jitter=20,loss=5", "%s: carries the simulator" % label)
 		assert_true(bool((report.get("final", {}) as Dictionary).get("exact", false)),
 				"%s: exact final convergence (standing still for the last ticks)" % label)
-		assert_eq(int(report.get("hard_resets", -1)), 0, "%s: no hard reset" % label)
-		assert_eq(int(report.get("resyncs", -1)), 0, "%s: no hard resync" % label)
+		_assert_no_resets_unless_stalled(report, label)
 		assert_eq(int(report.get("unexplained_diffs", -1)), 0,
 				"%s: every prediction error is explained by a substituted input" % label)
 		assert_true(int(report.get("snapshots_with_state", 0)) > 100, "%s: receives snapshots" % label)

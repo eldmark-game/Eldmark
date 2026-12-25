@@ -215,6 +215,11 @@ func get_predicted_tick() -> int:
 	return _predicted_tick
 
 
+## Corrections over [constant CORRECTION_REPORT_DISTANCE] since [method start].
+func get_correction_count() -> int:
+	return _corrections
+
+
 ## First tick with real input (P0); earlier ones were predicted with neutral input.
 func get_first_real_tick() -> int:
 	return _first_real_tick

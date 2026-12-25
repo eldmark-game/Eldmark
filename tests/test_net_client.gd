@@ -349,6 +349,33 @@ func test_no_input_is_sent_before_the_own_spawn() -> void:
 			"the first real input is P0")
 
 
+## A SPAWN that takes long to come back (the server waited 8 ticks; a client busy with a long frame when
+## its zone is ready is the same case) leaves the server ahead of spawn_tick + rtt + 1 when the prediction
+## starts: P0 moves forward by the ticks the round trip took beyond the RTT and one tick of margin, so that
+## its first snapshots do not arrive ahead of the prediction (docs/networking.md, section 3, step 5).
+func test_a_spawn_that_takes_long_moves_p0_forward() -> void:
+	await _start(func(fake: FakeServer) -> void: fake.spawn_delay_ticks = 8)
+	assert_true(await _wait_until(_in_world))
+	var late: int = _client.get_spawn_late_ticks()
+	assert_true(late >= maxi(0, 8 - _client.get_rtt_ticks() - 1),
+			"the ticks the SPAWN took beyond the RTT and one of margin (%d)" % late)
+	assert_eq(_client.get_prediction().get_first_real_tick(),
+			_client.get_spawn_tick() + _client.get_rtt_ticks() + late + TickSync.MIN_TARGET + 1,
+			"P0 = S + rtt + late + target margin + 1")
+
+
+## The estimate is not trusted beyond 12 ticks: the server may have lost ticks itself and the lead would
+## exceed what it accepts ahead of its tick.
+func test_a_spawn_that_takes_too_long_stops_at_the_cap() -> void:
+	await _start(func(fake: FakeServer) -> void: fake.spawn_delay_ticks = 40)
+	assert_true(await _wait_until(_in_world))
+	assert_eq(_client.get_spawn_late_ticks(), NetClient.MAX_SPAWN_LATE_TICKS, "capped")
+	assert_eq(_client.get_prediction().get_first_real_tick(),
+			_client.get_spawn_tick() + _client.get_rtt_ticks() + NetClient.MAX_SPAWN_LATE_TICKS
+			+ TickSync.MIN_TARGET + 1,
+			"P0 = S + rtt + 12 + target margin + 1")
+
+
 func test_send_debug_command_needs_a_character() -> void:
 	await _start(func(fake: FakeServer) -> void: fake.spawn_delay_ticks = 30)
 	assert_true(await _wait_until(func() -> bool: return _fake.ready_tick >= 0))

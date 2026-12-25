@@ -415,9 +415,14 @@ Client                                          Server (tick S)
      - the newcomer's SPAWN to whoever considers them relevant.
 5. **Prediction startup.** With its own SPAWN, the client computes:
    - `rtt_ticks = min(rtt_hello, local_tick − ready_local_tick)`;
-   - `P0 = S + rtt_ticks + target_margin + 1`.
+   - `spawn_late_ticks = clamp(ceil((now − ready_usec) / tick) − rtt_ticks − 1, 0, 12)`: the round trip
+     from CLIENT_READY, in wall clock, beyond the RTT measured and one tick of margin (12 ticks at most).
+     With a long frame when the zone is ready (a machine busy with other work) the SPAWN waits for the
+     next physics tick and the server is already ahead of `S + rtt_ticks + 1` when the prediction starts;
+   - `P0 = S + rtt_ticks + spawn_late_ticks + target_margin + 1`.
 
-   And it starts prediction ([6.3](#63-startup)).
+   And it starts prediction ([6.3](#63-startup)). Without that lateness the first snapshots would arrive
+   ahead of the prediction (hard resets) until `TickSync` recovered the lead.
 
 **With DTLS** ([platform.md](platform.md) §10.2, P9c). The handshake comes before everything
 above: ENet sends the CONNECT when DTLS is already ready, on its first retransmission, so connecting
@@ -1432,6 +1437,14 @@ func on_server_state(server_tick: int, server: PlayerState, teleported: bool) ->
   - If `tick ≥ _predicted_tick`, it sets `_predicted_tick = tick`: `TickSync` recovers the lead.
   - Otherwise, it re-simulates up to `_predicted_tick` as above.
   - It always ends with `smoother.clear()` and `reset_physics_interpolation()`.
+- **A stall of the client is not a prediction error.** When its process does not get the CPU for a few ticks
+  (a machine busy with other work), the server gets ahead of the prediction (hard reset), `TickSync` falls far
+  behind (hard resync) and the inputs that arrive late are substituted (explained differences). The client
+  remembers the local ticks that came after a frame of 30 ms or more (`long_frame_ticks`, with
+  `max_tick_gap_ms`) and those of its corrections (`correction_ticks`), so that the tests of several
+  processes only tolerate a reset, a resync or a correction that follows one of those stalls. The lateness
+  in processing the SPAWN itself is not one of them: it moves P0 forward ([3](#3-connection), step 5), and
+  only when it goes beyond the 12 ticks of the cap is what follows the spawn tolerated.
 
 ### 6.6 Correction smoothing (`CorrectionSmoother`)
 
@@ -2554,7 +2567,7 @@ all copies of the project.
   - the server: `--headless … -- --server --port=<free> --quit-after-ticks=900 --report=…`;
   - two `--bot` with `--quit-after-ticks=700 --report=…`.
 
-  It waits at most 25 s, checking `OS.is_process_running`.
+  It waits at most 90 s, checking `OS.is_process_running`.
 - **Determinism across processes.** Each bot compares, on every snapshot, its `predicted[S].encode()`
   with the bytes of the server's own state. Without `NetSim`: 0 unexplained differences (those
   that do not coincide with a rise in `substitutions`, a teleport or, since phase 3, an own
@@ -2562,7 +2575,8 @@ all copies of the project.
   stamina spent on blocking, death, respawn— and the client does not predict; see
   [combat.md 11](combat.md#11-changes-during-implementation)).
 - **Second pass with `--net-sim`** on the bots: exact final convergence (idle for the last
-  60 ticks) and no hard resync.
+  60 ticks) and no hard reset or resync unless the bot's own process had stalled (a frame of 30 ms or
+  more, which the client measures: `long_frame_ticks`).
 - **Interference detection.** It also detects whether the server's foreign bodies or the
   Terrain3D collision alter Jolt queries.
 - **Cheating bot** (`--bot-cheat=version|future|dupes|garbage|flood`, one method per mode):
