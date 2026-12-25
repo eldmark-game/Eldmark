@@ -114,3 +114,19 @@ static func threshold_of(total: int) -> int:
 		if total >= threshold:
 			reached = threshold
 	return reached
+
+
+## Ids in the [PassiveCatalog] of the passives that the totals [param totals] reach (docs/advancement.md §5):
+## for every attribute, `attr_<id>_<threshold>` of each threshold of [constant THRESHOLDS] it reaches, from the
+## lowest up. A threshold without a passive in the closed set is skipped.
+static func threshold_passive_ids(totals: PackedInt32Array) -> PackedInt32Array:
+	var ids := PackedInt32Array()
+	for index: int in COUNT:
+		var total: int = totals[index] if index < totals.size() else BASE
+		for threshold: int in THRESHOLDS:
+			if total < threshold:
+				break
+			var id: int = PassiveCatalog.passive_id(StringName("attr_%s_%d" % [IDS[index], threshold]))
+			if id != 0:
+				ids.append(id)
+	return ids

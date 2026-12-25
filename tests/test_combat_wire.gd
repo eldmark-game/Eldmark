@@ -317,11 +317,11 @@ func test_a_hit_reaches_attacker_victim_and_a_third_player_with_the_same_content
 		assert_eq(copy.encode(), first.encode(), "the same HIT, byte for byte")
 	assert_eq(first.attacker, attacker.own_spawn.net_id)
 	assert_eq(first.net_id, victim.own_spawn.net_id)
-	assert_eq(first.amount, 90)
+	assert_eq(first.amount, 88, "a light attack: the victim's CON 25 threshold takes 2 % off (PRG-17)")
 	# The victim's health drops in its extra block and in the ledger that the others see.
 	await _run_frames(6)
 	var own: NetMessages.Snapshot = victim.last_snapshot()
-	assert_eq(own.health, 910, "the victim's own extra block")
+	assert_eq(own.health, 912, "the victim's own extra block")
 	assert_eq(own.max_health, 1000)
 	assert_true(own.is_in_combat(), "in combat")
 	var seen_by_third: EntityRecord = null
@@ -329,7 +329,7 @@ func test_a_hit_reaches_attacker_victim_and_a_third_player_with_the_same_content
 		if record.net_id == victim.own_spawn.net_id:
 			seen_by_third = record
 	if assert_not_null(seen_by_third, "the third party sees the victim"):
-		assert_eq(seen_by_third.health_q, EntityRecord.quantize_health(910, 1000),
+		assert_eq(seen_by_third.health_q, EntityRecord.quantize_health(912, 1000),
 				"and its quantized health in the ledger")
 	assert_eq(attacker.last_snapshot().health, 1000, "the attacker loses no health")
 

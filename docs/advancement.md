@@ -354,6 +354,12 @@ normalized zones every row reads level 60):
 
 (ICD = internal cooldown, `icd_s`.) Backstab is the rule of [combat.md](combat.md) §0 (> 120° from behind).
 
+- **As implemented (25 December 2026, PRG-17):** the server gives the body the passives of every threshold its sheet reaches
+  (`AttributeRules.threshold_passive_ids`, from the lowest up), together with the talents' (`ProgressService._apply_build_to_body`):
+  on arrival, when the split changes and when a level change trims it. The sheet is the reference build in a normalized zone
+  (every zone today), so the thresholds are the reference's (STR 75, DEX 25, CON 33) until PRG-31 rescales the totals. Four
+  thresholds of the table have no passive in the closed set (STR 50 and 100, INT 50, CON 50).
+
 - **Reassigning:** free until level 19; from level 20 it costs `5 · L` gold (300 at level 60), out of combat and anywhere. Ledger
   reason `RESPEC` (69, already reserved in [progression.md](progression.md) §5.3) with `ref_kind` 7 (attributes).
 - The server validates every split: Σ spent ≤ `2 · (L − 1)` and each ≥ 0.
@@ -650,7 +656,7 @@ Shared by talents, specialization ranks and attribute thresholds.
   multiplier, damage to structures, the health a revived ally returns with, lifesteal and armor penetration. MAX_HEALTH, THREAT and
   AREA_TARGETS are answered by `PassiveSystem` and have no consumer yet (the sheet of PRG-01, the threat table and the ultimates).
 - The DEX 50 and DEX 100 thresholds are 5 %: the provisional 10 % of the table is above the unconditional cap of the closed set. The passives of the
-  thresholds are data; giving them to a character from its attributes is PRG-17's, and the trees are PRG-19's.
+  thresholds are data and the server gives them to the character from its attributes (PRG-17, §5); the trees are PRG-19's.
 - Tests: `test_passive_system` (every condition and every event with its case, the caps, the internal cooldown, each statistic in a real
   hit and that a tick with passives leaves the predicted state untouched).
 

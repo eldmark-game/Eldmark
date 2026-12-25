@@ -66,3 +66,35 @@ func test_trimming_to_a_lower_level() -> void:
 	assert_eq(AttributeRules.trim_to_level(PackedInt32Array([1, 2]), 10), PackedInt32Array([0, 0, 0, 0, 0]),
 			"something that is not a split")
 	assert_eq(spent, PackedInt32Array([4, 2, 0, 0, 4]), "the input is not changed")
+
+
+func test_the_thresholds_reached_give_their_passives() -> void:
+	assert_eq(_names(AttributeRules.threshold_passive_ids(PackedInt32Array([5, 5, 5, 5, 5]))).size(), 0,
+			"the base attributes reach no threshold")
+	assert_eq(_names(AttributeRules.threshold_passive_ids(PackedInt32Array([24, 5, 5, 5, 5]))).size(), 0,
+			"24 of STR is not 25")
+	assert_eq(_names(AttributeRules.threshold_passive_ids(PackedInt32Array([25, 5, 5, 5, 5]))),
+			[&"attr_str_25"], "STR 25")
+	assert_eq(_names(AttributeRules.threshold_passive_ids(PackedInt32Array([75, 25, 5, 5, 33]))),
+			[&"attr_str_25", &"attr_str_75", &"attr_dex_25", &"attr_con_25"],
+			"the reference character: every threshold it reaches, from the lowest up")
+	assert_eq(_names(AttributeRules.threshold_passive_ids(PackedInt32Array([50, 50, 50, 50, 50]))),
+			[&"attr_str_25", &"attr_dex_25", &"attr_dex_50", &"attr_int_25", &"attr_foc_25", &"attr_foc_50",
+			&"attr_con_25"],
+			"50 in every attribute; a threshold without a passive in the closed set is skipped")
+	var reached: Array[StringName] = _names(
+			AttributeRules.threshold_passive_ids(PackedInt32Array([123, 123, 123, 123, 123])))
+	var every: Array[StringName] = []
+	for passive: PassiveTicks in PassiveCatalog.passives():
+		if String(passive.name).begins_with("attr_"):
+			every.append(passive.name)
+	reached.sort()
+	every.sort()
+	assert_eq(reached, every, "the highest total reaches every passive of the thresholds")
+
+
+func _names(ids: PackedInt32Array) -> Array[StringName]:
+	var out: Array[StringName] = []
+	for id: int in ids:
+		out.append(PassiveCatalog.passive(id).name)
+	return out

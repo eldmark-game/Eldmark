@@ -331,7 +331,7 @@ func after_spawn(entity: NetEntity, _peer: ServerPeer, _s: int) -> void:
 	player.pending_xp_gain = 0
 	player.pending_xp_source = ProgressMessages.XpSource.STATE
 	_send_progress(session)
-	_apply_talents_to_body(session.combatant, player)
+	_apply_build_to_body(session.combatant, player)
 	_apply_saved_loadouts(session, _s)
 	_send(session, _build_state(session, 0, ProgressMessages.BuildState.Result.OK).encode())
 	_send_all_masteries(session)
@@ -894,7 +894,7 @@ func after_mastery_change(net_id: int, family: StringName, s: int) -> void:
 		return
 	session.pending_mastery.erase(family)
 	_send_mastery(session, family, 0)
-	_apply_talents_to_body(session.combatant, session.player)
+	_apply_build_to_body(session.combatant, session.player)
 	_revalidate_bar(session, family, s, true)
 
 
@@ -910,6 +910,7 @@ func after_level_change(net_id: int, old_level: int, s: int) -> void:
 	if entity != null:
 		entity.level = player.record.level
 	_apply_max_health(_combatant(net_id), player.record.level, player.record.attributes)
+	_apply_build_to_body(_combatant(net_id), player)
 	var session: _Session = _sessions.get(net_id)
 	if session != null:
 		_send(session, _build_state(session, 0, ProgressMessages.BuildState.Result.OK).encode())
@@ -1079,6 +1080,7 @@ func _apply_build(session: _Session, entry: _Pending, s: int) -> void:
 	if code == ProgressMessages.BuildState.Result.OK:
 		player.spend_attributes(wanted)
 		_apply_max_health(combatant, player.record.level, player.record.attributes)
+		_apply_build_to_body(combatant, player)
 		_stats[&"build_applied"] += 1
 	else:
 		_stats[&"build_rejected"] += 1
@@ -1288,7 +1290,7 @@ func _apply_talents(session: _Session, entry: _Pending, s: int) -> void:
 	if code == ProgressMessages.BuildState.Result.OK and not player.set_talents(family, entry.build.mask):
 		code = ProgressMessages.BuildState.Result.INVALID
 	if code == ProgressMessages.BuildState.Result.OK:
-		_apply_talents_to_body(combatant, player)
+		_apply_build_to_body(combatant, player)
 		_revalidate_bar(session, family, s, true)
 		_stats[&"talents_applied"] += 1
 	else:
@@ -1327,7 +1329,7 @@ func _apply_talents_reset(session: _Session, entry: _Pending, s: int) -> void:
 	if code == ProgressMessages.BuildState.Result.OK:
 		if current != 0:
 			player.set_talents(family, 0)
-			_apply_talents_to_body(combatant, player)
+			_apply_build_to_body(combatant, player)
 			_revalidate_bar(session, family, s, true)
 			_stats[&"talents_reset"] += 1
 	else:
@@ -1344,13 +1346,14 @@ func _at_master_of_orders(session: _Session) -> bool:
 			ZoneDialogues.CHOOSE_DISTANCE_M)
 
 
-# Gives [param combatant] the passives and the [TalentSet]s of the talents in [param player]'s record (PRG-19): one set
-# per family with talents, built from its tree and mask. A mask the record holds that is not valid for the tree (a
-# family without one, nodes that are not in it), the level or the mastery points (an old save, a lowered mastery, a
-# tampered claim) is dropped from the record with a warning: the platform would refuse the whole save (S10, INV-16)
-# and the player would lose everything else. The rest are applied; without valid talents the body is left with none.
-# The record is cleaned even without a body.
-func _apply_talents_to_body(combatant: Combatant, player: PlayerProgress) -> void:
+# Gives [param combatant] the passives of the build in [param player]'s record: the [TalentSet]s of its talents (PRG-19),
+# one per family with talents, built from its tree and mask, and the passives of the attribute thresholds its sheet
+# reaches (PRG-17). A mask the record holds that is not valid for the tree (a family without one, nodes that are not in
+# it), the level or the mastery points (an old save, a lowered mastery, a tampered claim) is dropped from the record
+# with a warning: the platform would refuse the whole save (S10, INV-16) and the player would lose everything else.
+# The rest are applied; without valid talents the body keeps the thresholds' passives. The record is cleaned even
+# without a body.
+func _apply_build_to_body(combatant: Combatant, player: PlayerProgress) -> void:
 	var passive_ids := PackedInt32Array()
 	var sets: Array = []
 	var families: Array[StringName] = []
@@ -1382,6 +1385,11 @@ func _apply_talents_to_body(combatant: Combatant, player: PlayerProgress) -> voi
 		for passive_id: int in talent_set.passive_ids:
 			if not passive_ids.has(passive_id):
 				passive_ids.append(passive_id)
+	# The thresholds of the attributes (PRG-17): every threshold the totals of the sheet reach gives its passive.
+	var totals: PackedInt32Array = _sheet(level, player.record.attributes, combatant).effective_attributes()
+	for passive_id: int in AttributeRules.threshold_passive_ids(totals):
+		if not passive_ids.has(passive_id):
+			passive_ids.append(passive_id)
 	if combatant == null or _zone == null or _zone.get_combat() == null:
 		return
 	var combat_director: CombatDirector = _zone.get_combat()

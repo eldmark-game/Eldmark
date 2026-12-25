@@ -290,7 +290,7 @@ func test_a_bot_hits_another_and_attacker_victim_and_a_third_get_the_same_event(
 				"client %d receives the same HIT, byte for byte" % index)
 	assert_eq(first.attacker, attacker_id, "from the attacker")
 	assert_eq(first.net_id, victim_id, "to the victim")
-	assert_eq(first.amount, 90, "a frontal light attack")
+	assert_eq(first.amount, 88, "a frontal light attack: the victim's CON 25 threshold takes 2 % off (PRG-17)")
 	assert_eq(first.attack_id, CombatCatalog.attack_id(&"sword_light_1"))
 	assert_eq(first.hit_flags, 0)
 	assert_eq(_listeners[0].hits().size(), 1, "and a single hit per attack")
@@ -302,7 +302,7 @@ func test_a_bot_hits_another_and_attacker_victim_and_a_third_get_the_same_event(
 	await wait_physics_frames(12)
 	var own: NetMessages.Snapshot = _listeners[1].last_snapshot()
 	assert_not_null(own.own_state, "the snapshot carries its own state")
-	assert_eq(own.health, 910, "the victim's extra block carries its health")
+	assert_eq(own.health, 912, "the victim's extra block carries its health")
 	assert_eq(own.max_health, 1000)
 	assert_true(own.is_in_combat())
 	var seen: EntityRecord = null
@@ -310,7 +310,7 @@ func test_a_bot_hits_another_and_attacker_victim_and_a_third_get_the_same_event(
 		if record.net_id == victim_id:
 			seen = record
 	if assert_not_null(seen, "the third party sees the victim"):
-		assert_eq(seen.health_q, EntityRecord.quantize_health(910, 1000), "with its health in the ledger")
+		assert_eq(seen.health_q, EntityRecord.quantize_health(912, 1000), "with its health in the ledger")
 	assert_eq(_listeners[0].last_snapshot().health, 1000, "the attacker loses no health")
 	# The sending of events has its measurement section and its bytes in the report (load tests).
 	var sections: Dictionary = _server.get_metrics().summary()["sections"]

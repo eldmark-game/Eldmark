@@ -36,6 +36,9 @@ const QUICK_BASH: int = 1 << 11
 ## The first branch up to Challenge (8 points: tier 2 asks 4 in the branch and level 8).
 const EIGHT: int = BASH_STUN | SOLID_GUARD | RUSH_KNOCKBACK | HARDNESS | REPRESSION | CHALLENGE \
 		| CHALLENGE_FORTIFIED | FIRMNESS
+## The passives of the attribute thresholds in the test zone (normalized: the reference build, STR 75, DEX 25 and
+## CON 33), in the order the server gives them.
+const THRESHOLD_PASSIVES: Array[StringName] = [&"attr_str_25", &"attr_str_75", &"attr_dex_25", &"attr_con_25"]
 
 var _root: Node
 var _server_viewport: SubViewport
@@ -266,7 +269,7 @@ func test_set_talents_validates_applies_the_tree_and_refuses_while_busy() -> voi
 	assert_eq(_player().record.talents.get(SWORD, PackedStringArray()), PackedStringArray(["ss_b0_bash_stun"]),
 			"the record keeps the node")
 	assert_eq(_modifiers_of(&"shield_bash"), 1, "the body has the modifier of Shield Bash")
-	assert_eq(_passive_names(), _names([]), "and no passive yet")
+	assert_eq(_passive_names(), _names([]) + THRESHOLD_PASSIVES, "and only the passives of the attribute thresholds")
 	# Taking a node away is not SET_TALENTS: it is refused and the mask stays.
 	var taken: ProgressMessages.BuildState = await _set_talents(sword_id, SOLID_GUARD)
 	if taken != null:
@@ -300,7 +303,8 @@ func test_set_talents_validates_applies_the_tree_and_refuses_while_busy() -> voi
 	assert_eq(_player().record.talents.get(SWORD, PackedStringArray()),
 			PackedStringArray(["ss_b0_bash_stun", "ss_b0_solid_guard", "ss_b1_rush_knockback"]),
 			"the record keeps the nodes in wire order")
-	assert_eq(_passive_names(), _names([&"solid_guard"]), "Solid Guard gives its passive to the body")
+	assert_eq(_passive_names(), _names([&"solid_guard"]) + THRESHOLD_PASSIVES,
+			"Solid Guard gives its passive to the body, with the attribute thresholds'")
 	assert_eq(_modifiers_of(&"shield_bash"), 1, "Shield Bash keeps its modifier")
 	assert_eq(_modifiers_of(&"shield_rush"), 1, "and Shield Rush receives its own")
 	var stats: Dictionary = _server.get_progress().get_stats()
@@ -375,7 +379,8 @@ func test_reset_talents_is_free_or_charged_in_gold_and_refuses_without_money() -
 		assert_eq(entry.ref_id, HandoffTicket.zone_key_of(String(SWORD)), "with the family's fingerprint")
 		assert_eq(entry.balance_after, 20, "leaving 20")
 	assert_eq(_server.get_combat().modifiers.has(_client.get_net_id()), false, "the body has no modifiers any more")
-	assert_eq(_passive_names(), _names([]), "nor passives")
+	assert_eq(_passive_names(), _names([]) + THRESHOLD_PASSIVES,
+			"nor passives of the tree: only the attribute thresholds'")
 	# Below level 15 the reset is free: no charge and no operation.
 	_set_level(14)
 	_set_mastery(5)
@@ -510,7 +515,8 @@ func test_arrival_applies_the_saved_talents_and_drops_an_invalid_mask() -> void:
 		var build: ProgressMessages.BuildState = _client.get_progress().get_build()
 		assert_eq(build.talents_1, 0, "the bow, with no talents of its own, has no mask")
 		assert_eq(build.code, ProgressMessages.BuildState.Result.OK, "with OK")
-	assert_eq(_passive_names(), _names([&"solid_guard"]), "the passive of the saved nodes reaches the body")
+	assert_eq(_passive_names(), _names([&"solid_guard"]) + THRESHOLD_PASSIVES,
+			"the passive of the saved nodes reaches the body, with the attribute thresholds'")
 	assert_eq(_modifiers_of(&"shield_bash"), 1, "and so does their modifier")
 	# A mask that the level and the mastery do not allow (Bastion: tier 4, level 14 and 6 points in the branch).
 	_player().record.talents[SWORD] = PackedStringArray(["ss_b4_bastion"])
@@ -522,7 +528,8 @@ func test_arrival_applies_the_saved_talents_and_drops_an_invalid_mask() -> void:
 	assert_true(answered, "the entry answers again, without the mask")
 	assert_eq(_player().record.talents.has(SWORD), false, "the record drops the invalid mask")
 	assert_eq(_server.get_combat().modifiers.has(net_id), false, "the body has no modifiers")
-	assert_eq(_passive_names(), _names([]), "nor passives")
+	assert_eq(_passive_names(), _names([]) + THRESHOLD_PASSIVES,
+			"nor passives of the tree: only the attribute thresholds'")
 	var warned: bool = false
 	for i: int in range(log_at, _logs.size()):
 		if _logs[i].contains("los talentos de sword_shield se descartan") and _logs[i].contains("ss_b4_bastion"):
@@ -535,4 +542,28 @@ func test_arrival_applies_the_saved_talents_and_drops_an_invalid_mask() -> void:
 		return not _player().record.talents.has(SWORD), 300)
 	assert_true(dropped, "the record drops the nodes that are not in the tree")
 	assert_eq(_server.get_progress().get_stats()["talents_dropped"], 2, "two masks were dropped")
+	await _assert_client_clean()
+
+
+## The thresholds of the attributes (PRG-17; docs/advancement.md §5): the body carries the passives of every threshold
+## its sheet reaches, with and without talents, and they stay when the tree is reset. The test zone is normalized, so
+## the sheet is the reference build (STR 75, DEX 25, CON 33).
+func test_the_attribute_thresholds_give_their_passives_to_the_body() -> void:
+	if not await _boot():
+		return
+	assert_eq(_passive_names(), _names([]) + THRESHOLD_PASSIVES,
+			"on arrival the body has the reference build's thresholds")
+	_set_mastery(8)
+	_set_level(10)
+	var state: ProgressMessages.BuildState = await _set_talents(CombatCatalog.family_id(SWORD), EIGHT)
+	if not assert_not_null(state, "SET_TALENTS is answered"):
+		return
+	assert_eq(state.code, ProgressMessages.BuildState.Result.OK, "with OK")
+	var with_tree: Array[StringName] = _passive_names()
+	assert_eq(with_tree.size(), 3 + THRESHOLD_PASSIVES.size(), "the three passives of the tree and the thresholds'")
+	for passive_name: StringName in [&"solid_guard", &"repression", &"firmness"] + THRESHOLD_PASSIVES:
+		assert_true(with_tree.has(passive_name), "the body has %s" % passive_name)
+	_place_master(2.0)
+	await _reset_talents(CombatCatalog.family_id(SWORD))
+	assert_eq(_passive_names(), _names([]) + THRESHOLD_PASSIVES, "and they stay after the reset")
 	await _assert_client_clean()

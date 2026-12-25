@@ -2,7 +2,7 @@
 
 Where the game is, the milestones in order, what closes each one and what comes next. The master list with every
 item is [backlog.md](backlog.md); the design is [vision.md](vision.md) and the domain documents it points to.
-Updated on 20 December 2026.
+Updated on 25 December 2026.
 
 ## Where we are
 
@@ -60,13 +60,13 @@ first ones:
 |---|---|---|---|
 | 5 | PRG-52 Content tables from CSV | In progress | The generator and its test exist for the level curve, the level rewards, the mastery curve and the XP sources that mastery needs; the other tables get their CSV when their items land, and the CSV export of the structured `.tres` for balancing is missing |
 | 7 | PRG-01 Stat sheet and shared formulas | In progress | The client's character window already shows the player's real maximum health; what remains needs PRG-17, PRG-55, PRG-06 and MUN-13 |
-| 8 | PRG-17 Primary attributes | In progress | The rules, the stat sheet, the persistence and the `BUILD_REQUEST`/`BUILD_STATE` messages are in `main`, and the passives of the thresholds exist (CMB-55); what remains is giving them to the character from its attributes and the combat wiring (CMB-31) |
+| 8 | PRG-17 Primary attributes | In progress | The rules, the stat sheet, the persistence and the `BUILD_REQUEST`/`BUILD_STATE` messages are in `main`; the passives of the thresholds exist (CMB-55) and the server gives them to the character from its attributes since 25 December; what remains is the combat wiring (CMB-31) |
 | 9 | PRG-18 Weapon mastery | Closed (20 December 2026) | The curve and the XP sources from CSV, the split by contribution with the family of each hit and the healing done, the credit events (a gray enemy gives none), `masteries` in the record with `character_masteries` and S10, MASTERY_UPDATE (protocol 10) and one bar per equipped weapon |
-| 10 | PRG-19 Talent trees per weapon | In progress | The tree of the sword and shield is data with its rules (20 December 2026): 30 nodes, the gates of the rows, the capstone and what each set of nodes gives, in `test_talent_rules`; the server and the platform apply it: SET_TALENTS and RESET_TALENTS at the Master of the Orders, the passives and modifiers on the body, `character_talents` with S10 and protocol 12; its talent tree is in the window K (UI-30); the bow's tree comes next |
+| 10 | PRG-19 Talent trees per weapon | In progress | The tree of the sword and shield is data with its rules (20 December 2026): 30 nodes, the gates of the rows, the capstone and what each set of nodes gives, in `test_talent_rules`; the server and the platform apply it: SET_TALENTS and RESET_TALENTS at the Master of the Orders, the passives and modifiers on the body, `character_talents` with S10 and protocol 12; its talent tree and the bow's are in the window K (UI-30) with the bar and the pool of abilities; the trees of the hatchet and the life staff come with their weapons |
 | 11 | PRG-47 Level rewards table and unlock notices | In progress | The table, the rules and the level-up notice are in `main`; the calendar in the experience and abilities window (UI-30) and the ability bar reading the slots (CMB-45) are missing |
 | 12 | PRG-48 Build persistence: `progress_format` 2 | In progress | The attributes and the masteries are persisted (format 2, S9 and S10, migrations 0012 and 0013); talents, ability picks, specialization, the veteran counters and the ultimate timer come with their catalogs (PRG-19, CMB-45, PRG-49) |
 | 13 | PRG-22 Experience sources and PvE curve | Open | Waits for PRG-21, MUN-17 and MUN-25 |
-| 14 | PRG-51 Progression data validator and leveling simulator | Open | Waits for PRG-29 |
+| 14 | PRG-51 Progression data validator and leveling simulator | In progress | The validator and the simulator pass since 21 December, and the 8 % budget of each tree is measured with the server since the 24th (the two trees are rebalanced to it); the specializations and the real sources of each zone come with PRG-49, PRG-50 and the zones |
 | 15 | PRG-31 Power normalization in Eldrun and Vado Gris | Open | Waits for PRG-19 and PRG-20 |
 | 16 | UI-74 Attribute allocation | In progress | The character window spends and resets the points through `BUILD_REQUEST` and shows the server's answer; reassigning from level 20 (the RESPEC entry) and the localization of the window come later |
 | 21 | CMB-45 Ability loadout: 3 of 5 per weapon | In progress | The framework is in `main` (20 December 2026): `CombatState` v6 and LOADOUT v2 (protocol 11), SET_ABILITIES, `loadouts` in the record with `character_loadouts` and S10, a row per weapon in the character window and 0 unexplained corrections in `test_ability_loadout_net`; the 4th and 5th abilities and the variants come with PRG-19 |
@@ -119,6 +119,12 @@ repository, next to it).
 | 2026-12-20 | Talent tree of the sword and shield (PRG-19, data; CMB-52) | No capture: the window K comes with UI-30. The tree's 30 nodes, the gates of the rows, the two branch abilities (Challenge and Rending Thrust) and the two catalog variants are in the repo and in the tests |
 | 2026-12-20 | Talent trees on the server and the platform (PRG-19, protocol 12) | No capture: nothing on the client changes until the window K (UI-30). The tests cover SET_TALENTS and RESET_TALENTS at the Master of the Orders, the modifiers in real hits, the bar following the tree and `character_talents` with S10 |
 | 2026-12-20 | Talent tree window (UI-30, PRG-19) | The window K with the sword and shield's tree after killing Hollows, the points spent through it and the reset refused away from the Master of the Orders, in English and Spanish |
+| 2026-12-21 | Bar and pool of abilities in the window K (UI-30) | Under the tree, the three abilities the weapon carries and its pool, with a click to put one in the selected slot and a tooltip that says why a locked one is not available, in English and Spanish |
+| 2026-12-21 | The bow's tree (PRG-19 N7) | The window K with a tab per weapon, the bow's 30 nodes in two branches, Piercing Arrow and Poison Arrow in its pool, in English and Spanish |
+| 2026-12-21 | Progression data validator and leveling simulator (PRG-51) | No capture: tools and tests. The curve, the XP sources and the trees are checked against the design, and the simulator reports the hours of each band |
+| 2026-12-24 | The 8 % budget of the trees, measured (PRG-51) | No capture: a tool and a test. The efficacy of the 20-point builds of each tree against no talents, measured with the server |
+| 2026-12-24 | The rebalance of the two trees (PRG-51) | No capture: data, texts and tests. The tables of the nodes with their new figures, in English and Spanish |
+| 2026-12-25 | Passives of the attribute thresholds (PRG-17) | No capture: the passives are server-side. The body carries those of every threshold its sheet reaches, with and without talents |
 
 ## How the work is picked
 
