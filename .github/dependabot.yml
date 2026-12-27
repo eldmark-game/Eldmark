@@ -39,8 +39,9 @@ updates:
       prefix: "Platform"
     # golang 1.27 is held back: govulncheck v1.1.4 (the version pinned in codeql.yml when 1.27 was tried) panicked
     # while analysing with Go 1.27 (x/tools v0.29.0, "unexpected expr: *ast.KeyValueExpr"), so the govulncheck job
-    # failed. The pin is v1.10.0 now and 1.27 has not been tried again with it: drop this hold after verifying it.
-    # Patch releases of 1.26 still come.
+    # failed. Tried again on 27 December 2026 with the current pin (v1.10.0) and go1.27.0: no panic, but it cannot
+    # load the packages ("generic method requires go1.27 or later", in math/rand/v2), so the job still fails.
+    # Drop this hold when a govulncheck that analyses Go 1.27 is verified. Patch releases of 1.26 still come.
     ignore:
       - dependency-name: "golang"
         update-types: ["version-update:semver-minor", "version-update:semver-major"]
