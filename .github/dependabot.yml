@@ -37,10 +37,10 @@ updates:
       interval: weekly
     commit-message:
       prefix: "Platform"
-    # golang 1.27 is held back: govulncheck v1.1.4 (the version pinned in codeql.yml) panics while analysing
-    # with Go 1.27 (x/tools v0.29.0, "unexpected expr: *ast.KeyValueExpr"), so the govulncheck job fails.
-    # Newer x/vuln releases exist (up to v1.10.0): bump the pin and drop this hold once one is verified with
-    # Go 1.27. Patch releases of 1.26 still come.
+    # golang 1.27 is held back: govulncheck v1.1.4 (the version pinned in codeql.yml when 1.27 was tried) panicked
+    # while analysing with Go 1.27 (x/tools v0.29.0, "unexpected expr: *ast.KeyValueExpr"), so the govulncheck job
+    # failed. The pin is v1.10.0 now and 1.27 has not been tried again with it: drop this hold after verifying it.
+    # Patch releases of 1.26 still come.
     ignore:
       - dependency-name: "golang"
         update-types: ["version-update:semver-minor", "version-update:semver-major"]
