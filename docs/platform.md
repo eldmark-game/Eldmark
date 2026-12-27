@@ -111,15 +111,17 @@ the same way as `build/*`.
 
 ### 2.2 Dependencies
 Two direct ones, with pinned versions: `github.com/jackc/pgx/v5` **v5.13.0** (driver and `pgxpool`) and
-`golang.org/x/crypto` **v0.59.0** (`argon2.IDKey`), plus `x/sync` v0.25.0, `x/sys` v0.50.0 and `x/text` v0.44.0
-indirectly; all up to date on 5 December 2026 (the module declares `go 1.26.12`, which they accept). UUIDs come from
+`golang.org/x/crypto` **v0.62.0** (`argon2.IDKey`), plus `x/sync` v0.25.0, `x/sys` v0.51.0 and `x/text` v0.45.0
+indirectly; all up to date on 27 December 2026 (the module declares `go 1.26.12`, which they accept). UUIDs come from
 `crypto/rand` with a custom format. Tests and CI use `GOTOOLCHAIN=local`, so Go never downloads another toolchain.
 
 **Go 1.27 is held back.** It was tried on 5 December 2026 (go.mod, the `golang` build image and `setup-go`): the
 tests and the export passed, but the `govulncheck` job failed. The govulncheck of the moment (v1.1.4) panicked with
-`unexpected expr: *ast.KeyValueExpr` in `x/tools` v0.29.0 while analysing code built with Go 1.27. The pinned version
-is v1.10.0 now (`codeql.yml`) and 1.27 has not been tried again with it. Dependabot ignores the minor versions of
-`golang` (`.github/dependabot.yml`) until that is verified. PostgreSQL
+`unexpected expr: *ast.KeyValueExpr` in `x/tools` v0.29.0 while analysing code built with Go 1.27. It was tried again
+on 27 December 2026 with the pinned v1.10.0 and go1.27.0: it does not panic now, but it cannot load the packages
+(`generic method requires go1.27 or later`, in `math/rand/v2` of the 1.27 standard library), so the job still fails.
+Dependabot ignores the minor versions of `golang` (`.github/dependabot.yml`) until a govulncheck that analyses 1.27
+is verified. PostgreSQL
 stays on 16: major versions are ignored too, because 19 is a database upgrade that needs a migration plan.
 
 **GitHub Actions** (all workflows) are pinned by full commit SHA with the version in a comment, and Dependabot keeps
